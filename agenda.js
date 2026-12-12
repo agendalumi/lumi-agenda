@@ -7,7 +7,7 @@
  *
  * ÚNICA COISA QUE VOCÊ MUDA AQUI: a linha LUMI_API logo abaixo.
  */
-const LUMI_API = 'https://script.google.com/macros/s/AKfycbxmTunF6XoA1HqQ8BTQS81ycPTExk1T2xj_UdxMiJtZsaPviNMqAp1k5Ezbkr4898yj/exec';   // a URL que termina em /exec
+const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';   // a URL que termina em /exec
 
 (function () {
   'use strict';
