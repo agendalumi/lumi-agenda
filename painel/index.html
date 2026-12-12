@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Painel · Lumi Agenda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Lumi Agenda – painel da dona do studio (mesma identidade visual da página de agendamento) */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e9b949,#f1c75e);--off:light-dark(#efece7,#24232a);--red:light-dark(#c4362b,#ff8a7d);--rbg:light-dark(#fbe7e4,#3a1d1a);--ybg:light-dark(#fdf3d8,#3a3016);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.15;letter-spacing:-.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.box{max-width:880px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topo */
+.top{padding-top:22px;padding-bottom:14px}
+.top .row{display:flex;gap:14px;align-items:center}
+.mono{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:var(--onbrand);font:700 19px Outfit,sans-serif}
+.top h1{font-size:clamp(22px,4.5vw,30px)}
+.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.top .grow{flex:1}
+.ico{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:19px;display:grid;place-items:center;flex:none}
+
+/* Cartões e botões */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,26px)}
+.hint{color:var(--mute);margin:6px 0 16px;font-size:15px}
+.go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 22px;border-radius:14px;border:0;background:var(--brand);color:var(--onbrand);font-weight:600;text-decoration:none}
+.go:disabled{opacity:.35;cursor:default}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;font-weight:600;text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:var(--card)}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px;padding:0 6px}
+.f{display:grid;gap:14px}
+.f label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.inp,select.inp,textarea.inp{width:100%;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+textarea.inp{height:auto;min-height:120px;padding:12px 14px;line-height:1.5;resize:vertical}
+.inp:focus{border-color:var(--brand);outline:none}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0}
+.empty{padding:18px;border-radius:14px;background:var(--off);color:var(--mute);text-align:center;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:50;max-width:90vw;box-shadow:0 6px 24px #0003}
+.carregando{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:40;font-weight:600}
+.carregando span{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 20px}
+
+/* Entrar e trocar senha */
+.auth{max-width:420px;margin:4vh auto 40px}
+.auth h2{font-size:26px}
+
+/* Assistente por perguntas */
+.wiz{max-width:560px;margin:0 auto 40px}
+.wbar{height:6px;border-radius:9px;background:var(--off);overflow:hidden;margin-bottom:18px}
+.wbar i{display:block;height:100%;background:var(--brand);border-radius:9px;transition:width .3s}
+.wq{animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.wq h2{font-size:clamp(22px,4.5vw,27px)}
+.opts{display:grid;gap:10px;margin-top:6px}
+.opts.g2{grid-template-columns:1fr 1fr}
+.opts.g4{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.opt{min-height:56px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:17px;padding:10px 14px;text-align:center}
+.opt small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.opt.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.opt.on small{color:var(--onbrand);opacity:.8}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dias .opt{padding:10px 0;font-size:15px;min-height:60px}
+.hrow{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;margin-bottom:10px}
+.hrow b{font-weight:600;min-width:42px;text-transform:capitalize}
+.hrow span{color:var(--mute);font-size:14px}
+.wnav{display:flex;gap:10px;margin-top:22px;align-items:center}
+.wnav .go{flex:1}
+.cores{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.cor{aspect-ratio:1;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.cor.on{box-shadow:0 0 0 3px var(--ink)}
+.lista{display:grid;gap:8px;margin:4px 0 16px}
+.it{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.it div{flex:1}
+.it b{display:block;font-weight:600}
+.it span{color:var(--mute);font-size:14px}
+.it button{border:0;background:var(--off);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px}
+.res{display:grid;gap:2px}
+.res div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;font-size:15px}
+.res span{color:var(--mute)}
+.res b{text-align:right;font-weight:600}
+
+/* Painel */
+.app{padding-bottom:110px}
+@media(min-width:900px){.app{padding-bottom:40px}}
+.aviso{border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:15px;background:var(--ybg)}
+.aviso.r{background:var(--rbg);color:var(--red)}
+.aviso.g{background:var(--off);color:var(--mute)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabs button{border:0;background:none;min-height:54px;border-radius:12px;font-size:13px;color:var(--mute);display:grid;place-items:center;gap:0;line-height:1.2}
+.tabs button i{font-style:normal;font-size:20px}
+.tabs button.on{color:var(--ink);background:var(--off);font-weight:600}
+@media(min-width:900px){.tabs{position:static;border:1px solid var(--line);border-radius:16px;margin-bottom:18px;padding:6px}.tabs button{display:flex;justify-content:center;gap:8px;font-size:15px;min-height:46px}}
+.tab{display:none}.tab.on{display:block;animation:in .25s ease}
+.dnav{display:flex;align-items:center;gap:8px;margin:4px 0 14px}
+.dnav h2{flex:1;font-size:21px}
+.dnav h2::first-letter{text-transform:uppercase}
+.dnav .ico{font-size:20px}
+.hojeb{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:0 14px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.stat span{display:block;color:var(--mute);font-size:13px}
+.stat b{display:block;font:600 clamp(17px,3.8vw,22px) Outfit,sans-serif;white-space:nowrap}
+.stat small{color:var(--mute);font-size:12px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.sec h3{font-size:18px}
+.ags{display:grid;gap:8px}
+.ag{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px}
+.ag .h{grid-row:1/3;font:600 19px Outfit,sans-serif}
+.ag .h small{display:block;font:400 12px Inter,sans-serif;color:var(--mute)}
+.ag b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag span{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag em{grid-row:1/3;grid-column:3;font-style:normal;text-align:right;font-weight:600;font-size:15px}
+.ag em small{display:block}
+.st{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;margin-top:2px}
+.st.confirmado{background:var(--gbg);color:var(--green)}
+.st.concluido{background:var(--off);color:var(--ink)}
+.st.faltou{background:var(--ybg);color:light-dark(#8a5a00,#f1c75e)}
+.st.cancelado{background:var(--rbg);color:var(--red)}
+.ag.x{opacity:.6}.ag.x b{text-decoration:line-through}
+.dia{margin-top:16px}
+.dia h4{margin:0 0 8px;font:600 15px Outfit,sans-serif;display:flex;justify-content:space-between;color:var(--ink)}
+.dia h4 span{color:var(--mute);font-weight:500;font-family:Inter,sans-serif;font-size:14px}
+.dia h4::first-letter{text-transform:uppercase}
+.livre{color:var(--mute);font-size:14px;padding:4px 2px}
+.anivs{display:grid;gap:8px}
+.aniv{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:10px 12px}
+.aniv .d{flex:none;width:46px;height:46px;border-radius:12px;background:var(--off);display:grid;place-items:center;font:600 18px Outfit,sans-serif}
+.aniv div{flex:1}
+.aniv span{display:block;color:var(--mute);font-size:13px}
+.aniv a{flex:none;min-height:42px;padding:0 12px;border-radius:12px;background:#1fa855;color:#fff;text-decoration:none;display:grid;place-items:center;font-size:14px;font-weight:600}
+.linkbox{display:grid;gap:10px}
+.linkbox code{display:block;background:var(--off);border-radius:12px;padding:12px;font-size:14px;word-break:break-all}
+.linkbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.menu{display:grid;gap:8px}
+.mi{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 16px;min-height:64px}
+.mi i{font-style:normal;font-size:22px;width:28px;text-align:center}
+.mi div{flex:1}
+.mi b{display:block;font-weight:600}
+.mi span{color:var(--mute);font-size:14px}
+.mi::after{content:'›';color:var(--mute);font-size:22px}
+.plano{display:grid;gap:4px;font-size:15px}
+.plano b{font:600 19px Outfit,sans-serif}
+
+/* Janela de baixo (detalhes do agendamento, bloqueios) */
+.sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:#0006}
+.sheet .in{background:var(--card);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));animation:up .25s ease}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:22px}}
+.sheet h3{font-size:22px;margin-bottom:4px}
+.acts{display:grid;gap:8px;margin-top:16px}
+.acts.g2{grid-template-columns:1fr 1fr}
+
+footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 30px}
+footer b{color:var(--ink);font-family:Outfit,sans-serif}
+footer i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);margin-right:6px}
+</style>
+</head>
+<body>
+
+<header class="top band">
+  <div class="row box">
+    <div class="mono" id="mono" aria-hidden="true">L</div>
+    <div class="grow">
+      <h1 id="tNome">Lumi Agenda</h1>
+      <p id="tSub">Painel do studio</p>
+    </div>
+    <button class="ico" id="btAtualizar" aria-label="Atualizar" hidden>↻</button>
+  </div>
+</header>
+
+<!-- 1. ENTRAR -->
+<main id="vEntrar" class="band" hidden>
+  <div class="auth panel">
+    <h2>Entrar no painel</h2>
+    <p class="hint">Use o seu WhatsApp com DDD e a senha que você recebeu.</p>
+    <form class="f" id="fEntrar" novalidate>
+      <label>WhatsApp (usuário)<input class="inp" type="tel" id="eUsuario" inputmode="numeric" autocomplete="username" placeholder="(21) 98888-7777"></label>
+      <label>Senha<input class="inp" type="password" id="eSenha" autocomplete="current-password" placeholder="Sua senha"></label>
+      <p class="err" id="eErro" role="alert"></p>
+      <button class="go" type="submit" id="eBotao">Entrar</button>
+    </form>
+    <p class="hint" style="margin:14px 0 0;font-size:14px">Esqueceu a senha? Peça uma nova ao suporte do Lumi Agenda.</p>
+  </div>
+</main>
+
+<!-- 2. TROCAR SENHA -->
+<main id="vSenha" class="band" hidden>
+  <div class="auth panel">
+    <h2 id="sTitulo">Crie sua senha</h2>
+    <p class="hint" id="sDica">No primeiro acesso, troque a senha provisória por uma só sua.</p>
+    <form class="f" id="fSenha" novalidate>
+      <label id="sAtualBox">Senha atual<input class="inp" type="password" id="sAtual" autocomplete="current-password"></label>
+      <label>Nova senha (mínimo 6 caracteres)<input class="inp" type="password" id="sNova" autocomplete="new-password"></label>
+      <label>Repita a nova senha<input class="inp" type="password" id="sNova2" autocomplete="new-password"></label>
+      <p class="err" id="sErro" role="alert"></p>
+      <button class="go" type="submit">Salvar senha</button>
+      <button class="lnk" type="button" id="sVoltar" hidden>Voltar</button>
+    </form>
+  </div>
+</main>
+
+<!-- 3. ASSISTENTE POR PERGUNTAS -->
+<main id="vAssist" class="band" hidden>
+  <div class="wiz">
+    <div class="wbar"><i id="wBar" style="width:0"></i></div>
+    <div class="panel" id="wCaixa"></div>
+  </div>
+</main>
+
+<!-- 4. PAINEL -->
+<main id="vApp" class="band app" hidden>
+  <div class="box">
+    <div id="avisos"></div>
+    <nav class="tabs" id="tabs">
+      <button data-t="hoje" class="on"><i>☀️</i>Hoje</button>
+      <button data-t="semana"><i>🗓️</i>Semana</button>
+      <button data-t="ajustes"><i>⚙️</i>Ajustes</button>
+    </nav>
+
+    <section class="tab on" id="tHoje">
+      <div class="dnav">
+        <button class="ico" id="dAnt" aria-label="Dia anterior">‹</button>
+        <h2 id="dTitulo"></h2>
+        <button class="hojeb" id="dHoje">Hoje</button>
+        <button class="ico" id="dProx" aria-label="Próximo dia">›</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="sec"><h3>Agenda do dia</h3><button class="lnk" id="dNovo">+ Novo agendamento</button></div>
+      <div class="ags" id="agDia"></div>
+      <div class="sec"><h3 id="anivTitulo">Aniversariantes do mês</h3></div>
+      <div class="anivs" id="anivs"></div>
+      <div class="sec"><h3>Seu link de agendamento</h3></div>
+      <div class="panel linkbox" id="linkBox"></div>
+    </section>
+
+    <section class="tab" id="tSemana">
+      <div class="dnav">
+        <button class="ico" id="sAnt" aria-label="Semana anterior">‹</button>
+        <h2 id="sTituloSem"></h2>
+        <button class="hojeb" id="sHoje">Esta</button>
+        <button class="ico" id="sProx" aria-label="Próxima semana">›</button>
+      </div>
+      <div class="stats" id="statsSem"></div>
+      <div id="agSem"></div>
+    </section>
+
+    <section class="tab" id="tAjustes">
+      <div class="sec" style="margin-top:4px"><h3>Sua agenda</h3></div>
+      <div class="menu">
+        <button class="mi" data-g="horarios"><i>🕘</i><div><b>Dias e horários</b><span id="rHorarios"></span></div></button>
+        <button class="mi" data-g="servicos"><i>💅</i><div><b>Serviços e preços</b><span id="rServicos"></span></div></button>
+        <button class="mi" data-g="agenda"><i>📋</i><div><b>Regras da agenda</b><span id="rAgenda"></span></div></button>
+        <button class="mi" id="btBloqueios"><i>🌴</i><div><b>Folgas e bloqueios</b><span id="rBloqueios"></span></div></button>
+        <button class="mi" data-g="cupons"><i>🏷️</i><div><b>Cupom de desconto</b><span id="rCupons"></span></div></button>
+      </div>
+      <div class="sec"><h3>Seu studio</h3></div>
+      <div class="menu">
+        <button class="mi" data-g="visual" id="miVisual"><i>🎨</i><div><b>Cor da página</b><span id="rVisual"></span></div></button>
+        <button class="mi" data-g="contato"><i>📍</i><div><b>Contato, endereço e cuidados</b><span id="rContato"></span></div></button>
+        <button class="mi" data-g="tudo"><i>✨</i><div><b>Refazer todas as perguntas</b><span>Passa por toda a configuração de novo</span></div></button>
+      </div>
+      <div class="sec"><h3>Sua conta</h3></div>
+      <div class="panel plano" id="plano"></div>
+      <div class="menu" style="margin-top:8px">
+        <button class="mi" id="btSenha"><i>🔒</i><div><b>Trocar senha</b></div></button>
+        <button class="mi" id="btSair"><i>🚪</i><div><b>Sair</b><span>Desconectar deste aparelho</span></div></button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="sheet" id="sheet" hidden><div class="in" id="sheetIn" role="dialog" aria-modal="true"></div></div>
+<div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando...</span></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<footer><i></i>Feito com <b>Lumi Agenda</b></footer>
+
+<script src="painel.js"></script>
+</body>
+</html>
