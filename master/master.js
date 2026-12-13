@@ -9,7 +9,7 @@
  * Troque CHAVE_PIX pela sua chave Pix (vai na mensagem de cobrança).
  */
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
-const CHAVE_PIX = 'SUA-CHAVE-PIX-AQUI';
+const CHAVE_PIX = '11193312779';
 const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
 (function () {
