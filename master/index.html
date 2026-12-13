@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Master · Lumi Agenda</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icones/master-192.png">
+<link rel="apple-touch-icon" href="../icones/master-apple.png">
+<meta name="theme-color" content="#1d1b22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lumi Master">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Lumi Agenda – painel master (só para o Lucas). Mesma identidade visual do painel do studio. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e9b949,#f1c75e);--off:light-dark(#efece7,#24232a);--red:light-dark(#c4362b,#ff8a7d);--rbg:light-dark(#fbe7e4,#3a1d1a);--yel:light-dark(#8a6100,#f1c75e);--ybg:light-dark(#fdf3d8,#3a3016);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:40px}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.15;letter-spacing:-.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.box{max-width:960px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topo */
+.top{padding-top:22px;padding-bottom:14px}
+.top .row{display:flex;gap:14px;align-items:center}
+.mono{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:var(--onbrand);font:700 19px Outfit,sans-serif}
+.top h1{font-size:clamp(22px,4.5vw,30px)}
+.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.top .grow{flex:1}
+.ico{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:19px;display:grid;place-items:center;flex:none}
+
+/* Cartões, botões e campos */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,26px)}
+.hint{color:var(--mute);margin:6px 0 16px;font-size:15px}
+.go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 22px;border-radius:14px;border:0;background:var(--brand);color:var(--onbrand);font-weight:600;text-decoration:none}
+.go:disabled{opacity:.35;cursor:default}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:var(--card)}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.pix{background:var(--green);border-color:var(--green);color:var(--onbrand)}
+.btn.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px;padding:0 6px}
+.f{display:grid;gap:14px}
+.f label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.g2{grid-template-columns:1fr}}
+.inp,textarea.inp{width:100%;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resize:vertical}
+.inp:focus{border-color:var(--brand);outline:none}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0}
+.empty{padding:18px;border-radius:14px;background:var(--off);color:var(--mute);text-align:center;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:60;max-width:90vw;box-shadow:0 6px 24px #0003}
+.carregando{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:50;font-weight:600}
+.carregando span{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 20px}
+
+/* Botões de escolha (no lugar de listas) */
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:15px;padding:8px 14px}
+.opt small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.opt.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.opt.on small{color:var(--onbrand);opacity:.8}
+.cores{display:flex;gap:10px;flex-wrap:wrap}
+.cor{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.cor.on{box-shadow:0 0 0 3px var(--ink)}
+.campo{display:grid;gap:8px}
+.campo > span{font-size:14px;font-weight:500}
+
+/* Entrar */
+.auth{max-width:420px;margin:4vh auto 40px}
+.auth h2{font-size:26px}
+
+/* Números do topo */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi b{font:700 clamp(20px,4vw,26px) Outfit,sans-serif}
+.kpi small{display:block;color:var(--mute);font-size:12px}
+
+/* Alertas */
+.alertas{display:grid;gap:8px;margin-bottom:14px}
+.alerta{display:flex;gap:10px;align-items:center;border-radius:16px;padding:12px 14px;font-size:15px}
+.alerta.y{background:var(--ybg)}
+.alerta.r{background:var(--rbg)}
+.alerta .grow{flex:1}
+.alerta b{display:block}
+
+/* Barra de filtros */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.chip{min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-weight:600;font-size:14px}
+.chip.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.busca{flex:1;min-width:180px}
+
+/* Lista de studios */
+.studios{display:grid;gap:10px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.st .cab{display:flex;gap:12px;align-items:flex-start}
+.st .cab .grow{flex:1}
+.st h3{font-size:19px}
+.st .sub{color:var(--mute);font-size:14px}
+.st .info{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 12px;font-size:14px}
+.st .info span{color:var(--mute)}
+.st .acoes{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.g{background:var(--gbg);color:var(--green)}
+.tag.y{background:var(--ybg);color:var(--yel)}
+.tag.r{background:var(--rbg);color:var(--red)}
+.tag.n{background:var(--off);color:var(--mute)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+/* Detalhe do studio */
+.secao{margin-top:16px}
+.secao h3{font-size:18px;margin-bottom:10px}
+.pags{display:grid;gap:8px}
+.pag{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
+.pag .grow{flex:1}
+.pag small{display:block;color:var(--mute);font-size:13px}
+.copia{display:flex;gap:8px;align-items:center;background:var(--off);border-radius:12px;padding:10px 12px;font-size:14px;word-break:break-all}
+.copia .grow{flex:1}
+.res{display:grid;gap:8px;background:var(--off);border-radius:16px;padding:14px;font-size:15px}
+.res div{display:flex;justify-content:space-between;gap:10px}
+.res span{color:var(--mute)}
+.res b{text-align:right;word-break:break-all}
+
+/* Janela de confirmação (no lugar do confirm do navegador) */
+.veu{position:fixed;inset:0;background:#0007;display:grid;place-items:end center;z-index:45;padding:16px}
+@media (min-width:600px){.veu{place-items:center}}
+.janela{background:var(--card);border-radius:22px;padding:22px;max-width:440px;width:100%;animation:in .2s ease}
+.janela h3{font-size:21px;margin-bottom:6px}
+.janela .acoes{display:flex;gap:10px;margin-top:16px}
+.janela .acoes > *{flex:1}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="box row">
+    <div class="mono" aria-hidden="true">L</div>
+    <div class="grow">
+      <h1>Lumi Agenda · Master</h1>
+      <p id="subtitulo">Seus studios, pagamentos e bloqueios</p>
+    </div>
+    <button class="ico" id="btnAtualizar" type="button" title="Atualizar" aria-label="Atualizar" hidden>↻</button>
+    <button class="btn" id="btnSair" type="button" hidden>Sair</button>
+  </div>
+</header>
+
+<main class="band">
+  <div class="box">
+
+    <!-- 1. Entrar -->
+    <section id="telaEntrar" class="auth" hidden>
+      <div class="panel">
+        <h2>Entrar como master</h2>
+        <p class="hint">Use a senha master que você definiu na planilha (menu Lumi Agenda &gt; Definir senha master).</p>
+        <form id="formEntrar" class="f">
+          <label>Senha master<input class="inp" id="senhaMaster" type="password" autocomplete="current-password" required></label>
+          <p class="err" id="errEntrar"></p>
+          <button class="go" type="submit">Entrar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2. Início: números, alertas e lista -->
+    <section id="telaInicio" hidden>
+      <div class="kpis" id="kpis"></div>
+      <div class="alertas" id="alertas"></div>
+      <button class="go" id="btnNovo" type="button" style="margin-bottom:14px">+ Cadastrar studio</button>
+      <div class="bar" id="filtros"></div>
+      <div class="bar"><input class="inp busca" id="busca" type="search" placeholder="Buscar por studio, pessoa ou telefone"></div>
+      <div class="studios" id="listaStudios"></div>
+    </section>
+
+    <!-- 3. Cadastrar studio -->
+    <section id="telaNovo" hidden>
+      <div class="panel">
+        <button class="lnk" type="button" data-voltar>← Voltar</button>
+        <h2 style="font-size:24px;margin-top:4px">Cadastrar studio</h2>
+        <p class="hint">O teste grátis de 7 dias começa hoje. O login da dona é o telefone; a senha provisória aparece no fim.</p>
+        <form id="formNovo" class="f">
+          <div class="g2">
+            <label>Nome da pessoa<input class="inp" id="nNomePessoa" required autocomplete="off"></label>
+            <label>Nome do studio<input class="inp" id="nNomeStudio" required autocomplete="off"></label>
+          </div>
+          <div class="g2">
+            <label>Telefone / WhatsApp (com DDD)<input class="inp" id="nTelefone" inputmode="tel" required placeholder="(21) 99999-9999"></label>
+            <label>Cidade (opcional)<input class="inp" id="nCidade" autocomplete="off"></label>
+          </div>
+          <div class="campo"><span>Plano</span><div class="opts" id="nPlano"></div></div>
+          <div class="campo"><span>Implementação grátis?</span><div class="opts" id="nImpl"></div><small class="hint" id="nImplDica" style="margin:0"></small></div>
+          <p class="err" id="errNovo"></p>
+          <button class="go" type="submit">Cadastrar e gerar acesso</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. Studio cadastrado (resultado) -->
+    <section id="telaCadastrado" hidden>
+      <div class="panel">
+        <h2 style="font-size:24px">Studio cadastrado ✓</h2>
+        <p class="hint">Envie o acesso para a dona pelo WhatsApp. A senha provisória só aparece agora.</p>
+        <div class="res" id="cadRes"></div>
+        <div class="f" style="margin-top:16px">
+          <a class="btn wa" id="cadWhats" target="_blank" rel="noopener">Enviar acesso no WhatsApp</a>
+          <button class="btn" id="cadCopiar" type="button">Copiar mensagem</button>
+          <button class="go" type="button" data-voltar>Voltar para a lista</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Detalhe do studio -->
+    <section id="telaStudio" hidden>
+      <div class="panel" id="detalhe"></div>
+    </section>
+
+  </div>
+</main>
+
+<div class="veu" id="veu" hidden><div class="janela" id="janela" role="dialog" aria-modal="true"></div></div>
+<div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando…</span></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="master.js"></script>
+</body>
+</html>
