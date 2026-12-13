@@ -9,7 +9,7 @@
  * Troque CHAVE_PIX pela sua chave Pix (vai na mensagem de cobrança).
  */
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
-const CHAVE_PIX = 'SUA-CHAVE-PIX-AQUI';
+const CHAVE_PIX = '11193312779';
 const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
 (function () {
@@ -37,7 +37,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   //    ou mudar um plano, mude só lá. Aqui fica apenas o nome bonito.
   // ---------------------------------------------------------------
   const NOMES_PLANOS = { basico: 'Básico', completo: 'Completo', premium: 'Premium', ultimate: 'Ultimate' };
-  let PLANOS = { basico: 29.99, completo: 69.99 };      // reserva, caso a API ainda não mande a lista
+  let PLANOS = { basico: 69.90, completo: 99.90 };      // reserva, caso a API ainda não mande a lista
   const nomePlano = p => NOMES_PLANOS[p] || (p ? p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' ') : '–');
   const planoComSite = p => p && p !== 'basico';       // planos acima do Básico usam os modelos de site
   const MODELOS = { delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno' };
