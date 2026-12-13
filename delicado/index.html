@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agendar</title>
+<!-- LUMI AGENDA – Modelo Delicado (plano Completo) · Etapa 4
+     Visual do protótipo aprovado, agora com os dados reais do studio.
+     Não precisa mudar nada aqui: tudo vem do painel do studio. -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icones/favicon-32.png">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="theme-color" content="#fbefea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agendar">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../modelos/reserva.css">
+<style>
+/* Modelo Delicado: blush, cartões brancos, destaque rosé, arco com a foto da profissional */
+:root{color-scheme:light;--bg:#fbefea;--card:#fffaf8;--ink:#3b2a2d;--mute:#8a7175;--line:#efd6cf;--off:#f7e3dd;--brand:#c46b7d;--deep:#a8566a;--t1:#f6d5cd;--t2:#eab6ab;--onbrand:#ffffff;--green:#1d8858;--gbg:#e2f3e9;--ongreen:#ffffff;--fd:'DM Serif Display',Georgia,serif;--hw:400;--r:26px;--rs:16px;--rp:99px}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}html{scroll-behavior:smooth}
+body{transition:background .3s;background:var(--bg);color:var(--ink);font:16px/1.6 'Nunito Sans',system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.in{max-width:1160px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px)}
+nav .in{display:flex;align-items:center;gap:20px;min-height:70px;flex-wrap:wrap}
+.logo{font:400 26px var(--fd);color:var(--ink);text-decoration:none;margin-right:auto}
+.logo i{color:var(--brand);font-style:normal}
+nav a.nl{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px}
+.cta{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:99px;border:1.5px solid var(--brand);color:var(--brand);text-decoration:none;font-weight:700}
+.cta.fill{background:var(--brand);color:#fff}
+@media(max-width:700px){nav a.nl{display:none}}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,64px);align-items:center;padding-top:clamp(24px,5vw,64px);padding-bottom:clamp(40px,6vw,80px)}
+@media(max-width:800px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+.kick{display:inline-block;background:var(--card);border-radius:99px;padding:6px 14px;font-size:14px;color:var(--brand);font-weight:700;margin:0 0 16px}
+h1{font:400 clamp(42px,6.6vw,72px)/1.04 var(--fd);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.hero p.lead{color:var(--mute);font-size:18px;max-width:32em;margin:20px 0 28px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.arch{position:relative;aspect-ratio:4/5;border-radius:999px 999px 28px 28px;overflow:hidden;background:linear-gradient(180deg,var(--t1),var(--t2));box-shadow:inset 0 0 0 10px var(--card)}
+.arch svg{position:absolute;left:15%;top:30%;width:70%;height:auto;color:var(--deep)}
+.arch .ph{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 10px);object-fit:cover;object-position:50% 15%;border-radius:999px 999px 20px 20px}
+.arch small{position:absolute;left:0;right:0;bottom:26px;text-align:center;color:var(--deep);font-size:13px}
+.sec{padding-top:clamp(44px,6vw,88px);padding-bottom:clamp(44px,6vw,88px)}
+.soft{background:var(--card);border-radius:40px 40px 0 0}
+.h2{font:400 clamp(34px,4.5vw,46px)/1.05 var(--fd);margin:0 0 16px}
+.h3{font:400 26px var(--fd);margin:0 0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px)}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.about p{color:var(--mute);font-size:17px;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips span{background:var(--off);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600}
+.soft .bk-panel,.soft .sum{background:var(--bg)}
+.addr{font-size:18px;color:var(--mute)}
+footer{padding:28px 0 40px;text-align:center;background:var(--card)}
+.lumi{color:var(--mute);font-size:13px}.lumi b{color:var(--ink)}
+.svlist{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.svlist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.svlist li div{display:grid}.svlist li span{color:var(--mute);font-size:14px}
+.svlist em{font-style:normal;font-family:var(--fd);font-size:20px;white-space:nowrap;color:var(--brand)}
+.pick{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:var(--rp);font-size:14px;text-decoration:none}
+@media(max-width:520px){.svlist li{grid-template-columns:minmax(0,1fr) auto}.pick{display:none}}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{margin:0;position:relative;aspect-ratio:1;overflow:hidden;border-radius:var(--r);background:var(--off)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile figcaption{position:absolute;left:10px;bottom:10px;right:10px;width:fit-content;font-size:13px;padding:4px 10px;border-radius:var(--rp);background:var(--card);color:var(--ink)}
+.hrs{width:100%;border-collapse:collapse;font-size:15px}.hrs td{padding:9px 0;border-bottom:1px solid var(--line)}.hrs td:last-child{text-align:right;white-space:nowrap}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.lk{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:var(--rp);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.lk.main{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav><div class="in"><a class="logo" href="#topo" id="stLogo">Agenda</a><a class="nl" href="#sobre">Sobre</a><a class="nl" href="#servicos">Serviços</a><a class="nl" href="#trabalhos">Trabalhos</a><a class="cta" href="#agendar">Agendar</a></div></nav>
+<header class="hero" id="topo"><div class="in">
+<div><p class="kick" id="stKick">Agenda online</p><h1 id="stFrase">Leveza no olhar, cuidado em cada fio.</h1>
+<p class="lead" id="stLead">Escolha o dia, o horário e pronto. A confirmação chega na hora, sem precisar de senha.</p>
+<div class="btns"><a class="cta fill" href="#agendar">Agendar horário</a><a class="cta" href="#trabalhos">Ver trabalhos</a></div></div>
+<div class="arch" id="stFoto"></div>
+</div></header>
+<section class="sec soft" id="sobre" hidden><div class="in two about"><div><h2 class="h2" id="stPrazer">Prazer</h2><div class="chips" id="stChips"></div></div><div id="stSobre"></div></div></section>
+<section class="sec" id="servicos" hidden><div class="in two"><div><h2 class="h2">Serviços</h2><p class="note">Valores por sessão. A duração já considera o preparo.</p></div><ul class="svlist" id="svlist"></ul></div></section>
+<section class="sec" id="trabalhos" style="padding-top:0" hidden><div class="in"><h2 class="h2">Trabalhos</h2><div class="tiles" id="stGaleria"></div></div></section>
+<section class="sec soft"><div class="in"><h2 class="h2" id="agendar">Agende seu momento</h2>
+<div class="bk">
+<div>
+  <ol class="bk-steps" id="steps">
+    <li><button data-s="0">1. Dia e horário</button></li><li><button data-s="1">2. Serviço</button></li><li><button data-s="2">3. Seus dados</button></li><li><button data-s="3">4. Ticket</button></li>
+  </ol>
+  <div class="bk-panel" id="bkPanel">
+    <div class="empty" id="estado" role="status">Carregando a agenda...</div>
+    <section class="scr on" id="s0"><h3>Quando você quer vir?</h3><p class="hint">Escolha o dia e toque num horário verde.</p>
+      <div class="mhead"><span id="mon"></span><div class="arrows"><button id="pv" aria-label="Dias anteriores">‹</button><button id="nx" aria-label="Próximos dias">›</button></div></div>
+      <div class="days" id="days"></div><div class="mhead"><span id="dayTitle"></span></div><div class="times" id="times"></div></section>
+    <section class="scr" id="s1"><h3>Qual serviço?</h3><p class="hint" id="when"></p><div class="svcs" id="svcs"></div></section>
+    <section class="scr" id="s2"><h3>Seus dados</h3><p class="hint">Só para o studio saber quem vem. Nada de senha.</p>
+      <form class="fm" id="f" novalidate>
+        <label>Nome completo<input type="text" id="nome" autocomplete="name" placeholder="Como você se chama?"></label>
+        <label>WhatsApp<input type="tel" id="fone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <label>Data de nascimento<input type="date" id="nasc"></label>
+        <div id="cupBox"><label>Cupom de desconto (opcional)<div class="cup"><input type="text" id="cupom" placeholder="Ex.: LUMI10" autocapitalize="characters"><button type="button" id="aplica">Aplicar</button></div></label><p class="okm" id="cupMsg"></p></div>
+        <label class="chk"><input type="checkbox" id="lgpd">Concordo que o studio guarde meu nome, telefone e data de nascimento para cuidar dos meus agendamentos.</label>
+        <p class="err" id="ferr" role="alert"></p>
+      </form></section>
+    <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+      <form class="fm" id="fb" novalidate>
+        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
+        <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <p class="err" id="berr" role="alert"></p>
+      </form>
+      <div id="bRes"></div></section>
+  </div>
+  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
+</div>
+<aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
+</div>
+</div></section>
+<section class="sec" style="background:var(--card)" id="local" hidden><div class="in two"><div class="loc"><h2 class="h2">Onde estamos</h2><p class="addr" id="stEnd"></p>
+<div class="links" id="stLinks"></div></div>
+<div><h3 class="h3">Horários</h3><table class="hrs"><tbody id="hrs"></tbody></table></div></div></section>
+<footer><div class="in"><p class="lumi"><span id="stRodape"></span>Site feito com <b>Lumi Agenda</b></p></div></footer>
+<script src="../modelos/lumi-site.js"></script>
+<script>
+// Cores do modelo Delicado (a dona escolhe no painel). Ordem: fundo, apoio, linha, destaque, destaque escuro, arco claro, arco escuro.
+(function () {
+  var K = ['--bg', '--off', '--line', '--brand', '--deep', '--t1', '--t2'];
+  var C = {
+    rose: ['Rosé', '#fbefea', '#f7e3dd', '#efd6cf', '#c46b7d', '#a8566a', '#f6d5cd', '#eab6ab'],
+    lavanda: ['Lavanda', '#f3effa', '#e9e2f5', '#ddd3ee', '#8a6cc4', '#6e52a8', '#e3d9f4', '#cbbbe9'],
+    pessego: ['Pêssego', '#fdf1e8', '#f9e3d3', '#f1d3bf', '#cf774b', '#ad5c35', '#f8d9c4', '#efbd9e'],
+    salvia: ['Sálvia', '#eff3ee', '#e1eadf', '#d2dfcf', '#6c8c67', '#53704c', '#dbe7d7', '#bfd3ba'],
+    'azul-bebe': ['Azul bebê', '#eef4fa', '#dfeaf5', '#d0e0ef', '#5b86b8', '#436c9c', '#d9e7f5', '#b9d1ea'],
+    champanhe: ['Champanhe', '#f8f3ea', '#efe6d6', '#e6dac4', '#a9854f', '#8a6a3a', '#efe3cc', '#dfcaa4']
+  };
+  var PALETAS = {};
+  Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][1] }; });
+
+  function preencher(d) {
+    var L = LumiSite, $ = L.$, esc = L.esc;
+    var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 12);
+    L.aplicarPaleta(PALETAS, e.cor);
+    var nome = e.nome_studio || 'Agenda online';
+    $('stLogo').innerHTML = L.logo(nome);
+    var esp = L.especialidades(sv);
+    $('stKick').textContent = [e.nome_pessoa, esp].filter(Boolean).join(' · ') || nome;
+    if (e.frase_destaque) $('stFrase').textContent = e.frase_destaque;
+    $('stFoto').innerHTML = e.foto_profissional
+      ? L.img(e.foto_profissional, 'Foto de ' + (e.nome_pessoa || nome), 'class="ph" width="800" height="1000"')
+      : L.svgCilios();
+    // Sobre
+    var pessoa = L.primeiroNome(e.nome_pessoa);
+    var txt = L.linhas(e.sobre);
+    if (!txt.length) txt = ['Cada atendimento começa com uma conversa rápida sobre o que você quer, para o resultado combinar com você.', 'Tudo é feito com calma, com materiais descartáveis e cuidado com a sensibilidade da sua pele.'];
+    $('stPrazer').textContent = pessoa ? 'Prazer, ' + pessoa : 'Prazer';
+    var chips = L.categorias(sv); if (chips.length < 2) chips = sv.slice(0, 4).map(function (s) { return s.nome; });
+    $('stChips').innerHTML = chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('');
+    $('stSobre').innerHTML = txt.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    $('sobre').hidden = !sv.length && !e.sobre;
+    // Serviços
+    $('svlist').innerHTML = sv.map(function (s) {
+      return '<li><div><b>' + esc(s.nome) + '</b><span>' + L.dur(s.duracao_min) + '</span></div><em>' + L.brl(s.preco) + '</em><a class="pick" href="#agendar">Agendar</a></li>';
+    }).join('');
+    $('servicos').hidden = !sv.length;
+    // Trabalhos
+    $('stGaleria').innerHTML = gal.map(function (g) {
+      return '<figure class="tile">' + L.img(g.url, g.legenda || 'Trabalho do studio') + (g.legenda ? '<figcaption>' + esc(g.legenda) + '</figcaption>' : '') + '</figure>';
+    }).join('');
+    if (!gal.length) L.esconder('trabalhos'); else $('trabalhos').hidden = false;
+    // Onde estamos
+    var lk = L.links(e, d.config);
+    $('stEnd').textContent = e.endereco || '';
+    $('stLinks').innerHTML = (lk.wa ? '<a class="lk main" href="' + lk.wa + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' : '') +
+      (lk.mapa ? '<a class="lk" href="' + lk.mapa + '" target="_blank" rel="noopener">Abrir no mapa</a>' : '') +
+      (lk.insta ? '<a class="lk" href="' + lk.insta + '" target="_blank" rel="noopener">Instagram</a>' : '');
+    L.horarios($('hrs'), d.disponibilidade);
+    $('local').hidden = false;
+    $('stRodape').textContent = nome + ' · ';
+    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    L.vitrine(d, { classe: 'sec', titulo: '<h2 class="h2">Últimos atendimentos</h2><p class="note">Antes e depois de clientes que autorizaram mostrar.</p>' });
+  }
+
+  window.LUMI_TEMA = {
+    botao: 'abtn', tituloTicket: 'h4', brilho: false, classeCodigo: '',
+    modelo: 'delicado', raiz: '../', aoCarregar: preencher
+  };
+})();
+</script>
+<script src="../agenda.js"></script>
+</body>
+</html>

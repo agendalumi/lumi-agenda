@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agendar</title>
+<!-- LUMI AGENDA – Modelo Moderno (plano Completo) · Etapa 4
+     Visual do protótipo aprovado, agora com os dados reais do studio.
+     Não precisa mudar nada aqui: tudo vem do painel do studio. -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icones/favicon-32.png">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="theme-color" content="#00a0a8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agendar">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Caveat+Brush&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../modelos/reserva.css">
+<style>
+/* Modelo Moderno: alegre e marcante, cara de campanha de marca de beleza */
+:root{color-scheme:light;--heroBg:#00a0a8;--heroInk:#ffffff;--word:#33b3b9;--acc:#ffd21f;--onAcc:#111111;--lightBg:#ffffff;--lightInk:#111111;--darkBg:#111111;--darkInk:#ffffff;--darkMute:#b9b9c2;--lightMute:#5b5b66;--c0:#00a0a8;--i0:#ffffff;--c1:#ff2e7e;--i1:#ffffff;--c2:#ffd21f;--i2:#111111;--c3:#111111;--i3:#ffd21f;--c4:#9edbde;--i4:#111111;--c5:#ffb0ce;--i5:#111111;--brandL:#111111;--onBrandL:#ffffff;--offL:#f3f3f6;--lineL:#e2e2e8;--cardL:#ffffff;--float:#ffd21f;--fd:Unbounded,'Arial Black',sans-serif;--fs:'Caveat Brush',cursive;--hw:900;--r:22px;--rs:14px;--rp:99px;--green:#13854f;--gbg:#dff3e7;--ongreen:#fff}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}html{scroll-behavior:smooth}
+body{background:var(--darkBg);color:var(--darkInk);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.in{max-width:1220px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.light{background:var(--lightBg);color:var(--lightInk);--bg:var(--lightBg);--ink:var(--lightInk);--mute:var(--lightMute);--card:var(--cardL);--line:var(--lineL);--off:var(--offL);--brand:var(--brandL);--onbrand:var(--onBrandL)}
+.dark{background:var(--darkBg);color:var(--darkInk);--mute:var(--darkMute)}
+.sec{padding-top:clamp(56px,8vw,112px);padding-bottom:clamp(56px,8vw,112px);position:relative}
+.tt{font:var(--hw) clamp(34px,5vw,60px)/1 var(--fd);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sc{display:block;font:400 1.05em/1 var(--fs);color:var(--acc);letter-spacing:0;margin-top:.15em;text-transform:none}
+.light .sc{color:var(--c0)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:50px;padding:0 24px;border-radius:99px;font-weight:600;text-decoration:none;border:2px solid currentColor;color:inherit;transition:transform .2s}
+.pill:hover{transform:translateY(-2px)}
+.pill.acc{background:var(--acc);color:var(--onAcc);border-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fl,.word{transform:none!important}}
+nav{position:fixed;top:0;left:0;right:0;z-index:30;transition:background .3s}
+nav.solid{background:color-mix(in srgb,var(--heroBg) 92%,transparent);backdrop-filter:blur(10px)}
+nav .in{display:flex;align-items:center;gap:22px;min-height:70px;color:var(--heroInk)}
+.logo{font:var(--hw) 22px var(--fd);color:inherit;text-decoration:none;margin-right:auto;letter-spacing:-.01em}
+.logo i{font-style:normal;color:var(--acc)}
+nav a.nl{color:inherit;opacity:.8;text-decoration:none;font-size:15px;font-weight:500}nav a.nl:hover{opacity:1}
+nav .pill{min-height:44px;padding:0 20px}
+@media(max-width:760px){nav a.nl{display:none}}
+.hero{background:var(--heroBg);color:var(--heroInk);min-height:min(100svh,940px);position:relative;overflow:hidden;display:grid;grid-template-rows:1fr auto;padding-top:70px}
+.word{position:absolute;left:50%;top:44%;font:var(--hw) clamp(120px,27vw,420px)/.8 var(--fd);color:var(--word);letter-spacing:-.04em;white-space:nowrap;transform:translate(calc(-50% - var(--sy,0)*.25px),-50%);pointer-events:none;user-select:none}
+.stage{position:relative;display:grid;place-items:center;min-height:440px}
+.medal{position:relative;width:min(400px,72vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 40%,var(--heroBg)),var(--heroBg) 72%);box-shadow:0 40px 60px -30px rgba(0,0,0,.55),inset 0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);display:grid;place-items:center;transform:translate(calc(var(--mx,0)*-10px),calc(var(--my,0)*-10px + var(--sy,0)*.08px));animation:bob 6s ease-in-out infinite}
+.medal svg{width:78%}
+.medal .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;border-radius:50%;border:5px solid var(--acc)}
+.shadow{position:absolute;bottom:4%;width:min(300px,52vw);height:26px;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(10px)}
+@keyframes bob{50%{translate:0 -10px}}
+.fl{position:absolute;color:var(--float);transform:translate(calc(var(--mx,0)*var(--d)*1px),calc(var(--my,0)*var(--d)*1px + var(--sy,0)*var(--d)*-.06px))}
+.fl svg{width:100%;height:auto;display:block;filter:drop-shadow(0 12px 14px rgba(0,0,0,.35))}
+.f1{left:12%;top:16%;width:70px;--d:30;rotate:-18deg}.f2{right:13%;top:22%;width:46px;--d:-24}.f3{left:20%;bottom:16%;width:120px;--d:18;rotate:24deg}.f4{right:17%;bottom:20%;width:34px;--d:40}.f5{left:44%;top:12%;width:26px;--d:-36}
+.hfoot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding-bottom:clamp(24px,4vw,44px);position:relative}
+.kick{font-size:14px;opacity:.8;margin:0 0 8px}
+.hero h1{font:var(--hw) clamp(32px,4.4vw,56px)/1.02 var(--fd);letter-spacing:-.02em;margin:0;max-width:13em}
+.hero .lead{max-width:32em;opacity:.85;margin:14px 0 0;font-size:17px}
+.hbtn{display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:760px){.hfoot{grid-template-columns:minmax(0,1fr)}.stage{min-height:360px}.f3{width:80px}.word{top:38%}}
+.shead{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:42px;padding:0 18px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rail{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.card{flex:none;width:250px;scroll-snap-align:start;border-radius:var(--r);overflow:hidden;background:var(--card);border:1px solid var(--line);transition:transform .25s}
+.card:hover{transform:translateY(-6px) rotate(-.6deg)}
+.card.hide{display:none}
+.ctop{aspect-ratio:300/230;display:grid;place-items:center}
+.ctop svg{width:82%}
+.c0{background:var(--c0);color:var(--i0)}.c1{background:var(--c1);color:var(--i1)}.c2{background:var(--c2);color:var(--i2)}.c3{background:var(--c3);color:var(--i3)}.c4{background:var(--c4);color:var(--i4)}.c5{background:var(--c5);color:var(--i5)}
+.cbody{padding:16px 18px 18px}
+.cbody h3{font:var(--hw) 19px/1.15 var(--fd);margin:0}
+.cbody p{margin:4px 0 12px;color:var(--mute);font-size:14px}
+.crow{display:flex;justify-content:space-between;align-items:center}
+.crow b{font:var(--hw) 20px var(--fd);white-space:nowrap}
+.plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-size:24px;text-decoration:none;line-height:1}
+.rnav{display:flex;gap:8px}
+.rnav button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.about{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(28px,6vw,96px);align-items:center}
+@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}}
+.badge{position:relative;width:clamp(180px,22vw,240px);aspect-ratio:1}
+.badge>svg{width:100%;height:100%;animation:spin 22s linear infinite;fill:var(--darkInk);font:600 15.2px var(--fb, sans-serif);letter-spacing:.14em}
+.badge span{position:absolute;inset:28%;border-radius:50%;background:var(--acc);color:var(--onAcc);display:grid;place-items:center}
+.badge span svg{width:46%}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ablist{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:14px}
+.ablist li{display:flex;gap:14px;align-items:center;font-size:17px}
+.ablist i{flex:none;width:38px;height:38px;border-radius:50%;background:var(--acc);color:var(--onAcc);display:grid;place-items:center;font-style:normal;font-weight:700}
+.gal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.gal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gi{margin:0;transition:transform .3s}.gi:nth-child(odd){transform:rotate(-1.5deg)}.gi:nth-child(even){transform:rotate(1.5deg) translateY(18px)}
+.gi:hover{transform:none}
+.gpic{aspect-ratio:4/5;border-radius:var(--r);display:grid;place-items:center;background:var(--off)}
+.gpic{overflow:hidden}.gpic img,.ctop img{width:100%;height:100%;object-fit:cover;display:block}.ctop{overflow:hidden}
+.gi figcaption{margin-top:10px;font-weight:600;font-size:15px}
+.bkz{background:var(--offL)}
+.bkz .bk-panel,.bkz .sum{background:var(--cardL)}
+.loc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,80px)}
+@media(max-width:760px){.loc{grid-template-columns:minmax(0,1fr)}}
+.loc p{font-size:18px;color:var(--mute)}
+.hrs{width:100%;border-collapse:collapse;font-size:15px}.hrs td{padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--darkInk) 14%,transparent)}.hrs td:last-child{text-align:right;white-space:nowrap}
+.lks{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.bigfoot{overflow:hidden;padding:40px 0 30px;text-align:center}
+.bigfoot .w{font:var(--hw) clamp(80px,20vw,300px)/.85 var(--fd);color:var(--word);letter-spacing:-.04em;white-space:nowrap}
+.bigfoot p{font-size:13px;color:var(--darkMute);margin:14px auto 0;max-width:640px;padding:0 16px}
+.bigfoot b{color:var(--darkInk)}
+</style>
+</head>
+<body>
+<nav id="nav"><div class="in"><a class="logo" href="#topo" id="stLogo">Agenda</a><a class="nl" href="#servicos">Serviços</a><a class="nl" href="#sobre">Sobre</a><a class="nl" href="#trabalhos">Trabalhos</a><a class="pill acc" href="#agendar">Agendar</a></div></nav>
+<header class="hero" id="topo">
+  <div class="word" aria-hidden="true" id="stPalavra"></div>
+  <div class="stage" id="stage"><div class="fl f1"><svg viewBox="0 0 160 210"><g fill="currentColor"><path d="M20 10 L34 6 L150 196 L140 202Z"/><path d="M40 4 L54 8 L148 200 L140 202Z" opacity=".75"/><rect x="18" y="0" width="40" height="14" rx="7"/></g></svg></div><div class="fl f2"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f3" id="flCilios"></div><div class="fl f4"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f5"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="currentColor"/></svg></div><div class="shadow"></div><div class="medal" id="stFoto"></div></div>
+  <div class="in hfoot"><div><p class="kick" id="stKick">Agenda online</p><h1 id="stFrase">Cílios que falam por você.<span class="sc">e sobrancelha no ponto</span></h1><p class="lead" id="stLead">Viu um horário livre? Toca e já é seu. Agenda aberta 24 horas e confirmação na hora.</p></div>
+  <div class="hbtn"><a class="pill acc" href="#agendar">Agendar horário</a><a class="pill" href="#servicos">Ver serviços</a></div></div>
+</header>
+<section class="sec light" id="servicos" hidden><div class="in">
+  <div class="shead"><h2 class="tt">Nossos serviços<span class="sc">escolhe o seu</span></h2>
+  <div class="chips" id="chips"></div></div>
+  <div class="rail" id="rail"></div>
+  <div class="rnav"><button id="rp" aria-label="Anterior">‹</button><button id="rn" aria-label="Próximo">›</button></div>
+</div></section>
+<section class="sec dark" id="sobre" hidden><div class="in about"><div class="badge" aria-hidden="true"><svg viewBox="0 0 200 200"><defs><path id="bc" d="M100 100 m-78 0 a78 78 0 1 1 156 0 a78 78 0 1 1 -156 0"/></defs><text><textPath href="#bc" id="stAnel"></textPath></text></svg><span><svg viewBox="-30 -30 60 60"><path d="M0 -26 Q4.68 -4.68 26 0 Q4.68 4.68 0 26 Q-4.68 4.68 -26 0 Q-4.68 -4.68 0 -26Z" fill="currentColor"/></svg></span></div><div><h2 class="tt">Sem fila, sem espera<span class="sc">do jeitinho que tem que ser</span></h2><ul class="ablist" id="stItens"></ul></div></div></section>
+<section class="sec light" id="trabalhos" hidden><div class="in"><div class="shead"><h2 class="tt">Trabalhos<span class="sc">direto da cadeira</span></h2></div><div class="gal" id="stGaleria"></div></div></section>
+<section class="sec light bkz"><div class="in"><div class="shead"><h2 class="tt" id="agendar">Bora marcar?<span class="sc">leva menos de um minuto</span></h2></div>
+<div class="bk">
+<div>
+  <ol class="bk-steps" id="steps">
+    <li><button data-s="0">1. Dia e horário</button></li><li><button data-s="1">2. Serviço</button></li><li><button data-s="2">3. Seus dados</button></li><li><button data-s="3">4. Ticket</button></li>
+  </ol>
+  <div class="bk-panel" id="bkPanel">
+    <div class="empty" id="estado" role="status">Carregando a agenda...</div>
+    <section class="scr on" id="s0"><h3>Quando você quer vir?</h3><p class="hint">Escolha o dia e toque num horário verde.</p>
+      <div class="mhead"><span id="mon"></span><div class="arrows"><button id="pv" aria-label="Dias anteriores">‹</button><button id="nx" aria-label="Próximos dias">›</button></div></div>
+      <div class="days" id="days"></div><div class="mhead"><span id="dayTitle"></span></div><div class="times" id="times"></div></section>
+    <section class="scr" id="s1"><h3>Qual serviço?</h3><p class="hint" id="when"></p><div class="svcs" id="svcs"></div></section>
+    <section class="scr" id="s2"><h3>Seus dados</h3><p class="hint">Só para o studio saber quem vem. Nada de senha.</p>
+      <form class="fm" id="f" novalidate>
+        <label>Nome completo<input type="text" id="nome" autocomplete="name" placeholder="Como você se chama?"></label>
+        <label>WhatsApp<input type="tel" id="fone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <label>Data de nascimento<input type="date" id="nasc"></label>
+        <div id="cupBox"><label>Cupom de desconto (opcional)<div class="cup"><input type="text" id="cupom" placeholder="Ex.: LUMI10" autocapitalize="characters"><button type="button" id="aplica">Aplicar</button></div></label><p class="okm" id="cupMsg"></p></div>
+        <label class="chk"><input type="checkbox" id="lgpd">Concordo que o studio guarde meu nome, telefone e data de nascimento para cuidar dos meus agendamentos.</label>
+        <p class="err" id="ferr" role="alert"></p>
+      </form></section>
+    <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+      <form class="fm" id="fb" novalidate>
+        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
+        <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <p class="err" id="berr" role="alert"></p>
+      </form>
+      <div id="bRes"></div></section>
+  </div>
+  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
+</div>
+<aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
+</div>
+</div></section>
+<section class="sec dark"><div class="in loc" id="local" hidden><div><h2 class="tt">Onde estamos</h2><p id="stEnd"></p>
+<div class="lks" id="stLinks"></div></div>
+<div><h3 style="margin:0 0 8px;font:var(--hw) 22px var(--fd)">Horários</h3><table class="hrs"><tbody id="hrs"></tbody></table></div></div>
+<div class="bigfoot"><div class="w" aria-hidden="true" id="stPalavra2"></div><p><span id="stRodape"></span>site feito com <b>Lumi Agenda</b></p></div></section>
+<script src="../modelos/lumi-site.js"></script>
+<script>
+(function () {
+  // Cores do modelo Moderno (a dona escolhe no painel)
+  var PALETAS = {"turquesa": {"nome": "Turquesa", "v": {"--heroBg": "#00a0a8", "--heroInk": "#ffffff", "--word": "#33b3b9", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#00a0a8", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#9edbde", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#00a0a8"}, "pink": {"nome": "Pink", "v": {"--heroBg": "#ff2e7e", "--heroInk": "#ffffff", "--word": "#ff5898", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff2e7e", "--i0": "#ffffff", "--c1": "#2b3dff", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#ffb0ce", "--i4": "#111111", "--c5": "#aeb5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#ff2e7e"}, "cobalto": {"nome": "Cobalto", "v": {"--heroBg": "#2b3dff", "--heroInk": "#ffffff", "--word": "#5564ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#2b3dff", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#aeb5ff", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#2b3dff"}, "laranja": {"nome": "Laranja", "v": {"--heroBg": "#ff5a1f", "--heroInk": "#ffffff", "--word": "#ff7b4c", "--acc": "#ffe14d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff5a1f", "--i0": "#ffffff", "--c1": "#6a3dff", "--i1": "#ffffff", "--c2": "#ffe14d", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffe14d", "--c4": "#ffc0aa", "--i4": "#111111", "--c5": "#c6b5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffe14d"}, "tema": "#ff5a1f"}, "roxo": {"nome": "Roxo", "v": {"--heroBg": "#6c2bff", "--heroInk": "#ffffff", "--word": "#8955ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#6c2bff", "--i0": "#ffffff", "--c1": "#ff8a00", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#c7aeff", "--i4": "#111111", "--c5": "#ffd39e", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#6c2bff"}};
+  var ITENS_PADRAO = ["Agenda online aberta 24 horas por dia.", "Hora marcada de verdade, sem atraso.", "Efeito marcante, sempre combinando com o seu rosto."];
+  var ANEL = "AGENDA ONLINE 24H · SEM FILA · ";
+  var R = document.documentElement, nav = document.getElementById('nav');
+  var rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Movimento do topo (igual ao protótipo)
+  var tk = false;
+  addEventListener('scroll', function () { if (tk) return; tk = true; requestAnimationFrame(function () { var y = scrollY; if (!rm && y < 1200) R.style.setProperty('--sy', y); nav.classList.toggle('solid', y > 40); tk = false; }); }, { passive: true });
+  var topo = document.getElementById('topo');
+  if (!rm) topo.addEventListener('pointermove', function (e) { var r = topo.getBoundingClientRect(); R.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5) * 2); R.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5) * 2); });
+  var rail = document.getElementById('rail');
+  document.getElementById('rp').addEventListener('click', function () { rail.scrollBy({ left: -280, behavior: 'smooth' }); });
+  document.getElementById('rn').addEventListener('click', function () { rail.scrollBy({ left: 280, behavior: 'smooth' }); });
+  document.getElementById('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
+    rail.querySelectorAll('.card').forEach(function (c) { c.classList.toggle('hide', b.dataset.c !== 'todos' && c.dataset.cat !== b.dataset.c); });
+    rail.scrollTo({ left: 0 });
+  });
+  document.getElementById('flCilios').innerHTML = LumiSite.svgCilios();
+
+  function preencher(d) {
+    var L = LumiSite, $ = L.$, esc = L.esc;
+    var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 8);
+    L.aplicarPaleta(PALETAS, e.cor);
+    var nome = e.nome_studio || 'Agenda online';
+    $('stLogo').innerHTML = L.logo(nome);
+    $('stPalavra').textContent = $('stPalavra2').textContent = L.palavra(nome);
+    L.encaixarPalavra($('stPalavra'), 27, 420); L.encaixarPalavra($('stPalavra2'), 20, 300);
+    var esp = L.especialidades(sv);
+    $('stKick').textContent = [e.nome_pessoa, esp].filter(Boolean).join(' · ') || nome;
+    if (e.frase_destaque) $('stFrase').textContent = e.frase_destaque;
+    $('stFoto').innerHTML = e.foto_profissional
+      ? L.img(e.foto_profissional, 'Foto de ' + (e.nome_pessoa || nome), 'class="ph" width="900" height="900"')
+      : L.svgCilios();
+    // Serviços em cartões
+    var cats = L.categorias(sv);
+    $('chips').innerHTML = cats.length > 1 ? '<button class="chip on" data-c="todos">Todos</button>' + cats.map(function (c) { return '<button class="chip" data-c="' + L.chaveCat(c) + '">' + esc(c) + '</button>'; }).join('') : '';
+    rail.innerHTML = sv.map(function (s, i) {
+      var topo = s.foto_url ? L.img(s.foto_url, s.nome) : (L.ehSobrancelha(s) ? L.svgSobrancelha() : L.svgCilios());
+      return '<article class="card" data-cat="' + L.chaveCat(s.categoria) + '"><div class="ctop c' + (i % 6) + '">' + topo + '</div>' +
+        '<div class="cbody"><h3>' + esc(s.nome) + '</h3><p>' + L.dur(s.duracao_min) + '</p><div class="crow"><b>' + L.brl(s.preco) + '</b><a class="plus" href="#agendar" aria-label="Agendar ' + esc(s.nome) + '">+</a></div></div></article>';
+    }).join('');
+    $('servicos').hidden = !sv.length;
+    // Sobre
+    var itens = L.linhas(e.sobre).slice(0, 4); if (!itens.length) itens = ITENS_PADRAO;
+    $('stItens').innerHTML = itens.map(function (t, i) { return '<li><i>' + (i + 1) + '</i>' + esc(t) + '</li>'; }).join('');
+    $('stAnel').textContent = (L.palavra(nome).slice(0, 16) + ' · ' + ANEL).toUpperCase();
+    $('sobre').hidden = !sv.length && !e.sobre;
+    // Trabalhos
+    $('stGaleria').innerHTML = gal.map(function (g, i) {
+      return '<figure class="gi g' + (i % 4) + '"><div class="gpic">' + L.img(g.url, g.legenda || 'Trabalho do studio') + '</div>' + (g.legenda ? '<figcaption>' + esc(g.legenda) + '</figcaption>' : '') + '</figure>';
+    }).join('');
+    if (!gal.length) L.esconder('trabalhos'); else $('trabalhos').hidden = false;
+    // Onde estamos
+    var lk = L.links(e, d.config);
+    $('stEnd').textContent = e.endereco || '';
+    $('stLinks').innerHTML = (lk.wa ? '<a class="pill acc" href="' + lk.wa + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' : '') +
+      (lk.mapa ? '<a class="pill" href="' + lk.mapa + '" target="_blank" rel="noopener">Abrir no mapa</a>' : '') +
+      (lk.insta ? '<a class="pill" href="' + lk.insta + '" target="_blank" rel="noopener">Instagram</a>' : '');
+    L.horarios($('hrs'), d.disponibilidade);
+    $('local').hidden = false;
+    $('stRodape').textContent = nome + ' · ';
+    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    L.vitrine(d, { classe: 'sec dark', titulo: '<div class="shead"><h2 class="tt">Últimos atendimentos<span class="sc">antes e depois de verdade</span></h2></div>' });
+  }
+
+  window.LUMI_TEMA = {
+    botao: 'abtn', tituloTicket: 'h4', brilho: false, classeCodigo: '',
+    modelo: 'moderno', raiz: '../', aoCarregar: preencher
+  };
+})();
+</script>
+<script src="../agenda.js"></script>
+</body>
+</html>

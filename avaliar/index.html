@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avalie seu atendimento</title>
+<!-- Lumi Agenda · Beta: página onde a cliente avalia o atendimento (link enviado pelo WhatsApp) -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icones/favicon-32.png">
+<meta name="theme-color" content="#1d1b22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e2a72e,#f1c75e);--off:light-dark(#efece7,#24232a);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.15;letter-spacing:-.02em;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:22px 16px 40px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.mono{width:46px;height:46px;border-radius:14px;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;font:700 17px Outfit,sans-serif;flex:none}
+.top b{display:block;font:600 17px Outfit,sans-serif}.top span{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 18px;box-shadow:0 10px 30px -18px rgba(0,0,0,.25)}
+.card+.card{margin-top:14px}
+h1{font-size:26px;margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 6px}
+.q{padding:16px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.q p{margin:0 0 10px;font-weight:600}
+.stars{display:flex;gap:6px}
+.stars button{flex:1;max-width:58px;aspect-ratio:1;border-radius:14px;border:1.5px solid var(--line);background:var(--off);display:grid;place-items:center;padding:0;transition:transform .12s}
+.stars button svg{width:26px;height:26px;fill:none;stroke:var(--mute);stroke-width:1.6}
+.stars button.on{background:light-dark(#fff6df,#3a2f14);border-color:var(--gold)}
+.stars button.on svg{fill:var(--gold);stroke:var(--gold)}
+.stars button:active{transform:scale(.92)}
+.leg{display:flex;justify-content:space-between;max-width:314px;color:var(--mute);font-size:12px;margin-top:6px}
+label.txt{display:block;font-weight:600;margin-top:6px}
+textarea{display:block;width:100%;margin-top:8px;min-height:110px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:12px 14px;resize:vertical}
+.cont{color:var(--mute);font-size:12px;text-align:right;margin-top:4px}
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.fotos figure{margin:0;position:relative;border-radius:14px;overflow:hidden;background:var(--off);aspect-ratio:4/5}
+.fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.fotos figcaption{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px}
+.chk{display:flex;align-items:flex-start;gap:10px;margin-top:8px;font-size:14px;color:var(--ink)}
+.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--brand)}
+.err{color:#e0483c;font-size:14px;min-height:1.2em;margin:14px 0 0}
+.go{width:100%;min-height:54px;border:0;border-radius:16px;background:var(--brand);color:var(--onbrand);font-weight:600;font-size:16px;margin-top:8px}
+.go:disabled{opacity:.55;cursor:default}
+.estado{text-align:center;padding:34px 18px}
+.estado .ic{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--gbg);color:var(--green)}
+.estado .ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.estado p{color:var(--mute);margin:8px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:600;text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:var(--card);margin-top:18px}
+footer{text-align:center;color:var(--mute);font-size:12px;margin-top:22px}
+footer b{color:var(--ink)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top" id="topo" hidden><div class="mono" id="mono"></div><div><b id="stNome"></b><span>Avaliação do atendimento</span></div></div>
+
+  <div class="card estado" id="carregando"><p>Carregando...</p></div>
+
+  <form id="form" hidden novalidate>
+    <div class="card">
+      <h1 id="titulo">Como foi?</h1>
+      <p class="sub" id="subtitulo"></p>
+      <div id="perguntas"></div>
+    </div>
+    <div class="card">
+      <label class="txt" for="comentario">Quer deixar um comentário? (opcional)</label>
+      <textarea id="comentario" maxlength="600" placeholder="Conte como foi a sua experiência..."></textarea>
+      <div class="cont"><span id="cont">0</span>/600</div>
+      <div id="publicarBox" hidden>
+        <div class="fotos" id="fotos"></div>
+        <label class="chk"><input type="checkbox" id="autoriza"><span id="autorizaTxt">Autorizo o studio a mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome.</span></label>
+      </div>
+      <p class="err" id="erro" role="alert"></p>
+      <button class="go" id="enviar" type="submit">Enviar avaliação</button>
+    </div>
+  </form>
+
+  <div class="card estado" id="fim" hidden></div>
+  <footer>Feito com <b>Lumi Agenda</b></footer>
+</main>
+
+<script>
+// =====================================================================
+// Lumi Agenda · Página de avaliação (Beta)
+// O link chega pelo WhatsApp: .../avaliar/?t=CODIGO-SECRETO
+// =====================================================================
+const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const T = (new URLSearchParams(location.search).get('t') || '').trim();
+  const CORES = { grafite: ['#1d1b22', '#f2efe9'], rosa: ['#c2416b', '#f39cbb'], lilas: ['#7448c8', '#bea4f7'], vinho: ['#8a2040', '#e891aa'], azul: ['#2853c9', '#9bb6ff'] };
+  const ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.2 1 6-5.35-2.8-5.35 2.8 1-6L3.3 9.6l6-.9z" stroke-linejoin="round"/></svg>';
+  const OK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const notas = {};
+  let perguntas = [];
+
+  async function api(dados) {
+    let r;
+    try { r = await fetch(LUMI_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(dados) }); }
+    catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
+    if (!j.ok) throw new Error(j.erro || 'Algo deu errado. Tente de novo.');
+    return j;
+  }
+
+  function estado(titulo, texto, icone, link) {
+    $('carregando').hidden = true; $('form').hidden = true;
+    const f = $('fim'); f.hidden = false;
+    f.innerHTML = (icone ? '<div class="ic">' + icone + '</div>' : '') + '<h1>' + esc(titulo) + '</h1><p>' + esc(texto) + '</p>'
+      + (link ? '<a class="btn" href="' + esc(link) + '">Agendar de novo</a>' : '');
+  }
+
+  function aplicarStudio(s) {
+    const c = /^#[0-9a-f]{6}$/i.test(s.cor || '') ? [s.cor, s.cor] : (CORES[s.cor] || CORES.grafite);
+    document.documentElement.style.setProperty('--brand', 'light-dark(' + c[0] + ',' + c[1] + ')');
+    const nome = s.nome_studio || 'Studio';
+    $('stNome').textContent = nome;
+    $('mono').textContent = nome.replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    $('topo').hidden = false;
+    document.title = 'Avalie · ' + nome;
+  }
+
+  function linkAgendar(s) {
+    if (!s || !s.slug) return '';
+    return new URL('../?s=' + encodeURIComponent(s.slug), location.href).href;
+  }
+
+  function desenharPerguntas() {
+    $('perguntas').innerHTML = perguntas.map(p => '<div class="q" data-k="' + esc(p.chave) + '"><p>' + esc(p.texto) + '</p><div class="stars" role="radiogroup" aria-label="' + esc(p.texto) + '">'
+      + [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + (notas[p.chave] === n) + '" aria-label="' + n + (n === 1 ? ' estrela' : ' estrelas') + '" data-n="' + n + '" class="' + (notas[p.chave] >= n ? 'on' : '') + '">' + ESTRELA + '</button>').join('')
+      + '</div><div class="leg"><span>Ruim</span><span>Excelente</span></div></div>').join('');
+  }
+
+  async function iniciar() {
+    if (/COLE_AQUI/.test(LUMI_API)) return estado('Falta a URL da API', 'Abra avaliar/index.html e cole a URL da API na linha LUMI_API.');
+    if (T.length < 20) return estado('Link incompleto', 'Abra o link exatamente como chegou no seu WhatsApp.');
+    let r;
+    try {
+      const resp = await fetch(LUMI_API + '?acao=avaliacao&t=' + encodeURIComponent(T));
+      r = await resp.json();
+    } catch (e) { return estado('Sem conexão', 'Confira a internet e abra o link de novo.'); }
+    if (!r.ok) return estado('Obrigada!', r.erro || 'Este link de avaliação não vale mais.', OK);
+    aplicarStudio(r.studio || {});
+    if (r.respondida) return estado('Avaliação já enviada', 'Obrigada pelo carinho! 💛', OK, linkAgendar(r.studio));
+    perguntas = r.perguntas || [];
+    $('titulo').textContent = 'Oi, ' + (r.cliente || 'tudo bem') + '! Como foi?';
+    $('subtitulo').textContent = 'Sua opinião sobre ' + (r.servico || 'o atendimento') + ' ajuda muito o studio. Leva menos de 1 minuto.';
+    desenharPerguntas();
+    // Fotos e autorização só para studios com site próprio (plano Completo)
+    if (r.tem_site) {
+      const f = r.fotos || {};
+      const html = ['antes', 'depois'].filter(k => f[k]).map(k => '<figure><img src="' + f[k] + '" alt="Foto ' + k + '"><figcaption>' + (k === 'antes' ? 'Antes' : 'Depois') + '</figcaption></figure>').join('');
+      $('fotos').innerHTML = html; $('fotos').hidden = !html;
+      $('autorizaTxt').textContent = html
+        ? 'Autorizo o studio a mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome.'
+        : 'Autorizo o studio a mostrar meu comentário no site, com meu primeiro nome.';
+      $('publicarBox').hidden = false;
+    }
+    $('carregando').hidden = true; $('form').hidden = false;
+    $('form').dataset.link = linkAgendar(r.studio);
+  }
+
+  $('perguntas').addEventListener('click', e => {
+    const b = e.target.closest('button[data-n]'); if (!b) return;
+    const k = b.closest('.q').dataset.k; notas[k] = +b.dataset.n;
+    desenharPerguntas(); $('erro').textContent = '';
+    const bt = document.querySelector('.q[data-k="' + k + '"] button[data-n="' + notas[k] + '"]'); if (bt) bt.focus();
+  });
+  $('comentario').addEventListener('input', e => { $('cont').textContent = e.target.value.length; });
+
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const falta = perguntas.find(p => !notas[p.chave]);
+    if (falta) {
+      $('erro').textContent = 'Toque nas estrelas de todas as perguntas.';
+      const q = document.querySelector('.q[data-k="' + falta.chave + '"]'); if (q) q.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const bt = $('enviar'); bt.disabled = true; bt.textContent = 'Enviando...'; $('erro').textContent = '';
+    try {
+      const r = await api({ acao: 'avaliar', t: T, notas: notas, comentario: $('comentario').value.trim(), autoriza: $('autoriza').checked });
+      const media = Number(r.media || 0);
+      estado('Obrigada pela avaliação! 💛', media >= 4 ? 'Ficamos muito felizes que você gostou. Até a próxima!' : 'Sua opinião chegou para o studio e vai ajudar a melhorar cada vez mais.', OK, $('form').dataset.link);
+    } catch (er) {
+      bt.disabled = false; bt.textContent = 'Enviar avaliação'; $('erro').textContent = er.message;
+    }
+  });
+
+  iniciar();
+})();
+</script>
+</body>
+</html>

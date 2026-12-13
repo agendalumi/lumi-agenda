@@ -6,6 +6,11 @@
  * cancelar e remarcar. O visual fica no index.html.
  *
  * ÚNICA COISA QUE VOCÊ MUDA AQUI: a linha LUMI_API logo abaixo.
+ *
+ * Etapa 4: este mesmo arquivo também move os sites do plano Completo
+ * (pastas delicado/, luxo/ e moderno/). O link do studio continua o
+ * mesmo (…/?s=nome-do-studio): se o studio usa um modelo, a página
+ * leva a cliente sozinha para o modelo certo, sem buscar tudo de novo.
  */
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';   // a URL que termina em /exec
 
@@ -21,7 +26,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     brilho: true,          // bolinha dourada no topo do ticket
     classeCodigo: 'code',  // classe do código no ticket
     aoCarregar: null,      // função que o modelo usa para preencher nome, cores etc.
-    rolar: null            // função que o modelo usa para rolar a tela até o painel
+    rolar: null,           // função que o modelo usa para rolar a tela até o painel
+    modelo: 'padrao',      // qual página é esta: padrao (Básico), delicado, luxo ou moderno
+    raiz: './'             // caminho até a pasta principal do site ('../' dentro dos modelos)
   }, window.LUMI_TEMA || {});
 
   // ---------------------------------------------------------------
@@ -49,6 +56,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // Qual studio? Vem no link: .../?s=nome-do-studio
   const params = new URLSearchParams(location.search);
   let SLUG = (params.get('s') || '').trim().toLowerCase();
+  // Abriu pelo ícone instalado no celular (sem ?s=)? Usa o último studio visitado.
+  if (!SLUG) { try { SLUG = localStorage.getItem('lumi_slug') || ''; } catch (e) { /* sem armazenamento */ } }
   if (!SLUG && location.protocol === 'file:') SLUG = 'studio-teste'; // teste no computador
   const CODIGO_LINK = (params.get('c') || '').trim().toUpperCase();
   const ENDERECO_PAGINA = location.href.split('?')[0].split('#')[0];
@@ -92,6 +101,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     desc: 0, cupom: '',
     ag: null,          // agendamento encontrado (cancelar/remarcar)
     ticket: null, tituloTicket: '',
+    comprovante: '',   // foto do comprovante do Pix do sinal (já reduzida)
     enviando: false
   };
   let ocup = {};       // { 'AAAA-MM-DD': Set(minutos ocupados) }
@@ -167,6 +177,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   const svc = () => D.servicos.find(s => s.id === st.sv);
   const total = () => { const s = svc(); return s ? Math.round(s.preco * (1 - st.desc / 100) * 100) / 100 : 0; };
+  const sinal = () => { const x = D.config.sinal; if (!x || !x.valor) return 0; return svc() ? Math.min(Number(x.valor), total()) : Number(x.valor); };
   const maxStep = () => st.t == null ? 0 : !st.sv ? 1 : 2;
 
   function drawSum() {
@@ -186,6 +197,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } else {
       rows = [['Dia', st.date ? fmtCurto(st.date) : '—'], ['Horário', st.t != null ? hm(st.t) : '—'], ['Serviço', s ? s.nome : '—'], ['Duração', s ? dur(s.duracao_min) : '—']];
       if (st.desc) rows.push(['Desconto', st.desc + '%']);
+      if (s && sinal()) rows.push(['Sinal no Pix', brl(sinal())]);
       tot = s ? brl(total()) : '—';
     }
     $('lst').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('') + `<div class="tot"><span>Total</span><b>${tot}</b></div>`;
@@ -214,6 +226,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     st.step = n;
     telas().forEach((s, i) => s.classList.toggle('on', i === n));
     if (n === 1) drawSvcs();
+    if (n === 2) desenharSinal();
     drawSum();
     if (semRolar) return;
     if (typeof TEMA.rolar === 'function') return TEMA.rolar($('bkPanel'));
@@ -235,6 +248,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const studio = tk.studio || {};
     const podeGerenciar = D.config.cancelamento_ligado;
     let msg = `Olá! ${/remarcado/i.test(titulo) ? 'Acabei de remarcar' : 'Acabei de agendar'} pelo link:\n${tk.servico}\n${quando}\nNome: ${tk.cliente_nome}\nCódigo: ${tk.codigo}`;
+    if (tk.sinal) msg += `\nSinal pago no Pix: ${brl(tk.sinal)} (comprovante enviado)`;
     if (podeGerenciar) msg += `\nCancelar ou remarcar: ${linkGerenciar(tk.codigo)}`;
     const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(tk.servico + ' · ' + studio.nome)
       + '&dates=' + cal(ini) + '/' + cal(fim) + '&ctz=America/Sao_Paulo&location=' + encodeURIComponent(studio.endereco || '')
@@ -248,8 +262,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         + (podeGerenciar ? `<a class="${B}" href="${linkGerenciar(tk.codigo)}">Cancelar ou remarcar</a>` : '') + '</div>';
     }
     return `<div class="tk-top">${TEMA.brilho ? '<span class="glow"></span>' : ''}<small>${esc(titulo)}</small><${H}>${esc(dataObj(tk.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }))} · ${esc(tk.hora)}</${H}><p>${esc(tk.servico)}</p></div><div class="tear"></div><div class="tk-body">
-      <div class="tk-row"><span>Cliente</span><b>${esc(tk.cliente_nome)}</b></div><div class="tk-row"><span>Quando</span><b>${esc(quando)}</b></div><div class="tk-row"><span>Duração</span><b>${dur(tk.duracao_min)}</b></div><div class="tk-row"><span>Valor</span><b>${valor}</b></div><div class="tk-row"><span>Código</span><b class="${TEMA.classeCodigo}">${esc(tk.codigo)}</b></div>
-      ${extra || ''}${acts}
+      <div class="tk-row"><span>Cliente</span><b>${esc(tk.cliente_nome)}</b></div><div class="tk-row"><span>Quando</span><b>${esc(quando)}</b></div><div class="tk-row"><span>Duração</span><b>${dur(tk.duracao_min)}</b></div><div class="tk-row"><span>Valor</span><b>${valor}</b></div>${tk.sinal ? `<div class="tk-row"><span>Sinal pago no Pix</span><b>${brl(tk.sinal)}</b></div><div class="tk-row"><span>Pagar no dia</span><b>${brl(tk.restante)}</b></div>` : ''}<div class="tk-row"><span>Código</span><b class="${TEMA.classeCodigo}">${esc(tk.codigo)}</b></div>
+      ${tk.aviso_falta && !semBotoes ? `<p class="lumi-aviso">${esc(tk.aviso_falta)}</p>` : ''}${extra || ''}${acts}
       ${regras ? `<div class="rules"><b>Regras e cuidados</b><ul>${regras}</ul></div>` : ''}</div>`;
   }
 
@@ -277,8 +291,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function primeiroDiaLivre() { return dias().find(k => slots(k).some(s => livre(k, s))) || null; }
 
   function reset() {
-    st.modo = 'agendar'; st.date = primeiroDiaLivre(); st.t = null; st.sv = null; st.desc = 0; st.cupom = ''; st.ag = null; st.ticket = null;
-    $('f').reset(); $('cupMsg').textContent = ''; $('ferr').textContent = '';
+    st.modo = 'agendar'; st.date = primeiroDiaLivre(); st.t = null; st.sv = null; st.desc = 0; st.cupom = ''; st.ag = null; st.ticket = null; st.comprovante = '';
+    $('f').reset(); desenharSinal(); $('cupMsg').textContent = ''; $('ferr').textContent = '';
     textoDica(false);
     montarOcupados(); drawDays(); drawTimes(); show(0);
     if (location.search.indexOf('c=') >= 0 && history.replaceState) history.replaceState(null, '', ENDERECO_PAGINA + '?s=' + encodeURIComponent(SLUG));
@@ -296,11 +310,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (nome.split(' ').length < 2) return er.textContent = 'Escreva nome e sobrenome.';
     if (fone.length < 10) return er.textContent = 'Confira o WhatsApp com DDD.';
     if (!nasc) return er.textContent = 'Informe a data de nascimento.';
+    if (sinal() && !st.comprovante) return er.textContent = 'Anexe o comprovante do Pix do sinal para confirmar.';
     if (!$('lgpd').checked) return er.textContent = 'Marque a concordância para continuar.';
     er.textContent = '';
     st.enviando = true; $('go').textContent = 'Confirmando...'; drawSum();
     try {
-      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: nome, whatsapp: fone, nascimento: nasc, cupom: st.cupom, aceite_lgpd: true });
+      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: nome, whatsapp: fone, nascimento: nasc, cupom: st.cupom, aceite_lgpd: true, comprovante: sinal() ? st.comprovante : '' });
       st.enviando = false;
       mostrarTicket(r.ticket, 'Agendamento confirmado');
       atualizarDisp();
@@ -395,6 +410,80 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
 
   // ---------------------------------------------------------------
+  // 7b. Sinal no Pix (só aparece se o studio ligou o sinal)
+  // ---------------------------------------------------------------
+  function desenharSinal() {
+    const box = $('sinalBox'); if (!box) return;
+    if (!st.comprovante) { $('sinalPrevia').hidden = true; $('sinalAnexo').classList.remove('ok'); $('sinalAnexoTxt').textContent = 'Anexar comprovante do Pix'; $('sinalFoto').value = ''; }
+    const x = D.config.sinal, v = sinal();
+    if (!x || !v) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    $('sinalValor').textContent = brl(v);
+    $('sinalChave').textContent = x.pix;
+    $('sinalTitular').textContent = x.titular ? 'Em nome de ' + x.titular : '';
+    const s = svc();
+    $('sinalResto').textContent = s ? 'O restante (' + brl(Math.max(0, total() - v)) + ') você paga no dia do atendimento.' : '';
+  }
+
+  function montarSinal() {
+    if (!D.config.sinal || $('sinalBox')) return;
+    const lgpd = $('lgpd'); if (!lgpd) return;
+    const css = document.createElement('style');
+    css.textContent = '.lumi-sinal{border:1.5px dashed var(--brand);border-radius:14px;padding:14px;margin:4px 0 2px;display:grid;gap:10px;background:var(--card)}'
+      + '.lumi-sinal>b{font-size:15px}.lumi-sinal p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}'
+      + '.lumi-sinal .chave{display:flex;gap:8px;align-items:center}.lumi-sinal .chave code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 14px/1.3 ui-monospace,monospace;color:var(--ink);background:var(--gbg);border-radius:10px;padding:10px 12px}'
+      + '.lumi-sinal .chave button,.lumi-sinal .anexo{border:0;border-radius:10px;background:var(--brand);color:var(--onbrand);font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;cursor:pointer;flex:none}'
+      + '.lumi-sinal .anexo{display:flex!important;align-items:center;justify-content:center;gap:8px!important;text-align:center;font-weight:600!important}.lumi-sinal .anexo input{position:absolute;opacity:0;width:1px;height:1px}'
+      + '.lumi-sinal .anexo.ok{background:var(--green);color:#fff}.lumi-sinal img{max-height:120px;border-radius:10px;justify-self:start}'
+      + '.lumi-aviso{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--gbg);color:var(--ink);font-size:14px;line-height:1.5}';
+    document.head.appendChild(css);
+    const div = document.createElement('div');
+    div.id = 'sinalBox'; div.className = 'lumi-sinal';
+    div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b>'
+      + '<p>Faça um Pix para a chave abaixo e anexe o comprovante. Seu horário é confirmado na hora.</p>'
+      + '<div class="chave"><code id="sinalChave"></code><button type="button" id="sinalCopiar">Copiar</button></div>'
+      + '<p id="sinalTitular"></p><p id="sinalResto"></p>'
+      + '<label class="anexo" id="sinalAnexo"><input type="file" id="sinalFoto" accept="image/*"><span id="sinalAnexoTxt">Anexar comprovante do Pix</span></label>'
+      + '<img id="sinalPrevia" alt="Comprovante anexado" hidden>';
+    lgpd.closest('label').before(div);
+    $('sinalCopiar').addEventListener('click', async () => {
+      const t = D.config.sinal.pix, bt = $('sinalCopiar');
+      try { await navigator.clipboard.writeText(t); }
+      catch (e) { const r = document.createRange(); r.selectNodeContents($('sinalChave')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand('copy'); } catch (e2) { /* fica selecionado */ } }
+      bt.textContent = 'Copiado!'; setTimeout(() => { bt.textContent = 'Copiar'; }, 1800);
+    });
+    $('sinalFoto').addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const txt = $('sinalAnexoTxt'); txt.textContent = 'Preparando...';
+      try {
+        st.comprovante = await reduzirFoto(f, 1400);
+        $('sinalPrevia').src = st.comprovante; $('sinalPrevia').hidden = false;
+        $('sinalAnexo').classList.add('ok'); txt.textContent = '✓ Comprovante anexado (trocar)';
+        $('ferr').textContent = '';
+      } catch (er) {
+        st.comprovante = ''; $('sinalAnexo').classList.remove('ok'); txt.textContent = 'Anexar comprovante do Pix';
+        $('ferr').textContent = 'Não consegui ler essa imagem. Tire um print do comprovante e tente de novo.';
+      }
+    });
+    desenharSinal();
+  }
+
+  /** Diminui a foto no próprio celular antes de enviar (fica leve e rápida). */
+  function reduzirFoto(arquivo, max) {
+    return new Promise((ok, falha) => {
+      const url = URL.createObjectURL(arquivo), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('imagem')); };
+      img.src = url;
+    });
+  }
+
+  // ---------------------------------------------------------------
   // 8. Cliques e digitação
   // ---------------------------------------------------------------
   function ligarEventos() {
@@ -418,7 +507,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         st.cupom = r.codigo; st.desc = r.desconto_pct;
         m.className = 'ok-msg okm'; m.textContent = 'Cupom aplicado: ' + st.desc + '% de desconto.';
       } catch (e) { st.cupom = ''; st.desc = 0; m.className = 'err'; m.textContent = e.message; }
-      bt.disabled = false; drawSum();
+      bt.disabled = false; drawSum(); desenharSinal();
     });
     $('go').addEventListener('click', () => {
       if (st.enviando) return;
@@ -456,15 +545,65 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       + (whats ? `<div class="acts"><a class="${TEMA.botao} wa" href="https://wa.me/${esc(whats)}" target="_blank" rel="noopener">Falar com o studio no WhatsApp</a></div>` : '');
   }
 
+  // ---------------------------------------------------------------
+  // 10. Modelo certo para cada studio (plano Completo) e ícone no celular
+  // ---------------------------------------------------------------
+  const MODELOS_SITE = ['delicado', 'luxo', 'moderno'];
+  function modeloDoStudio(e) {
+    return e && e.plano !== 'basico' && MODELOS_SITE.indexOf(e.modelo) >= 0 ? e.modelo : 'padrao';
+  }
+
+  /** Se esta página não é o modelo do studio, leva para a certa e devolve true. */
+  function irParaModeloCerto(r) {
+    const certo = modeloDoStudio(r.estudio);
+    if (certo === (TEMA.modelo || 'padrao')) return false;
+    if (params.get('previa')) return false;   // a dona está vendo como fica outro modelo
+    try {
+      // Evita ficar pulando de página em página se algo estiver errado
+      const ultimo = JSON.parse(sessionStorage.getItem('lumi_pulo') || '{}');
+      if (ultimo.s === SLUG && Date.now() - ultimo.t < 8000) return false;
+      sessionStorage.setItem('lumi_pulo', JSON.stringify({ s: SLUG, t: Date.now() }));
+      // Entrega os dados já buscados para a próxima página não precisar buscar de novo
+      sessionStorage.setItem('lumi_entrega', JSON.stringify({ s: SLUG, t: Date.now(), r: r }));
+    } catch (e) { /* sem armazenamento: a outra página busca de novo */ }
+    const destino = new URL((TEMA.raiz || './') + (certo === 'padrao' ? '' : certo + '/'), location.href);
+    destino.searchParams.set('s', SLUG);
+    if (CODIGO_LINK) destino.searchParams.set('c', CODIGO_LINK);
+    destino.hash = location.hash;
+    location.replace(destino.href);
+    return true;
+  }
+
+  /** Dados entregues pela página anterior (valem por 1 minuto). */
+  function pegarEntrega() {
+    try {
+      const x = JSON.parse(sessionStorage.getItem('lumi_entrega') || 'null');
+      sessionStorage.removeItem('lumi_entrega');
+      if (x && x.s === SLUG && Date.now() - x.t < 60000 && x.r && x.r.ok) return x.r;
+    } catch (e) { /* ignora */ }
+    return null;
+  }
+
+  /** No iPhone, o nome do ícone instalado vem desta etiqueta. */
+  function nomeNoIcone(nome) {
+    let m = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'apple-mobile-web-app-title'; document.head.appendChild(m); }
+    m.content = String(nome || 'Agenda').slice(0, 30);
+  }
+
   async function iniciar() {
     estado('Carregando a agenda...', 'Só um instante.');
     if (/COLE_AQUI/.test(LUMI_API)) return estado('Falta a URL da API', 'Abra o arquivo agenda.js e cole a URL da API na linha LUMI_API.');
     if (!SLUG) return estado('Link incompleto', 'Peça ao studio o link de agendamento completo.');
-    let r;
-    try { r = await apiGet('pagina'); }
-    catch (e) {
-      return estado('Não foi possível abrir a agenda', /não encontrado/i.test(e.message) ? 'Este link de agendamento não existe. Confira com o studio.' : e.message);
+    let r = pegarEntrega();
+    if (!r) {
+      try { r = await apiGet('pagina'); }
+      catch (e) {
+        return estado('Não foi possível abrir a agenda', /não encontrado/i.test(e.message) ? 'Este link de agendamento não existe. Confira com o studio.' : e.message);
+      }
     }
+    try { localStorage.setItem('lumi_slug', SLUG); } catch (e) { /* tudo bem */ }
+    if (!r.bloqueado && irParaModeloCerto(r)) return;
     if (r.bloqueado) {
       document.title = (r.estudio && r.estudio.nome_studio ? r.estudio.nome_studio + ' · ' : '') + 'Agenda indisponível';
       if (typeof TEMA.aoCarregar === 'function') TEMA.aoCarregar({ estudio: r.estudio || {}, config: {}, servicos: [], galeria: [], disponibilidade: null });
@@ -473,14 +612,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }
     D.estudio = r.estudio; D.config = r.config; D.servicos = r.servicos || []; D.disp = r.disponibilidade; D.recebidoEm = Date.now();
     document.title = 'Agendar · ' + D.estudio.nome_studio;
+    nomeNoIcone(D.estudio.nome_studio);
     if (typeof TEMA.aoCarregar === 'function') TEMA.aoCarregar(r);
     const cb = $('cupBox'); if (cb) cb.style.display = D.config.cupom_ligado ? '' : 'none';
     document.body.classList.remove('lumi-estado');
     ligarEventos();
+    montarSinal();
     montarOcupados();
     st.date = primeiroDiaLivre();
     drawDays(); drawTimes();
     if (CODIGO_LINK) abrirGerenciar(CODIGO_LINK); else show(0, true);
+  }
+
+  // Deixa a página instalável no celular (ícone na tela inicial)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register((TEMA.raiz || './') + 'sw.js').catch(() => { /* sem problema */ });
   }
 
   iniciar();

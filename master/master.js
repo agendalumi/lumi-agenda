@@ -9,7 +9,7 @@
  * Troque CHAVE_PIX pela sua chave Pix (vai na mensagem de cobrança).
  */
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
-const CHAVE_PIX = '11193312779';
+const CHAVE_PIX = 'SUA-CHAVE-PIX-AQUI';
 const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
 (function () {
@@ -41,6 +41,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   const nomePlano = p => NOMES_PLANOS[p] || (p ? p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' ') : '–');
   const planoComSite = p => p && p !== 'basico';       // planos acima do Básico usam os modelos de site
   const MODELOS = { delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno' };
+  const linkPainel = e => String(e.link || '').split('/?')[0] + '/painel/';
   const CORES = { grafite: ['#1d1b22', 'Grafite'], rosa: ['#c2416b', 'Rosa'], lilas: ['#7448c8', 'Lilás'], vinho: ['#8a2040', 'Vinho'], azul: ['#2853c9', 'Azul'] };
   const STATUS = { teste: 'Em teste', ativo: 'Ativo', bloqueado: 'Bloqueado', suspenso: 'Suspenso', cancelado: 'Cancelado' };
   const STATUS_DICA = { teste: 'Teste grátis', ativo: 'Pagando', suspenso: 'Pausa manual', cancelado: 'Encerrado (dados guardados)' };
@@ -62,6 +63,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   let TOKEN = localStorage.getItem('lumi_master_token') || '';
   let LISTA = [];          // estabelecimentos vindos de masterListar
   let FILTRO = 'todos';
+  let MODO = localStorage.getItem('lumi_master_modo') === 'lista' ? 'lista' : 'blocos';   // ver os studios em blocos ou em lista
   let ATUAL = null;        // studio aberto no detalhe
   let EDIT = {};           // campos em edição no detalhe
 
@@ -118,6 +120,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     TELAS.forEach(t => { $(t).hidden = t !== id; });
     const logado = id !== 'telaEntrar';
     $('btnSair').hidden = !logado; $('btnAtualizar').hidden = !logado;
+    document.body.classList.toggle('logado', logado);
+    $('sStudios').classList.toggle('on', id === 'telaInicio' || id === 'telaStudio');
+    $('sNovo').classList.toggle('on', id === 'telaNovo' || id === 'telaCadastrado');
     window.scrollTo(0, 0);
   }
 
@@ -150,6 +155,12 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   });
 
   $('btnAtualizar').addEventListener('click', () => carregarLista(true));
+  // Barra lateral (computador)
+  $('sAtualizar').addEventListener('click', () => carregarLista(true));
+  $('sSair').addEventListener('click', () => $('btnSair').click());
+  $('sNovo').addEventListener('click', () => $('btnNovo').click());
+  $('ptNovo').addEventListener('click', () => $('btnNovo').click());
+  $('sStudios').addEventListener('click', () => { mostrar('telaInicio'); desenharInicio(); });
   document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => { mostrar('telaInicio'); desenharInicio(); }));
 
   // ---------------------------------------------------------------
@@ -182,9 +193,10 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       .reduce((t, e) => t + num(e.pagamento.valor), 0);
     const problemas = vivos.filter(e => ['atrasado', 'bloqueado'].indexOf((e.pagamento || {}).situacao) >= 0);
     $('subtitulo').textContent = LISTA.length + ' studio' + (LISTA.length === 1 ? '' : 's') + ' cadastrado' + (LISTA.length === 1 ? '' : 's');
+    $('ptSub').textContent = $('subtitulo').textContent + ' · pagamentos, bloqueios e acessos';
     $('kpis').innerHTML =
+      kpi('Receita mensal', brl(mensal), pagantes.length + ' studio(s) pagante(s)') +
       kpi('Ativos', pagantes.length, emTeste.length + ' em teste grátis') +
-      kpi('Receita mensal', brl(mensal), 'dos studios pagantes') +
       kpi('A receber', brl(aReceber), 'vencido ou vence este mês') +
       kpi('Com atraso', problemas.length, problemas.filter(e => e.pagamento.situacao === 'bloqueado').length + ' bloqueado(s)');
 
@@ -230,12 +242,16 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       $('listaStudios').innerHTML = '<div class="empty">' + (LISTA.length ? 'Nenhum studio neste filtro.' : 'Nenhum studio ainda. Toque em “Cadastrar studio”.') + '</div>';
       return;
     }
+    $('listaStudios').classList.toggle('lista', MODO === 'lista');
+    document.querySelectorAll('#modoVer [data-modo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modo === MODO)));
+    if (MODO === 'lista') { $('listaStudios').innerHTML = htmlListaCompacta(lista); return; }
     $('listaStudios').innerHTML = lista.map(e => {
       const s = situacao(e), p = e.pagamento || {};
       const temPendente = !!p.id_pagamento && e.status !== 'cancelado';
-      return '<article class="st"><div class="cab"><div class="grow"><h3>' + esc(e.nome_studio) + '</h3>' +
+      const ini = String(e.nome_studio || '?').replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+      return '<article class="st"><div class="cab"><div class="av" aria-hidden="true">' + esc(ini) + '</div><div class="grow"><h3>' + esc(e.nome_studio) + '</h3>' +
         '<div class="sub">' + esc(e.nome_pessoa) + ' · ' + esc(fone(e.telefone)) + '</div>' +
-        '<div class="tags"><span class="tag ' + s.cls + '">' + esc(s.txt) + '</span><span class="tag n">' + esc(nomePlano(e.plano)) + '</span>' +
+        '<div class="tags"><span class="tag ' + s.cls + '">' + esc(s.txt) + '</span><span class="tag n">' + esc(nomePlano(e.plano)) + (planoComSite(e.plano) ? ' · ' + esc(MODELOS[e.modelo] || 'modelo a escolher') : '') + '</span>' +
         (e.status === 'teste' ? '<span class="tag n">Teste até ' + esc(fmtDMA(e.fim_teste).slice(0, 5)) + '</span>' : '') + '</div></div></div>' +
         '<div class="info"><div><span>Mensalidade</span> ' + brl(e.valor_mensal) + '</div>' +
         (p.proximo_vencimento ? '<div><span>Vencimento</span> ' + fmtDMA(p.proximo_vencimento) + '</div>' : '') +
@@ -244,9 +260,50 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
         (temPendente ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Dar baixa no Pix</button>' : '') +
         (temPendente && s.peso >= 3 ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
         '<button class="btn" type="button" data-abrir="' + esc(e.id_estabelecimento) + '">Detalhes</button>' +
-        '<a class="btn" target="_blank" rel="noopener" href="' + esc(e.link) + '">Ver link</a>' +
+        '<button class="btn" type="button" data-links="' + esc(e.id_estabelecimento) + '">Links</button>' +
         '</div></article>';
     }).join('');
+  }
+
+  /** Modo lista: uma linha por studio, com as ações principais. */
+  function htmlListaCompacta(lista) {
+    return '<div class="lin cab"><span></span><span>Studio</span><span class="c3">Situação</span><span class="c4">Mensalidade</span><span class="c5">Vencimento</span><span></span></div>' +
+      lista.map(e => {
+        const s = situacao(e), p = e.pagamento || {};
+        const temPendente = !!p.id_pagamento && e.status !== 'cancelado';
+        const ini = String(e.nome_studio || '?').replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+        return '<div class="lin"><div class="av" aria-hidden="true">' + esc(ini) + '</div>' +
+          '<div><b>' + esc(e.nome_studio) + '</b><small>' + esc(e.nome_pessoa) + ' · ' + esc(nomePlano(e.plano)) + '</small></div>' +
+          '<div class="c3"><span class="tag ' + s.cls + '">' + esc(s.txt) + '</span></div>' +
+          '<div class="c4">' + brl(e.valor_mensal) + '</div>' +
+          '<div class="c5">' + (p.proximo_vencimento ? fmtDMA(p.proximo_vencimento) : '–') + '</div>' +
+          '<div class="ac">' + (temPendente ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Baixa</button>' : '') +
+          (temPendente && s.peso >= 3 ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
+          '<button class="btn" type="button" data-abrir="' + esc(e.id_estabelecimento) + '">Detalhes</button>' +
+          '<button class="btn" type="button" data-links="' + esc(e.id_estabelecimento) + '">Links</button></div></div>';
+      }).join('');
+  }
+
+  $('modoVer').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-modo]'); if (!b) return;
+    MODO = b.dataset.modo; localStorage.setItem('lumi_master_modo', MODO); desenharLista();
+  });
+
+  /** Os dois links do studio: o da dona (painel) e o das clientes (agendamento). */
+  function htmlLinks(e) {
+    const linha = (titulo, dica, url) => '<div style="margin-top:12px"><b style="font-size:15px">' + titulo + '</b><div class="hint" style="margin:0 0 6px;font-size:13px">' + dica + '</div>' +
+      '<div class="copia"><div class="grow">' + esc(url) + '</div><button class="btn" type="button" data-copiar="' + esc(url) + '">Copiar</button></div>' +
+      '<a class="lnk" style="min-height:36px" href="' + esc(url) + '" target="_blank" rel="noopener">Abrir ↗</a></div>';
+    const msg = 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Seus links do Lumi Agenda:\n\nSeu painel (só para você): ' + linkPainel(e) + '\nUsuário: ' + e.telefone +
+      '\n\nLink de agendamento (para as clientes): ' + e.link;
+    return linha('Painel da dona', 'Onde ela entra com o WhatsApp e a senha.', linkPainel(e)) +
+      linha('Link de agendamento', 'O que ela manda para as clientes e coloca no Instagram.', e.link) +
+      '<a class="btn wa" style="width:100%;margin-top:8px" target="_blank" rel="noopener" href="' + esc(wa(e.telefone, msg)) + '">Enviar os dois links no WhatsApp</a>';
+  }
+
+  async function mostrarLinks(id) {
+    const e = LISTA.find(x => x.id_estabelecimento === id); if (!e) return;
+    await perguntar('Links de ' + e.nome_studio, 'Usuário (login) da dona: <b>' + esc(fone(e.telefone)) + '</b>', 'Fechar', htmlLinks(e));
   }
 
   function linkCobranca(e) {
@@ -267,7 +324,11 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     const b = ev.target.closest('[data-baixa]');
     if (b) { darBaixa(b.dataset.baixa, b.dataset.pag || ''); return; }
     const a = ev.target.closest('[data-abrir]');
-    if (a) abrirStudio(a.dataset.abrir);
+    if (a) { abrirStudio(a.dataset.abrir); return; }
+    const l = ev.target.closest('[data-links]');
+    if (l) { mostrarLinks(l.dataset.links); return; }
+    const c = ev.target.closest('[data-copiar]');
+    if (c) copiar(c.dataset.copiar);
   });
 
   // ---------------------------------------------------------------
@@ -372,9 +433,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<p class="hint" style="margin:2px 0 0">' + esc(e.nome_pessoa) + ' · cadastrado em ' + fmtDMA(String(e.criado_em).slice(0, 10)) + '</p></div>' +
       '<span class="tag ' + s.cls + '">' + esc(s.txt) + '</span></div>' +
 
-      '<div class="secao"><div class="copia"><div class="grow">' + esc(e.link) + '</div><button class="btn" type="button" id="dCopiarLink">Copiar</button></div>' +
-      '<div class="opts" style="margin-top:10px"><a class="btn wa" target="_blank" rel="noopener" href="' + esc(wa(e.telefone, 'Oi, ' + primeiroNome(e.nome_pessoa) + '!')) + '">WhatsApp da dona</a>' +
-      '<a class="btn" target="_blank" rel="noopener" href="' + esc(e.link) + '">Abrir página</a>' +
+      '<div class="secao"><h3>Links</h3><p class="hint" style="margin:0">Usuário (login) da dona: <b>' + esc(fone(e.telefone)) + '</b></p>' + htmlLinks(e) +
+      '<div class="opts" style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="' + esc(wa(e.telefone, 'Oi, ' + primeiroNome(e.nome_pessoa) + '!')) + '">WhatsApp da dona</a>' +
       '<button class="btn red" type="button" id="dSenha">Gerar senha nova</button></div></div>' +
 
       '<div class="secao"><h3>Pagamentos</h3><div class="pags">' +
@@ -387,7 +447,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<div class="secao"><h3>Plano e visual</h3><div class="f">' +
       '<div class="campo"><span>Plano</span>' + botoes('plano', Object.keys(PLANOS).map(p => [p, nomePlano(p), brl(PLANOS[p]) + '/mês'])) + '</div>' +
       (planoComSite(EDIT.plano)
-        ? '<div class="campo"><span>Modelo do site</span>' + botoes('modelo', Object.keys(MODELOS).map(m => [m, MODELOS[m]])) + '</div>'
+        ? '<div class="campo"><span>Modelo do site</span>' + botoes('modelo', [['padrao', 'A dona escolhe', 'no painel dela']].concat(Object.keys(MODELOS).map(m => [m, MODELOS[m]]))) +
+          '<p class="hint" style="margin:0">A dona escolhe o modelo e a cor no primeiro acesso e pode trocar quando quiser. Mude aqui só se ela pedir ajuda.</p></div>'
         : '<div class="campo"><span>Cor da página</span><div class="cores" data-campo="cor">' + Object.keys(CORES).map(k => '<button type="button" class="cor' + (EDIT.cor === k ? ' on' : '') + '" data-v="' + k + '" aria-label="' + CORES[k][1] + '" title="' + CORES[k][1] + '" style="background:' + CORES[k][0] + '"></button>').join('') + '</div></div>') +
       '</div></div>' +
 
@@ -408,13 +469,11 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
   $('detalhe').addEventListener('click', async ev => {
     if (ev.target.closest('#dVoltar')) { ATUAL = null; mostrar('telaInicio'); desenharInicio(); return; }
-    if (ev.target.closest('#dCopiarLink')) { copiar(ATUAL.link); return; }
     if (ev.target.closest('#dSenha')) { gerarSenha(); return; }
     const b = ev.target.closest('[data-campo] [data-v]');
     if (!b) return;
     const campo = b.closest('[data-campo]').dataset.campo;
     EDIT[campo] = b.dataset.v;
-    if (campo === 'plano' && planoComSite(EDIT.plano) && !MODELOS[EDIT.modelo]) EDIT.modelo = 'delicado';
     guardarRascunho(); desenharDetalhe(); restaurarRascunho();
   });
 
