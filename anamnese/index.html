@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ficha de anamnese</title>
+<!-- Lumi Agenda · v2.2: página onde a cliente responde (ou confere) a ficha de anamnese.
+     O link chega no lembrete do WhatsApp: .../anamnese/?t=CODIGO -->
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../icones/favicon-32.png">
+<meta name="theme-color" content="#1d1b22">
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e2a72e,#f1c75e);--off:light-dark(#efece7,#24232a);--red:light-dark(#c4362b,#ff8a7d);--rbg:light-dark(#fbe8e5,#341a17);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.15;letter-spacing:-.02em;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:22px 16px 40px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.mono{width:46px;height:46px;border-radius:14px;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;font:700 17px Outfit,sans-serif;flex:none}
+.top b{display:block;font:600 17px Outfit,sans-serif}.top span{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 18px;box-shadow:0 10px 30px -18px rgba(0,0,0,.25)}
+.card+.card,.card+h2,h2+.card{margin-top:14px}
+h1{font-size:26px;margin-bottom:6px}
+h2.tipo{font-size:21px;margin:26px 4px 0}
+.card h3{font-size:18px;margin-bottom:2px}
+.sub{color:var(--mute);margin:0}
+.ja{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--gbg);color:var(--green);font-weight:600;font-size:15px}
+.ja small{display:block;font-weight:400;color:var(--ink);margin-top:2px}
+.q{padding:14px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0;padding-top:10px}
+.q p{margin:0 0 10px;font-weight:600;font-size:15.5px}
+.q p small{font-weight:400;color:var(--mute)}
+.sn{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:320px}
+.sn button,.ch button{min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--off);font-weight:600}
+.sn button.on,.ch button.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.ch{display:flex;flex-wrap:wrap;gap:8px}
+.ch button{min-height:42px;border-radius:999px;padding:6px 14px;font-size:14.5px}
+.ch button.on::before{content:'✓ '}
+.inp{display:block;width:100%;height:48px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:0 14px;font-size:16px}
+.inp:focus{border-color:var(--brand);outline:none}
+.qual{margin-top:10px}
+.q.falta p{color:var(--red)}
+.q.falta .sn button{border-color:color-mix(in srgb,var(--red) 50%,var(--line))}
+.decl{font-size:14px;color:var(--mute);margin:8px 0 0;white-space:pre-line}
+.chk{display:flex;align-items:flex-start;gap:10px;margin-top:14px;font-size:14.5px;color:var(--ink)}
+.chk input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--brand)}
+label.txt{display:block;font-weight:600;margin-top:16px;font-size:15px}
+label.txt .inp{margin-top:8px}
+.err{color:var(--red);font-size:14px;min-height:1.2em;margin:14px 0 0}
+.go{width:100%;min-height:54px;border:0;border-radius:16px;background:var(--brand);color:var(--onbrand);font-weight:600;font-size:16px;margin-top:8px}
+.go:disabled{opacity:.55;cursor:default}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px;font-size:14px}
+.privado{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--mute);margin-top:14px}
+.privado svg{flex:none;width:18px;height:18px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.estado{text-align:center;padding:34px 18px}
+.estado .ic{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--gbg);color:var(--green)}
+.estado .ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.estado p{color:var(--mute);margin:8px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:600;text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:var(--card);margin-top:14px;width:100%}
+.btn.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+.apagar{text-align:center;margin-top:16px}
+footer{text-align:center;color:var(--mute);font-size:12px;margin-top:22px}
+footer b{color:var(--ink)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top" id="topo" hidden><div class="mono" id="mono"></div><div><b id="stNome"></b><span>Ficha de anamnese</span></div></div>
+
+  <div class="card estado" id="carregando"><p>Carregando...</p></div>
+
+  <form id="form" hidden novalidate>
+    <div class="card">
+      <h1 id="titulo">Sua ficha</h1>
+      <p class="sub" id="subtitulo"></p>
+      <div class="ja" id="ja" hidden></div>
+      <div class="privado"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span id="privadoTxt">Só a profissional vê as suas respostas. Elas servem para cuidar da sua saúde no procedimento.</span></div>
+    </div>
+    <div id="fichas"></div>
+    <div class="card" id="termo">
+      <h3>Termo de consentimento</h3>
+      <div id="declaracoes"></div>
+      <label class="chk"><input type="checkbox" id="aceite1"><span>Li e concordo com a declaração acima.</span></label>
+      <label class="chk"><input type="checkbox" id="aceite2"><span id="lgpdTxt"></span></label>
+      <label class="txt" for="assinatura">Seu nome completo (vale como assinatura)<input class="inp" id="assinatura" maxlength="80" autocomplete="name"></label>
+      <p class="err" id="erro" role="alert"></p>
+      <button class="go" id="enviar" type="submit">Enviar ficha</button>
+    </div>
+    <div class="apagar" id="apagarBox" hidden><button type="button" class="lnk" id="apagar">Quero apagar a minha ficha</button></div>
+  </form>
+
+  <div class="card estado" id="fim" hidden></div>
+  <footer>Feito com <b>Lumi Agenda</b></footer>
+</main>
+
+<script src="fichas.js?v=beta5"></script>
+<script>
+// =====================================================================
+// Lumi Agenda · Ficha de anamnese da cliente (v2.2)
+// Nome, WhatsApp e nascimento já vêm do agendamento: aqui só a saúde,
+// os hábitos e as preferências. Uma ficha por tipo de serviço.
+// =====================================================================
+const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const T = (new URLSearchParams(location.search).get('t') || '').trim();
+  const FX = window.LUMI_FICHAS;
+  const OK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const dataBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+  const diaSem = s => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))).getUTCDay()];
+  let R = null;              // o que a API devolveu
+  const RESP = {};           // respostas: { cilios: { alergia: 'Sim', alergia_qual: '...' } }
+
+  async function api(dados) {
+    let r;
+    try { r = await fetch(LUMI_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(dados) }); }
+    catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
+    if (!j.ok) throw new Error(j.erro || 'Algo deu errado. Tente de novo.');
+    return j;
+  }
+
+  function estado(titulo, texto, icone, extra) {
+    $('carregando').hidden = true; $('form').hidden = true;
+    const f = $('fim'); f.hidden = false;
+    f.innerHTML = (icone ? '<div class="ic">' + icone + '</div>' : '') + '<h1>' + esc(titulo) + '</h1><p>' + esc(texto) + '</p>' + (extra || '');
+    window.scrollTo(0, 0);
+  }
+
+  function aplicarStudio(s) {
+    const t = FX.tema(s.plano, s.modelo, s.cor);
+    document.documentElement.style.setProperty('--brand', 'light-dark(' + t.acc + ',' + FX.clarear(t.acc, 0.55) + ')');
+    const nome = s.nome_studio || 'Studio';
+    $('stNome').textContent = nome;
+    $('mono').textContent = nome.replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    $('topo').hidden = false;
+    document.title = 'Ficha de anamnese · ' + nome;
+  }
+
+  // ---------- Perguntas ----------
+  function htmlPergunta(tipo, p) {
+    const v = RESP[tipo][p.k];
+    const id = tipo + '__' + p.k;
+    let h = '<div class="q" data-tipo="' + tipo + '" data-k="' + p.k + '"><p>' + esc(p.t) + (p.opc ? ' <small>(opcional)</small>' : '') + '</p>';
+    if (p.tipo === 'sn') {
+      h += '<div class="sn" role="radiogroup" aria-label="' + esc(p.t) + '">' + ['Sim', 'Não'].map(o => '<button type="button" role="radio" aria-checked="' + (v === o) + '" class="' + (v === o ? 'on' : '') + '" data-v="' + o + '">' + o + '</button>').join('') + '</div>';
+      if (p.qual) h += '<input class="inp qual" data-qual="' + p.k + '" maxlength="300" placeholder="' + esc(p.qual) + '" aria-label="' + esc(p.qual) + '" value="' + esc(RESP[tipo][p.k + '_qual'] || '') + '"' + (v === 'Sim' ? '' : ' hidden') + '>';
+    } else if (p.tipo === 'uma' || p.tipo === 'multi') {
+      const sel = p.tipo === 'multi' ? (Array.isArray(v) ? v : []) : [v];
+      h += '<div class="ch">' + p.op.map(o => '<button type="button" aria-pressed="' + (sel.indexOf(o) >= 0) + '" class="' + (sel.indexOf(o) >= 0 ? 'on' : '') + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') + '</div>';
+    } else {
+      h += '<input class="inp" id="' + id + '" data-txt="' + p.k + '" maxlength="300" placeholder="' + esc(p.dica || '') + '" value="' + esc(v || '') + '">';
+    }
+    return h + '</div>';
+  }
+
+  function desenhar() {
+    const varios = R.fichas.length > 1;
+    $('fichas').innerHTML = R.fichas.map(f => {
+      const secs = FX.secoesEscolhidas(f.tipo, f.perguntas, false);
+      return (varios ? '<h2 class="tipo">Ficha de ' + esc(FX.FICHAS[f.tipo].nome.toLowerCase()) + '</h2>' : '') +
+        secs.map(s => '<div class="card"><h3>' + esc(s.titulo) + '</h3>' + s.perguntas.map(p => htmlPergunta(f.tipo, p)).join('') + '</div>').join('');
+    }).join('');
+    $('declaracoes').innerHTML = R.fichas.map(f => '<p class="decl">' + (varios ? '<b>' + esc(FX.FICHAS[f.tipo].nome) + ':</b> ' : '') + esc(FX.FICHAS[f.tipo].declaracao) + '</p>').join('');
+  }
+
+  $('fichas').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    const q = b.closest('.q'), tipo = q.dataset.tipo, k = q.dataset.k;
+    const p = acharPergunta(tipo, k), r = RESP[tipo];
+    if (p.tipo === 'sn' || p.tipo === 'uma') {
+      r[k] = r[k] === b.dataset.v && p.tipo === 'uma' ? '' : b.dataset.v;
+      q.querySelectorAll('button[data-v]').forEach(x => { const on = x.dataset.v === r[k]; x.classList.toggle('on', on); x.setAttribute(p.tipo === 'sn' ? 'aria-checked' : 'aria-pressed', on); });
+      const qi = q.querySelector('[data-qual]');
+      if (qi) { qi.hidden = r[k] !== 'Sim'; if (!qi.hidden && innerWidth > 700) qi.focus(); }
+    } else {
+      const l = Array.isArray(r[k]) ? r[k] : (r[k] = []);
+      const i = l.indexOf(b.dataset.v);
+      if (i >= 0) l.splice(i, 1); else l.push(b.dataset.v);
+      b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0);
+    }
+    q.classList.remove('falta'); $('erro').textContent = '';
+  });
+  $('fichas').addEventListener('input', e => {
+    const q = e.target.closest('.q'); if (!q) return;
+    const r = RESP[q.dataset.tipo];
+    if (e.target.dataset.qual) r[e.target.dataset.qual + '_qual'] = e.target.value;
+    if (e.target.dataset.txt) r[e.target.dataset.txt] = e.target.value;
+  });
+
+  function acharPergunta(tipo, k) {
+    for (const s of FX.FICHAS[tipo].secoes) for (const p of s.perguntas) if (p.k === k) return p;
+    return {};
+  }
+
+  // ---------- Início ----------
+  async function iniciar() {
+    if (!FX) return estado('Não deu para abrir', 'Atualize a página e tente de novo.');
+    if (/COLE_AQUI/.test(LUMI_API)) return estado('Falta a URL da API', 'Abra anamnese/index.html e cole a URL da API na linha LUMI_API.');
+    if (T.length < 20) return estado('Link incompleto', 'Abra o link exatamente como chegou no seu WhatsApp.');
+    let r;
+    try { const resp = await fetch(LUMI_API + '?acao=anamnese&t=' + encodeURIComponent(T)); r = await resp.json(); }
+    catch (e) { return estado('Sem conexão', 'Confira a internet e abra o link de novo.'); }
+    if (!r.ok) return estado('Ficha de anamnese', r.erro || 'Este link não vale mais.');
+    R = r;
+    aplicarStudio(r.studio || {});
+    const tipos = r.fichas.map(f => FX.FICHAS[f.tipo].nome.toLowerCase()).join(' e ');
+    const jaTem = r.fichas.filter(f => f.respostas);
+    r.fichas.forEach(f => { RESP[f.tipo] = Object.assign({}, f.respostas || {}); });
+    $('titulo').textContent = 'Oi, ' + (r.cliente || 'tudo bem') + '! 💛';
+    $('subtitulo').textContent = 'Ficha de anamnese de ' + tipos + ' para o seu horário de ' + r.servico + ', ' + diaSem(r.data) + ' ' + dataBr(r.data) + ' às ' + r.hora + '.' +
+      (jaTem.length === r.fichas.length ? '' : ' Leva uns 3 minutinhos.');
+    if (jaTem.length) {
+      $('ja').hidden = false;
+      $('ja').innerHTML = (jaTem.length === r.fichas.length ? 'Nós já temos a sua ficha de anamnese ✓' : 'Nós já temos a sua ficha de ' + jaTem.map(f => FX.FICHAS[f.tipo].nome.toLowerCase()).join(' e ') + ' ✓') +
+        '<small>' + (jaTem.length === r.fichas.length ? 'Confira abaixo. Se algo mudou, é só ajustar e salvar.' : 'Falta só a de ' + r.fichas.filter(f => !f.respostas).map(f => FX.FICHAS[f.tipo].nome.toLowerCase()).join(' e ') + '.') + '</small>';
+      $('enviar').textContent = jaTem.length === r.fichas.length ? 'Salvar ficha' : 'Enviar ficha';
+      $('apagarBox').hidden = false;
+    }
+    $('privadoTxt').textContent = 'Só ' + (r.studio.nome_pessoa || 'a profissional') + ' vê as suas respostas. Elas servem para cuidar da sua saúde no procedimento.';
+    $('lgpdTxt').textContent = FX.LGPD.replace('{studio}', r.studio.nome_studio || 'o studio');
+    desenhar();
+    $('carregando').hidden = true; $('form').hidden = false;
+  }
+
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    // Confere as obrigatórias (Sim/Não e escolha única que não são opcionais)
+    let primeira = null;
+    document.querySelectorAll('.q').forEach(q => {
+      const p = acharPergunta(q.dataset.tipo, q.dataset.k), v = RESP[q.dataset.tipo][q.dataset.k];
+      const falta = !p.opc && (p.tipo === 'sn' || p.tipo === 'uma') && !v;
+      q.classList.toggle('falta', falta);
+      if (falta && !primeira) primeira = q;
+    });
+    if (primeira) { $('erro').textContent = 'Faltou responder algumas perguntas (marcadas em vermelho).'; primeira.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (!$('aceite1').checked || !$('aceite2').checked) { $('erro').textContent = 'Para enviar, marque as duas caixinhas do termo.'; return; }
+    const ass = $('assinatura').value.trim();
+    if (ass.length < 3 || ass.indexOf(' ') < 0) { $('erro').textContent = 'Escreva seu nome completo como assinatura.'; $('assinatura').focus(); return; }
+    // Limpa: "qual" só vale quando a resposta é Sim
+    const fichas = {};
+    R.fichas.forEach(f => {
+      const r = Object.assign({}, RESP[f.tipo]);
+      Object.keys(r).forEach(k => { if (/_qual$/.test(k) && r[k.replace(/_qual$/, '')] !== 'Sim') delete r[k]; if (r[k] === '' || (Array.isArray(r[k]) && !r[k].length)) delete r[k]; });
+      fichas[f.tipo] = r;
+    });
+    const bt = $('enviar'), txt = bt.textContent; bt.disabled = true; bt.textContent = 'Enviando...'; $('erro').textContent = '';
+    try {
+      await api({ acao: 'responderAnamnese', t: T, fichas: fichas, aceite: true, assinatura: ass });
+      estado('Ficha enviada! 💛', (R.studio.nome_pessoa || 'A profissional') + ' já pode conferir antes do seu horário. Se precisar mudar algo, use este mesmo link.', OK);
+    } catch (er) { bt.disabled = false; bt.textContent = txt; $('erro').textContent = er.message; }
+  });
+
+  // LGPD: a cliente pode apagar a própria ficha
+  $('apagar').onclick = () => {
+    estado('Apagar a sua ficha?', 'As suas respostas de saúde somem do sistema do studio. Na próxima vez, você preenche de novo.', '',
+      '<button class="btn red" type="button" id="apSim">Sim, apagar</button><button class="btn" type="button" id="apNao">Não, voltar</button>');
+    $('apNao').onclick = () => { $('fim').hidden = true; $('form').hidden = false; };
+    $('apSim').onclick = async () => {
+      $('apSim').disabled = true; $('apSim').textContent = 'Apagando...';
+      try { await api({ acao: 'apagarMinhaAnamnese', t: T, confirmacao: 'APAGAR' }); estado('Ficha apagada', 'Pronto. As suas respostas foram apagadas.', OK); }
+      catch (er) { $('apSim').disabled = false; $('apSim').textContent = 'Sim, apagar'; alert(er.message); }
+    };
+  };
+
+  iniciar();
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@
  *
  * A linha LUMI_API abaixo precisa ser a MESMA URL que está no agenda.js.
  *
+ * v2.2: ficha de anamnese (Ajustes, lembrete da véspera, atendimento),
+ * valor a cobrar no fim do atendimento e tema claro/escuro do app.
+ *
  * Etapa 4: tela "Meu site" (plano Completo) para trocar a cor do site,
  * a foto da profissional, os textos e as fotos dos trabalhos; e o painel
  * fica instalável no celular como app ("Lumi Painel").
@@ -56,6 +59,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const PERGUNTAS = { atendimento: 'Como foi o atendimento?', pontualidade: 'O horário foi respeitado?', resultado: 'Você gostou do resultado?',
     ambiente: 'O ambiente estava limpo e confortável?', agilidade: 'O tempo do procedimento foi bom?', explicacao: 'Explicaram bem os cuidados depois do procedimento?',
     custo: 'O valor foi justo pelo que você recebeu?', indicaria: 'Você indicaria para uma amiga?' };
+  // Fichas de anamnese prontas (arquivo ../anamnese/fichas.js)
+  const FX = window.LUMI_FICHAS;
+  const NOME_TIPO = { cilios: 'Cílios', sobrancelha: 'Sobrancelha' };
   const STATUS = { confirmado: 'Confirmado', concluido: 'Atendida', faltou: 'Faltou', cancelado: 'Cancelado' };
   const valido = a => a.status === 'confirmado' || a.status === 'concluido';
   const soma = lista => lista.filter(valido).reduce((t, a) => t + num(a.valor_final), 0);
@@ -63,10 +69,82 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   // 2. Conversa com a API
   // ---------------------------------------------------------------
-  let TOKEN = localStorage.getItem('lumi_token') || '';
+  // Login lembrado: o token fica guardado em DOIS lugares do aparelho
+  // (localStorage e um cookie de 1 ano). No iPhone, o app da tela inicial
+  // às vezes perde um deles; se um sumir, o outro devolve o login.
+  const guardaToken = {
+    ler(k) {
+      let t = '';
+      try { t = localStorage.getItem(k) || ''; } catch (e) { /* sem localStorage */ }
+      if (!t) { const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); t = m ? decodeURIComponent(m[1]) : ''; }
+      if (t) guardaToken.salvar(k, t);
+      return t;
+    },
+    salvar(k, t) {
+      try { localStorage.setItem(k, t); } catch (e) { /* tudo bem */ }
+      document.cookie = k + '=' + encodeURIComponent(t) + '; max-age=' + (400 * 86400) + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* tudo bem */ }
+    },
+    apagar(k) {
+      try { localStorage.removeItem(k); } catch (e) { /* tudo bem */ }
+      document.cookie = k + '=; max-age=0; path=/';
+    }
+  };
+  let TOKEN = guardaToken.ler('lumi_token');
   let ME = null;                                 // tudo o que a API devolve em "meusDados"
   const cache = { semanas: {}, meses: {} };
   const limparCache = () => { cache.semanas = {}; cache.meses = {}; };
+
+  // Cópia dos últimos dados no aparelho: o app abre NA HORA com ela e
+  // busca os dados novos por trás (sem a tela de "Abrindo seu painel...").
+  const LOCAL = {
+    k: 'lumi_painel_dados',
+    ler() {
+      try {
+        const x = JSON.parse(localStorage.getItem(this.k) || 'null');
+        return x && x.tk === TOKEN.slice(-16) && x.me ? x : null;
+      } catch (e) { return null; }
+    },
+    juntar(mud) {
+      try {
+        const x = this.ler() || { tk: TOKEN.slice(-16) };
+        Object.assign(x, mud, { em: Date.now() });
+        localStorage.setItem(this.k, JSON.stringify(x));
+      } catch (e) { /* aparelho sem espaço: tudo bem */ }
+    },
+    apagar() { try { localStorage.removeItem(this.k); } catch (e) { /* tudo bem */ } }
+  };
+  /** Guarda no aparelho o que veio da API (só os dados da semana e do mês de hoje). */
+  function guardarLocal(acao, dados, j) {
+    if (!TOKEN) return;
+    const h = hoje(), seg = segundaDe(h);
+    const mud = {};
+    if (acao === 'meusDados') {
+      const me = Object.assign({}, j); delete me.agenda; delete me.painel; delete me.ok;
+      mud.me = me;
+      if (j.agenda && j.agenda.inicio === seg) mud.semana = j.agenda;
+      if (j.painel && String(j.painel.data).slice(0, 7) === h.slice(0, 7)) mud.mes = j.painel;
+    }
+    if (acao === 'agenda' && dados && dados.inicio === seg && dados.fim === somaDias(seg, 6)) mud.semana = j;
+    if (acao === 'painel' && dados && String(dados.data || '').slice(0, 7) === h.slice(0, 7)) mud.mes = j;
+    if (Object.keys(mud).length) LOCAL.juntar(mud);
+  }
+  /** Coloca a semana e o mês de hoje (que já vieram) no cache da tela. */
+  function usarSemanaEMes(semana, mes) {
+    const h = hoje(), seg = segundaDe(h);
+    if (semana && semana.inicio === seg && semana.agendamentos) cache.semanas[seg] = Promise.resolve(semana.agendamentos);
+    if (mes && String(mes.data).slice(0, 7) === h.slice(0, 7)) cache.meses[h.slice(0, 7)] = Promise.resolve(mes);
+  }
+  /** Um pedido só para abrir o painel: dados do studio + semana + mês de hoje. */
+  async function buscarTudo() {
+    const h = hoje();
+    const r = await api('meusDados', { semana: segundaDe(h), dia: h });
+    limparCache();
+    usarSemanaEMes(r.agenda, r.painel);
+    delete r.agenda; delete r.painel;
+    ME = r;
+    return r;
+  }
 
   async function api(acao, dados) {
     let r;
@@ -87,6 +165,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (err.tipo === 'sessao') sessaoExpirada(err.message);
       throw err;
     }
+    guardarLocal(acao, dados, j);
     return j;
   }
 
@@ -140,7 +219,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function sessaoExpirada(msg) {
     TOKEN = '';
-    localStorage.removeItem('lumi_token');
+    guardaToken.apagar('lumi_token');
+    LOCAL.apagar();
     fecharSheet(); carregando(false);
     $('eErro').textContent = msg || '';
     mostrar('vEntrar');
@@ -149,20 +229,49 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   // 4. Início: já tem login guardado?
   // ---------------------------------------------------------------
-  async function iniciar() {
+  async function iniciar(tentativa) {
+    tentativa = tentativa || 0;
     if (!TOKEN) { mostrar('vEntrar'); return; }
-    carregando(true, 'Abrindo seu painel...');
+    // Já tem os dados da última vez? Abre na hora e atualiza por trás.
+    const salvo = !tentativa && LOCAL.ler();
+    if (salvo && sim(salvo.me.config && salvo.me.config.configurado)) {
+      ME = salvo.me;
+      usarSemanaEMes(salvo.semana, salvo.mes);
+      aplicarEstudio();
+      abrirApp();
+      atualizarPorTras();
+      return;
+    }
+    carregando(true, tentativa ? 'Sem conexão. Tentando de novo...' : 'Abrindo seu painel...');
     try {
-      ME = await api('meusDados');
+      await buscarTudo();
     } catch (e) {
-      carregando(false);
-      if (e.tipo !== 'sessao') { $('eErro').textContent = e.message; mostrar('vEntrar'); }
+      if (e.tipo === 'sessao') { carregando(false); return; }   // login venceu de verdade: pede a senha
+      // Internet fraca ou o Google demorou: o login continua salvo, então tenta de novo sozinho
+      if (tentativa >= 5) { carregando(false); $('eErro').textContent = e.message + ' Seu login continua salvo: feche e abra o app de novo.'; mostrar('vEntrar'); return; }
+      setTimeout(() => iniciar(tentativa + 1), Math.min(3000 * (tentativa + 1), 15000));
       return;
     }
     carregando(false);
     aplicarEstudio();
     if (!sim(ME.config.configurado)) abrirAssistente('tudo', true);
     else abrirApp();
+  }
+
+  /** Busca os dados novos sem travar a tela e redesenha o que está aberto. */
+  async function atualizarPorTras() {
+    try { await buscarTudo(); }
+    catch (e) {
+      if (e.tipo !== 'sessao') toast('Sem conexão agora. Mostrando os últimos dados salvos.', 4000);
+      return;
+    }
+    aplicarEstudio();
+    P.pagamento = ME.pagamento;
+    if ($('vApp').hidden || !$('sheet').hidden) return;   // a dona está em outra tela: não mexe
+    desenharAvisos();
+    if (P.tab === 'hoje') desenharHoje();
+    else if (P.tab === 'semana') desenharSemana();
+    else if (P.tab === 'ajustes') desenharAjustes();
   }
 
   // ---------------------------------------------------------------
@@ -179,7 +288,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     try {
       const r = await api('entrar', { usuario: usuario, senha: senha });
       TOKEN = r.token;
-      localStorage.setItem('lumi_token', TOKEN);
+      guardaToken.salvar('lumi_token', TOKEN);
       $('eSenha').value = '';
       carregando(false);
       if (r.trocar_senha) abrirTrocaSenha(true, senha);
@@ -227,7 +336,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     carregando(true, 'Salvando...');
     try {
       const r = await api('redefinirSenha', { usuario: usuario, codigo: $('rCodigo').value, nova_senha: nova });
-      TOKEN = r.token; localStorage.setItem('lumi_token', TOKEN);
+      TOKEN = r.token; guardaToken.salvar('lumi_token', TOKEN);
       $('rNova').value = ''; $('rNova2').value = ''; $('rCodigo').value = '';
       carregando(false);
       toast('Senha nova salva!');
@@ -308,7 +417,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       sinal: sim(c.sinal_ligado), sinalValor: num(c.sinal_valor) || '', sinalPix: c.sinal_pix || '', sinalTitular: c.sinal_titular || e.nome_pessoa || '',
       aniv: sim(c.aniversario_ligado), anivPct: num(c.aniversario_pct) || 10,
       avaliacao: c.avaliacao_ligada == null || c.avaliacao_ligada === '' ? true : sim(c.avaliacao_ligada),
-      perguntas: String(c.avaliacao_perguntas || 'atendimento,pontualidade,resultado,ambiente,indicaria').split(',').filter(Boolean)
+      perguntas: String(c.avaliacao_perguntas || 'atendimento,pontualidade,resultado,ambiente,indicaria').split(',').filter(Boolean),
+      anaLigada: sim(c.anamnese_ligada),
+      anaTipos: tiposDosServicos().length ? tiposDosServicos() : ['cilios', 'sobrancelha'],
+      anaPerg: { cilios: perguntasEscolhidas('cilios', true), sobrancelha: perguntasEscolhidas('sobrancelha', true) }
     };
   }
 
@@ -357,7 +469,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function inicioDo(g) {
     if (g === 'servicos') return W.d.servicos.length ? 'svLista' : 'ramos';
     if (g === 'visual' && ME.estabelecimento.plano !== 'basico') return 'modelo';
-    return { studio: 'nomes', horarios: 'dias', agenda: 'prazo', sinal: 'sinal', cupons: 'cupom', avaliacao: 'avaliacao', visual: 'cor', contato: 'whats' }[g] || 'resumo';
+    return { studio: 'nomes', horarios: 'dias', agenda: 'prazo', sinal: 'sinal', cupons: 'cupom', avaliacao: 'avaliacao', visual: 'cor', contato: 'whats', anamnese: 'anaLigar' }[g] || 'resumo';
   }
   const depoisDe = g => inicioDo(GRUPOS[GRUPOS.indexOf(g) + 1] || 'fim');
 
@@ -653,6 +765,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       erro: d => d.perguntas.length ? '' : 'Marque pelo menos uma pergunta.',
       prox: () => depoisDe('avaliacao')
     },
+    // Ficha de anamnese (fora do "Refazer todas as perguntas": abre por Ajustes > Ficha de anamnese)
+    anaLigar: {
+      g: 'anamnese', titulo: 'Quer que as clientes preencham a ficha de anamnese pelo celular?',
+      dica: 'O link vai junto no lembrete da véspera, conforme o serviço agendado. A cliente responde uma vez para cada tipo de serviço (cílios ou sobrancelha). Nos próximos horários, o lembrete diz que você já tem a ficha e manda o link para ela conferir ou mudar.',
+      html: d => simNao(d.anaLigada), tocar: (d, v) => { d.anaLigada = v === 'sim'; return 'avancar'; },
+      prox: d => d.anaLigada ? proxAna(d, '') : 'resumo'
+    },
+    ana_cilios: perguntasAna('cilios'),
+    ana_sobrancelha: perguntasAna('sobrancelha'),
     cor: {
       g: 'visual', titulo: 'Qual cor combina com o seu studio?', dica: 'É a cor dos botões da sua página de agendamento.',
       html: d => '<div class="cores">' + Object.keys(CORES).map(k => '<button type="button" class="cor' + (d.cor === k ? ' on' : '') + '" data-v="' + k + '" aria-label="' + CORES[k][2] + '" style="background:' + CORES[k][0] + '"></button>').join('') + '</div><p class="hint" style="text-align:center;margin-top:12px">' + (CORES[d.cor] || CORES.grafite)[2] + '</p>',
@@ -745,6 +866,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       L.push(['Aniversário', d.aniv ? 'Cupom PARABENS de ' + d.anivPct + '%' : 'Sem cupom']);
     }
     if (t || g === 'avaliacao') L.push(['Avaliação', d.avaliacao ? d.perguntas.length + ' pergunta(s)' : 'Desligada']);
+    if (g === 'anamnese') {
+      L.push(['Ficha online', d.anaLigada ? 'Ligada · vai no lembrete da véspera' : 'Desligada']);
+      if (d.anaLigada) d.anaTipos.forEach(tp => L.push(['Ficha de ' + NOME_TIPO[tp].toLowerCase(), d.anaPerg[tp].length + ' pergunta(s)']));
+    }
     if (t || g === 'studio') { L.push(['Studio', esc(d.nomeStudio)]); L.push(['Seu nome', esc(d.nomePessoa)]); }
     if ((t || g === 'visual') && ME.estabelecimento.plano === 'basico') L.push(['Cor', (CORES[d.cor] || CORES.grafite)[2]]);
     if ((t || g === 'visual') && ME.estabelecimento.plano !== 'basico') {
@@ -841,6 +966,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (t || g === 'sinal') Object.assign(cfg, d.sinal ? { sinal_ligado: 'sim', sinal_valor: num(d.sinalValor), sinal_pix: d.sinalPix, sinal_titular: d.sinalTitular } : { sinal_ligado: 'nao' });
       if (t || g === 'cupons') Object.assign(cfg, { aniversario_ligado: d.aniv ? 'sim' : 'nao', aniversario_pct: d.anivPct });
       if (t || g === 'avaliacao') Object.assign(cfg, d.avaliacao ? { avaliacao_ligada: 'sim', avaliacao_perguntas: d.perguntas.join(',') } : { avaliacao_ligada: 'nao' });
+      if (g === 'anamnese') {
+        // Lista com todas as perguntas é guardada vazia (= todas), assim perguntas novas entram sozinhas
+        const perg = {};
+        Object.keys(d.anaPerg).forEach(tp => { perg[tp] = d.anaPerg[tp].length >= FX.perguntasDaCliente(tp).length ? [] : d.anaPerg[tp]; });
+        Object.assign(cfg, { anamnese_ligada: d.anaLigada ? 'sim' : 'nao', anamnese_perguntas: JSON.stringify(perg) });
+      }
       if (t) cfg.configurado = 'sim';
       if (Object.keys(cfg).length) await api('salvarConfig', { config: cfg });
       const perfil = {};
@@ -917,7 +1048,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   $('sAtualizar').addEventListener('click', () => $('btAtualizar').click());
   $('btAtualizar').addEventListener('click', async () => {
     limparCache();
-    try { ME = await api('meusDados'); aplicarEstudio(); } catch (e) { if (e.tipo === 'sessao') return; }
+    try { await buscarTudo(); aplicarEstudio(); } catch (e) { if (e.tipo === 'sessao') return; }
     trocarAba(P.tab);
     toast('Atualizado');
   });
@@ -1065,7 +1196,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function abrirAgendamento(a) {
     const studio = ME.estabelecimento.nome_studio;
     const lembrete = 'Oi, ' + primeiroNome(a.cliente_nome) + '! Passando para lembrar do seu horário no ' + studio + ': ' +
-      a.servico_nome + ', ' + fmtDia(a.data) + ' às ' + a.hora + '. Qualquer imprevisto, me avise por aqui. Até lá! ✨';
+      a.servico_nome + ', ' + fmtDia(a.data) + ' às ' + a.hora + '. Qualquer imprevisto, me avise por aqui. Até lá! ✨' + linhaAnamnese(a);
     const linhas = [
       ['Quando', fmtDia(a.data) + ', ' + a.hora],
       ['Serviço', a.servico_nome + ' · ' + dur(num(a.duracao_min))],
@@ -1090,10 +1221,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     abrirSheet('<h3>' + esc(a.cliente_nome) + '</h3>' + alerta + '<div class="res" style="margin-top:8px">' +
       linhas.map(l => '<div><span>' + l[0] + '</span><b>' + esc(l[1]) + '</b></div>').join('') + '</div>' +
       (a.comprovante_id ? '<button class="btn" data-comp style="width:100%;margin-top:12px">Ver comprovante do sinal</button>' : '') +
-      '<div class="acts">' + acoes + '<button class="btn" data-ficha>Ficha da cliente</button><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts">' + acoes + (a.anamnese ? '<button class="btn" data-anamnese>Ficha de anamnese' + tagAnamnese(a) + '</button>' : '') + '<button class="btn" data-ficha>Ficha da cliente</button><button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
     if (el.querySelector('[data-comp]')) el.querySelector('[data-comp]').onclick = () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome);
     el.querySelector('[data-ficha]').onclick = () => abrirFicha(a.cliente_whatsapp);
+    if (el.querySelector('[data-anamnese]')) el.querySelector('[data-anamnese]').onclick = () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a });
     if (el.querySelector('[data-iniciar]')) el.querySelector('[data-iniciar]').onclick = () => { fecharSheet(); abrirAtendimentos([a], true); };
     if (el.querySelector('[data-finalizar]')) el.querySelector('[data-finalizar]').onclick = () => finalizar(a, () => { fecharSheet(); limparCache(); trocarAba(P.tab); });
     el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => mudarStatus(a, b.dataset.st));
@@ -1133,6 +1265,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('rBloqueios').textContent = futuros ? futuros + ' próximo(s)' : 'Feche um dia ou um horário';
     $('rCupons').textContent = (sim(c.cupom_ligado) && (ME.cupons || []).length ? 'Ligado · ' + ME.cupons.map(x => x.codigo).join(', ') : 'Sem cupom') + (d.aniv ? ' · aniversário ' + d.anivPct + '%' : '');
     $('rSinal').textContent = d.sinal ? brl(d.sinalValor) + ' · ' + d.sinalPix : 'Sem sinal';
+    $('rAnamnese').textContent = anaLigada() ? 'Online ligada · ' + d.anaTipos.map(tp => NOME_TIPO[tp].toLowerCase()).join(' e ') : 'Baixe as fichas prontas de cílios e sobrancelha';
+    $('rTema').textContent = NOMES_TEMA[temaAtual()];
     $('rAvaliacoes').textContent = d.avaliacao ? d.perguntas.length + ' pergunta(s)' + (ME.avaliacoes_novas ? ' · ' + ME.avaliacoes_novas + ' nova(s)' : '') : 'Desligadas';
     const ct = ME.conta || {};
     $('rConta').textContent = [ct.login ? '@' + ct.login : '', ct.email || 'Sem e-mail (coloque para recuperar a senha)'].filter(Boolean).join(' · ');
@@ -1145,7 +1279,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const p = ME.pagamento || {};
     const sit = { em_dia: 'Em dia', vence_hoje: 'Vence hoje', atrasado: 'Atrasado', bloqueado: 'Link pausado' }[p.situacao] || '';
     $('plano').innerHTML = '<b>Plano ' + (e.plano === 'completo' ? 'Completo' : 'Básico') + '</b>' +
-      '<span>' + brl(e.valor_mensal) + ' por mês</span>' +
+      (e.status === 'vitalicio' ? '<span>Plano vitalício · sem mensalidade 💛</span>' : '<span>' + brl(e.valor_mensal) + ' por mês</span>') +
       (e.status === 'teste' && e.fim_teste ? '<span>Teste grátis até ' + fmtDMA(e.fim_teste) + '</span>' : '') +
       (p.proximo_vencimento ? '<span>Próximo vencimento: ' + fmtDMA(p.proximo_vencimento) + (sit ? ' · ' + sit : '') + '</span>' : '');
   }
@@ -1153,13 +1287,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   $('btSenha').onclick = () => abrirTrocaSenha(false);
   $('btConta').onclick = () => abrirConta();
   $('btAvaliacoes').onclick = () => abrirAvaliacoes();
+  $('btAnamnese').onclick = () => abrirHubAnamnese();
+  $('btTema').onclick = () => escolherTema();
   $('btSair').onclick = async () => {
     carregando(true, 'Saindo...');
     try { await api('sair'); } catch (e) { /* sai mesmo assim */ }
     carregando(false);
-    TOKEN = ''; ME = null; limparCache();
+    TOKEN = ''; ME = null; limparCache(); LOCAL.apagar();
     P.tab = 'hoje'; P.dia = hoje(); P.semana = segundaDe(hoje());
-    localStorage.removeItem('lumi_token');
+    guardaToken.apagar('lumi_token');
     $('tNome').textContent = 'Lumi Agenda'; $('tSub').textContent = 'Painel do studio'; $('mono').textContent = 'L';
     $('sNome').textContent = 'Seu studio'; $('sMono').textContent = 'L';
     document.documentElement.style.removeProperty('--brand');
@@ -1170,15 +1306,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // 10b. Meu site (plano Completo): cor, foto, textos e fotos dos trabalhos
   //      Tudo é salvo na hora e aparece no site do studio.
   // ---------------------------------------------------------------
-  const NOMES_MODELOS = { delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno' };
-  const DESC_MODELOS = { delicado: 'suave e acolhedor, tons claros', luxo: 'elegante, fundo escuro com dourado', moderno: 'colorido, alegre e marcante' };
+  const NOMES_MODELOS = { delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno', requinte: 'Requinte' };
+  const DESC_MODELOS = { delicado: 'suave e acolhedor, tons claros', luxo: 'elegante, fundo escuro com dourado', moderno: 'colorido, alegre e marcante', requinte: 'creme com dourado e letra cursiva, estilo papelaria fina' };
   // Prévia: abre o modelo com os dados do studio, mesmo antes de salvar a escolha
   const linkPrevia = m => String(ME.link_agendamento).replace(/\/\?s=/, '/' + m + '/?previa=1&s=');
   // As mesmas paletas dos modelos (pasta delicado/, luxo/ e moderno/ do site)
   const PALETAS_SITE = {
     delicado: [['rose', 'Rosé', '#c46b7d'], ['lavanda', 'Lavanda', '#8a6cc4'], ['pessego', 'Pêssego', '#cf774b'], ['salvia', 'Sálvia', '#6c8c67'], ['azul-bebe', 'Azul bebê', '#5b86b8'], ['champanhe', 'Champanhe', '#a9854f']],
     luxo: [['ouro', 'Ouro', '#0e0c0a', '#c9a45c'], ['rose-gold', 'Rosé gold', '#120d0d', '#d4a08c'], ['esmeralda', 'Esmeralda', '#0a1914', '#c9a45c'], ['vinho', 'Vinho', '#190a0f', '#d1a866'], ['prata', 'Prata', '#0c111b', '#c3cede']],
-    moderno: [['turquesa', 'Turquesa', '#00a0a8', '#ffd21f'], ['pink', 'Pink', '#ff2e7e', '#ffd21f'], ['cobalto', 'Cobalto', '#2b3dff', '#c8ff3d'], ['laranja', 'Laranja', '#ff5a1f', '#ffe14d'], ['roxo', 'Roxo', '#6c2bff', '#c8ff3d']]
+    moderno: [['turquesa', 'Turquesa', '#00a0a8', '#ffd21f'], ['pink', 'Pink', '#ff2e7e', '#ffd21f'], ['cobalto', 'Cobalto', '#2b3dff', '#c8ff3d'], ['laranja', 'Laranja', '#ff5a1f', '#ffe14d'], ['roxo', 'Roxo', '#6c2bff', '#c8ff3d']],
+    requinte: [['dourado', 'Dourado', '#f7ebe1', '#a8733d'], ['rose-gold', 'Rosé gold', '#f8e9e6', '#b27464'], ['champanhe', 'Champanhe', '#f6f0e4', '#a3843f'], ['perola', 'Pérola', '#f7f5f2', '#98805a'], ['cacau', 'Cacau', '#f3e6dc', '#925d39']]
   };
   const MAX_FOTOS = 12;
   // Foto do Google Drive: se um endereço falhar, tenta o outro
@@ -1226,7 +1363,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="ms-sec"><h4>Textos</h4><div class="f" style="margin-top:8px">' +
       '<label>Frase de destaque (título do site)<input class="inp" id="msFrase" maxlength="70" placeholder="Ex.: Leveza no olhar, cuidado em cada fio." value="' + esc(c.frase_destaque || '') + '"></label>' +
       '<label>Sobre você<textarea class="inp" id="msSobre" maxlength="900" placeholder="Uma frase por linha. Ex.: Atendo uma cliente por vez.">' + esc(c.sobre || '') + '</textarea></label>' +
-      '<p class="ms-conta" style="margin:-6px 0 0">Cada linha vira um parágrafo (ou um item, nos modelos Luxo e Moderno). Use de 2 a 4 linhas.</p>' +
+      '<p class="ms-conta" style="margin:-6px 0 0">Cada linha vira um parágrafo (ou um item, nos modelos Luxo, Moderno e Requinte). Use de 2 a 4 linhas.</p>' +
       '<label>Instagram<input class="inp" id="msInsta" placeholder="@seustudio" value="' + esc(c.instagram || '') + '"></label>' +
       '<button type="button" class="go" id="msSalvarTextos">Salvar textos</button></div></div>' +
 
@@ -1472,10 +1609,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (P.tab !== 'hoje' || P.dia !== hoje() || !lista.length || $('lembretes')) return;
     const studio = ME.estabelecimento.nome_studio;
     const texto = a => 'Oi, ' + primeiroNome(a.cliente_nome) + '! Passando para lembrar do seu horário amanhã no ' + studio + ': ' + a.servico_nome + ' às ' + a.hora +
-      '. Se tiver algum imprevisto, me avise por aqui para eu liberar o horário. Até amanhã! ✨';
+      '. Se tiver algum imprevisto, me avise por aqui para eu liberar o horário. Até amanhã! ✨' + linhaAnamnese(a);
     const feitos = lista.filter(a => a.lembrete_em).length;
     $('stats').insertAdjacentHTML('beforeend', '<div class="lemb" id="lembretes"><div class="lh"><b>Lembretes de amanhã</b><span>' + feitos + ' de ' + lista.length + ' enviado(s)</span></div>' +
-      lista.map(a => '<div class="li"><div><b>' + esc(a.hora) + ' · ' + esc(a.cliente_nome) + '</b><small>' + esc(a.servico_nome) + '</small></div>' +
+      lista.map(a => '<div class="li"><div><b>' + esc(a.hora) + ' · ' + esc(a.cliente_nome) + '</b><small>' + esc(a.servico_nome) + (a.anamnese && a.anamnese.link ? tagAnamnese(a) : '') + '</small></div>' +
         (a.lembrete_em ? '<em>Enviado ✓</em>' : '<a href="' + esc(wa(a.cliente_whatsapp, texto(a))) + '" target="_blank" rel="noopener" data-lemb="' + esc(a.id_agendamento) + '">Lembrar</a>') + '</div>').join('') + '</div>');
     $('lembretes').querySelectorAll('[data-lemb]').forEach(b => b.addEventListener('click', () => {
       const ag = lista.find(x => x.id_agendamento === b.dataset.lemb);
@@ -1529,19 +1666,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } else {
       acoes = '<p class="obs" style="margin:0">Marcada como falta.</p><div class="g2"><button class="btn" data-desfazer>Desfazer</button><button class="go" data-prox>' + (AT.unico ? 'Voltar' : 'Próxima') + '</button></div>';
     }
+    // Ordem: cliente → ficha (visitas e anamnese) → fotos → valor a cobrar → finalizar
     $('atCorpo').innerHTML = '<div class="at-card"><div class="at-head"><div class="hr">' + esc(a.hora) + ' · ' + dur(num(a.duracao_min)) + '</div>' +
       '<h3>' + esc(a.cliente_nome) + '</h3><p>' + esc(a.servico_nome) + '</p>' +
       (num(a.cliente_faltas) ? '<span class="falta">já faltou ' + num(a.cliente_faltas) + 'x</span>' : '') + '</div>' +
-      '<div class="at-sec at-val"><div><span>Valor do serviço</span><b>' + brl(a.valor_final) + '</b></div>' +
-      (sinal ? '<div><span>Sinal pago no Pix</span><b>− ' + brl(sinal) + (a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '') + '</b></div>' : '') +
-      '<div class="cobrar"><span>Cobrar da cliente</span><span>' + brl(cobrar) + '</span></div></div>' +
-      '<div class="at-sec" id="atFicha"><span class="hint" style="margin:0;font-size:14px">Carregando a ficha...</span></div>' +
+      '<div class="at-sec"><div id="atFicha"><span class="hint" style="margin:0;font-size:14px">Carregando a ficha...</span></div>' + botaoAnamneseAt(a) + '</div>' +
       '<div class="at-sec"><div class="fotos">' + tile('antes', 'Antes') + tile('depois', 'Depois') + '</div>' +
       ((f.antes || a.foto_antes) && (f.depois || a.foto_depois) ? '<button class="btn" data-montagem style="width:100%;margin-top:10px">Montagem antes e depois para postar</button>' : '') + '</div>' +
+      '<div class="at-sec at-val"><div><span>Valor do serviço</span><b>' + brl(a.valor_final) + '</b></div>' +
+      (sinal ? '<div><span>Sinal pago no Pix</span><b>− ' + brl(sinal) + (a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '') + '</b></div>' : '') +
+      '<div class="cobrar"><span>' + (a.status === 'concluido' ? 'Cobrado da cliente' : 'Cobrar da cliente') + '</span><span>' + brl(a.status === 'concluido' && a.valor_recebido !== '' && a.valor_recebido != null ? num(a.valor_recebido) - sinal : cobrar) + '</span></div></div>' +
       '<div class="at-acts">' + acoes + '<button class="lnk" data-ficha>Ver ficha completa</button></div></div>';
     const c = $('atCorpo');
     if (a.status === 'confirmado' && !a.inicio_atendimento) { a.inicio_atendimento = 'agora'; api('iniciarAtendimento', { id_agendamento: a.id_agendamento }).catch(() => {}); }
     carregarFichaAt(a);
+    carregarAnamneseAt(a);
     c.querySelectorAll('.foto').forEach(l => {
       const tipo = l.dataset.tipo, inp = l.querySelector('input');
       if (a['foto_' + tipo] && !f[tipo]) l.addEventListener('click', ev => {
@@ -1556,6 +1695,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const on = (sel, fn) => { const b = c.querySelector(sel); if (b) b.onclick = fn; };
     on('[data-comp]', () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome));
     on('[data-ficha]', () => abrirFicha(a.cliente_whatsapp));
+    on('[data-anamnese]', () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a }));
     on('[data-montagem]', () => montagemAntesDepois(a));
     on('[data-pular]', () => AT.unico ? sairAt() : irProxima());
     on('[data-prox]', () => AT.unico ? sairAt() : irProxima());
@@ -1714,6 +1854,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     abrirSheet('<h3>' + esc(c.nome) + '</h3><p class="hint" style="margin:2px 0 0">' + fone(c.whatsapp) + (c.nascimento ? ' · aniversário ' + fmtDM(c.nascimento) : '') + '</p>' +
       '<div class="kv"><div><span>Atendimentos</span><b>' + s.atendimentos + '</b></div><div><span>Gasto total</span><b>' + brl(s.gasto) + '</b></div><div><span>Faltas · desmarcou</span><b>' + s.faltas + ' · ' + s.cancelamentos + '</b></div></div>' +
       '<a class="btn wa" href="' + esc(wa(c.whatsapp, 'Oi, ' + primeiroNome(c.nome) + '!')) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' +
+      '<button class="btn" data-anamnese style="width:100%;margin-top:8px">Ficha de anamnese</button>' +
       '<div class="f" style="margin-top:16px"><label>Nome<input class="inp" id="fiNome" type="text" maxlength="80" value="' + esc(c.nome) + '"></label>' +
       '<label>Data de nascimento<input class="inp" id="fiNasc" type="date" value="' + esc(c.nascimento) + '"></label>' +
       '<label>Observações (só você vê)<textarea class="inp" id="fiObs" maxlength="3000" placeholder="Ex.: alergia a cola, prefere curvatura C, gosta de silêncio...">' + esc(c.observacoes || '') + '</textarea></label>' +
@@ -1725,6 +1866,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
     el.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFotoPrivada(b.dataset.foto, b.dataset.rot));
+    el.querySelector('[data-anamnese]').onclick = () => abrirAnamnese(c.whatsapp, { nome: c.nome });
     el.querySelector('[data-salvar]').onclick = async () => {
       carregando(true, 'Salvando...');
       try {
@@ -1733,6 +1875,250 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         if (P.tab === 'clientes' && $('vApp').hidden === false) desenharClientes(true);
       } catch (e) { carregando(false); if (e.tipo !== 'sessao') $('fiErro').textContent = e.message; }
     };
+  }
+
+  // ---------- v2.2: Ficha de anamnese ----------
+  //  As perguntas ficam em ../anamnese/fichas.js (o mesmo arquivo da página da cliente).
+  //  Aqui a dona: baixa a ficha pronta, liga o preenchimento online, escolhe as perguntas
+  //  e vê a ficha da cliente compilada (sem arquivo pesado), por cima do atendimento.
+  const ANA = { cache: {}, atual: null };
+  const anaLigada = () => !!ME && sim(ME.config.anamnese_ligada);
+  const fmtHora = s => String(s || '').slice(11, 16);
+  function idade(nasc) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(nasc || ''))) return '';
+    const h = hoje(); let a = +h.slice(0, 4) - +nasc.slice(0, 4);
+    if (h.slice(5) < nasc.slice(5)) a--;
+    return a > 0 && a < 120 ? a + ' anos' : '';
+  }
+  /** Perguntas que a dona escolheu (cheia = todas, se ela nunca mexeu). */
+  function perguntasEscolhidas(tipo, cheia) {
+    let o = {};
+    try { o = JSON.parse((ME.config && ME.config.anamnese_perguntas) || '{}') || {}; } catch (e) { o = {}; }
+    const l = Array.isArray(o[tipo]) ? o[tipo] : [];
+    return l.length || !cheia ? l.slice() : FX.perguntasDaCliente(tipo);
+  }
+  /** Tipos de ficha que os serviços da dona usam (cílios, sobrancelha). */
+  function tiposDosServicos() {
+    const m = ME.anamnese_servicos || {}, r = [];
+    (ME.servicos || []).forEach(s => (m[s.id_servico] || []).forEach(t => { if (r.indexOf(t) < 0) r.push(t); }));
+    return r;
+  }
+  const servicosDoTipo = t => (ME.servicos || []).filter(s => ((ME.anamnese_servicos || {})[s.id_servico] || []).indexOf(t) >= 0).map(s => s.nome);
+
+  /** Passo do assistente: quais perguntas entram na ficha de um tipo. */
+  function perguntasAna(tipo) {
+    return {
+      g: 'anamnese', titulo: 'Quais perguntas entram na ficha de ' + NOME_TIPO[tipo].toLowerCase() + '?',
+      dica: () => { const sv = servicosDoTipo(tipo); return 'Toque para tirar ou colocar. O termo de consentimento e a assinatura sempre vão.' + (sv.length ? ' Vale para: ' + sv.join(', ') + '.' : ''); },
+      html: d => '<div class="ana-perg">' + FX.secoesEscolhidas(tipo, null, false).map(s => '<h5>' + esc(s.titulo) + '</h5><div class="chips">' +
+        s.perguntas.map(p => opt(p.k, esc(p.c || p.t), d.anaPerg[tipo].indexOf(p.k) >= 0)).join('') + '</div>').join('') + '</div>' +
+        '<div class="acts g2"><button type="button" class="btn" data-v="__todas">Marcar todas</button><button type="button" class="btn" data-v="__nenhuma">Desmarcar todas</button></div>',
+      tocar: (d, v) => {
+        const l = d.anaPerg[tipo];
+        if (v === '__todas') d.anaPerg[tipo] = FX.perguntasDaCliente(tipo);
+        else if (v === '__nenhuma') d.anaPerg[tipo] = [];
+        else { const i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); }
+        return 'redesenhar';
+      },
+      erro: d => d.anaPerg[tipo].length ? '' : 'Deixe pelo menos uma pergunta.',
+      prox: d => proxAna(d, tipo)
+    };
+  }
+  function proxAna(d, atual) {
+    const i = atual ? d.anaTipos.indexOf(atual) : -1;
+    const t = d.anaTipos[i + 1];
+    return t ? 'ana_' + t : 'resumo';
+  }
+
+  /** Link da ficha pronta (ou preenchida) no tema do site da dona. Os dados vão depois do #,
+   *  que fica só no aparelho: o GitHub não recebe nada. */
+  function linkImprimir(tipo, extra) {
+    const e = ME.estabelecimento, c = ME.config;
+    const d = Object.assign({ tipo: tipo, studio: e.nome_studio, pessoa: e.nome_pessoa, frase: c.frase_destaque || '',
+      plano: e.plano, modelo: e.modelo, cor: e.cor, perguntas: perguntasEscolhidas(tipo, false) }, extra || {});
+    return new URL('../anamnese/imprimir.html', location.href).href + '#' + encodeURIComponent(JSON.stringify(d));
+  }
+
+  /** Frase que entra no lembrete do WhatsApp, conforme o serviço agendado. */
+  function linhaAnamnese(a) {
+    const x = a.anamnese;
+    if (!x || !x.link) return '';
+    const falta = x.tipos.filter(t => x.tem.indexOf(t) < 0);
+    if (falta.length) return '\n\n📋 Antes do seu horário, preencha sua ficha de anamnese de ' + falta.map(t => NOME_TIPO[t].toLowerCase()).join(' e ') + '. Leva uns 3 minutinhos: ' + x.link;
+    return '\n\n📋 Nós já temos a sua ficha de anamnese. Caso queira conferir ou mudar algo, fique à vontade neste link: ' + x.link;
+  }
+  function tagAnamnese(a) {
+    const x = a.anamnese; if (!x || !x.tipos.length) return '';
+    return x.tipos.some(t => x.tem.indexOf(t) < 0) ? '<span class="tag-ana">ficha pendente</span>' : '<span class="tag-ana ok">ficha ✓</span>';
+  }
+
+  // Ajustes > Ficha de anamnese
+  function abrirHubAnamnese() {
+    const lig = anaLigada(), usa = tiposDosServicos();
+    const linhas = [['Situação', lig ? 'Ligada' : 'Desligada']];
+    if (lig) {
+      linhas.push(['Quando', '1ª vez de cada tipo; depois ela só confere']);
+      linhas.push(['Link', 'Vai no lembrete da véspera']);
+    }
+    (usa.length ? usa : []).forEach(t => linhas.push(['Ficha de ' + NOME_TIPO[t].toLowerCase(), servicosDoTipo(t).join(', ')]));
+    if (!usa.length) linhas.push(['Serviços', 'Nenhum serviço de cílios ou sobrancelha encontrado']);
+    abrirSheet('<h3>Ficha de anamnese</h3><p class="hint">Fichas prontas de cílios e sobrancelha, com as cores e as letras do seu ' + (temSite() && temModelo() ? 'site' : 'link') + '.</p>' +
+      '<p class="mini-h">Baixar para imprimir</p><div class="baixar2">' + ['cilios', 'sobrancelha'].map(t => '<a class="btn" target="_blank" rel="noopener" href="' + esc(linkImprimir(t)) + '">' + NOME_TIPO[t] + '<small>PDF ou impressão</small></a>').join('') + '</div>' +
+      '<p class="hint" style="margin:8px 0 0;font-size:13px">Abre a ficha pronta. Lá, toque em "Baixar PDF" e escolha salvar em PDF ou imprimir.</p>' +
+      '<p class="mini-h">Preenchimento online</p><div class="res">' + linhas.map(l => '<div><span>' + esc(l[0]) + '</span><b>' + esc(l[1]) + '</b></div>').join('') + '</div>' +
+      '<p class="hint" style="margin:10px 0 0;font-size:13px">Dado de saúde (LGPD): a cliente aceita o termo antes de enviar, só você vê as respostas no painel e ela pode apagar a ficha pelo próprio link.</p>' +
+      '<div class="acts"><button class="go" data-config>' + (lig ? 'Mudar perguntas ou desligar' : 'Ligar o preenchimento online') + '</button><button class="lnk" data-fechar>Fechar</button></div>');
+    $('sheetIn').querySelector('[data-config]').onclick = () => { fecharSheet(); abrirAssistente('anamnese', false); };
+  }
+
+  // Botão da ficha dentro do atendimento (abre por cima, sem fechar o atendimento)
+  function botaoAnamneseAt(a) {
+    const x = a.anamnese || { tipos: [], tem: [], todas: [] };
+    const tipos = x.tipos.length ? x.tipos : x.todas;
+    if (!tipos.length) return '';
+    const ok = tipos.every(t => x.todas.indexOf(t) >= 0);
+    const ic = '<i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg></i>';
+    return '<button type="button" class="at-ana" data-anamnese id="atAna">' + ic + '<div><b>Ficha de anamnese · ' + tipos.map(t => NOME_TIPO[t]).join(' e ') + '</b>' +
+      '<small id="atAnaTxt">' + (ok ? 'Respondida ✓ · toque para ver' : 'Ainda não respondeu' + (anaLigada() ? ' · toque para mandar o link' : '')) + '</small></div></button>';
+  }
+  /** Busca a ficha por trás e avisa no botão se há pontos de atenção. */
+  async function carregarAnamneseAt(a) {
+    const x = a.anamnese; if (!x || !(x.tipos.length ? x.tipos : x.todas).some(t => x.todas.indexOf(t) >= 0)) return;
+    try {
+      const r = await fichaAna(a.cliente_whatsapp);
+      if (AT.lista[AT.i] !== a || !$('atAna')) return;
+      const tipos = x.tipos.length ? x.tipos : x.todas;
+      const n = r.fichas.filter(f => f.respondida && tipos.indexOf(f.tipo) >= 0).reduce((t, f) => t + FX.pontosDeAtencao(f.tipo, f.respostas).length, 0);
+      if (n) { $('atAna').classList.add('alerta'); $('atAnaTxt').textContent = n + (n > 1 ? ' pontos' : ' ponto') + ' de atenção · toque para ver'; }
+    } catch (e) { /* o botão continua funcionando */ }
+  }
+  function fichaAna(w, forcar) {
+    if (forcar || !ANA.cache[w]) ANA.cache[w] = api('fichaAnamnese', { whatsapp: w }).catch(e => { delete ANA.cache[w]; throw e; });
+    return ANA.cache[w];
+  }
+
+  // Painel por cima de tudo (lado direito no computador, tela cheia no celular)
+  function veuAna() {
+    let v = $('anaVeu');
+    if (!v) {
+      v = document.createElement('div'); v.id = 'anaVeu'; v.className = 'ana-veu'; v.hidden = true;
+      v.innerHTML = '<div class="ana-pn" role="dialog" aria-modal="true" aria-label="Ficha de anamnese"></div>';
+      v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar-ana]')) fecharAnamnese(); });
+      document.body.appendChild(v);
+    }
+    return v;
+  }
+  function fecharAnamnese() { const v = $('anaVeu'); if (v) { v.hidden = true; document.body.style.overflow = ''; } ANA.atual = null; }
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('anaVeu') && !$('anaVeu').hidden) { e.stopPropagation(); fecharAnamnese(); } }, true);
+
+  async function abrirAnamnese(w, o) {
+    o = o || {};
+    const v = veuAna(), pn = v.firstChild;
+    v.hidden = false; document.body.style.overflow = 'hidden';
+    const topo = sub => '<div class="ana-top"><button class="ico" data-fechar-ana aria-label="Voltar">‹</button><div class="grow"><b>' + esc(o.nome || 'Ficha de anamnese') + '</b><span>' + sub + '</span></div></div>';
+    pn.innerHTML = topo('Ficha de anamnese') + '<div class="ana-in"><div class="empty">Carregando a ficha...</div></div>';
+    let r;
+    try { r = await fichaAna(w); }
+    catch (e) { if (e.tipo !== 'sessao') pn.innerHTML = topo('Ficha de anamnese') + '<div class="ana-in"><p class="err">' + esc(e.message) + '</p></div>'; return; }
+    const doAg = o.ag && o.ag.anamnese ? (o.ag.anamnese.tipos.length ? o.ag.anamnese.tipos : o.ag.anamnese.todas) : [];
+    const tipos = [];
+    doAg.concat(r.fichas.map(f => f.tipo)).forEach(t => { if (NOME_TIPO[t] && tipos.indexOf(t) < 0) tipos.push(t); });
+    if (!tipos.length) tipos.push('cilios', 'sobrancelha');
+    ANA.atual = { w: w, o: o, r: r, tipos: tipos, tipo: tipos[0], topo: topo };
+    desenharAnamnese();
+  }
+
+  function desenharAnamnese() {
+    const A = ANA.atual; if (!A) return;
+    const r = A.r, c = r.cliente, f = r.fichas.find(x => x.tipo === A.tipo) || null;
+    const sub = 'Ficha de anamnese' + (idade(c.nascimento) ? ' · ' + idade(c.nascimento) : '');
+    const pn = $('anaVeu').firstChild;
+    pn.innerHTML = A.topo(sub) + '<div class="ana-in">' +
+      (A.tipos.length > 1 ? '<div class="ana-tabs">' + A.tipos.map(t => '<button type="button" data-tp="' + t + '" class="' + (t === A.tipo ? 'on' : '') + '">' + NOME_TIPO[t] + '</button>').join('') + '</div>' : '') +
+      htmlFichaCliente(A.tipo, f, r) + '</div>';
+    pn.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { A.tipo = b.dataset.tp; desenharAnamnese(); });
+    const bs = pn.querySelector('[data-notas]');
+    if (bs) bs.onclick = () => salvarNotasAna(f);
+    pn.scrollTop = 0;
+  }
+
+  /** A ficha compilada: pontos de atenção primeiro, depois só o que foi respondido. */
+  function htmlFichaCliente(tipo, f, r) {
+    const nome = NOME_TIPO[tipo].toLowerCase();
+    let h = '';
+    if (!f || !f.respondida) {
+      const ag = ANA.atual.o.ag, link = ag && ag.anamnese && ag.anamnese.link;
+      h += '<div class="ana-c"><b>Ainda não respondeu a ficha de ' + nome + '.</b><p class="hint" style="margin:6px 0 0">' +
+        (r.ligada ? (link ? 'O link vai no lembrete da véspera. Se quiser, mande agora:' : 'O link vai no lembrete da véspera do próximo horário de ' + nome + '.') : 'Para ela responder pelo celular, ligue em Ajustes > Ficha de anamnese. Ou use a ficha impressa.') + '</p>' +
+        (link ? '<a class="btn wa" style="margin-top:10px" target="_blank" rel="noopener" href="' + esc(wa(ag.cliente_whatsapp, 'Oi, ' + primeiroNome(ag.cliente_nome) + '! Para eu cuidar bem de você, preencha sua ficha de anamnese antes do horário. Leva uns 3 minutinhos: ' + link)) + '">Mandar o link no WhatsApp</a>' : '') + '</div>';
+    } else {
+      const resp = f.respostas || {};
+      const pts = FX.pontosDeAtencao(tipo, resp);
+      const img = resp.autoriza_imagem;
+      h += '<div class="ana-meta"><span>Respondida em ' + esc(fmtDMA(f.criado_em.slice(0, 10))) + '</span>' +
+        (f.edicoes ? '<span>Atualizada em ' + esc(fmtDMA(f.atualizado_em.slice(0, 10))) + '</span>' : '') +
+        (img ? '<span class="' + (img === 'Sim' ? 'ok' : 'r') + '">Fotos: ' + (img === 'Sim' ? 'autorizou' : 'não autorizou') + '</span>' : '') + '</div>';
+      h += pts.length
+        ? '<div class="ana-c ana-at"><h4>Pontos de atenção</h4><ul>' + pts.map(p => '<li>' + esc(p.texto) + (p.resposta === 'Não' ? ': não' : '') + (p.detalhe ? '<small>' + esc(p.detalhe) + '</small>' : '') + '</li>').join('') + '</ul></div>'
+        : '<div class="ana-c ana-ok">Nenhum ponto de atenção ✓</div>';
+      FX.secoesEscolhidas(tipo, null, false).filter(s => s.id !== 'imagem').forEach(s => {
+        const sims = [], naos = [], kv = [];
+        s.perguntas.forEach(p => {
+          const v = resp[p.k];
+          if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
+          if (p.tipo === 'sn') {
+            if (v === 'Sim') sims.push('<span>' + esc(p.c || p.t) + (resp[p.k + '_qual'] ? ' <small>· ' + esc(resp[p.k + '_qual']) + '</small>' : '') + '</span>');
+            else if (p.at !== 'Não') naos.push(esc((p.c || p.t).toLowerCase()));   // "não" que é ponto de atenção já aparece lá em cima
+          } else kv.push('<div><span>' + esc(p.c || p.t) + '</span><b>' + esc(Array.isArray(v) ? v.join(', ') : v) + '</b></div>');
+        });
+        if (!sims.length && !naos.length && !kv.length) return;
+        h += '<div class="ana-c"><h4>' + esc(s.titulo) + '</h4>' +
+          (sims.length ? '<div class="ana-sims">' + sims.join('') + '</div>' : '') +
+          (kv.length ? '<div class="ana-kv"' + (sims.length ? ' style="margin-top:10px"' : '') + '>' + kv.join('') + '</div>' : '') +
+          (naos.length ? '<p class="ana-nao">Não: ' + naos.join(', ') + '.</p>' : '') + '</div>';
+      });
+      h += '<p class="ana-sign">Termo e uso dos dados aceitos em ' + esc(fmtDMA(f.aceite_saude_em.slice(0, 10))) + ' às ' + esc(fmtHora(f.aceite_saude_em)) + ' · assinado como “' + esc(f.assinatura) + '”</p>';
+    }
+    // Anotações da profissional (só a dona preenche)
+    const prof = FX.FICHAS[tipo].secoes.find(s => s.prof), notas = (f && f.notas) || {};
+    h += '<div class="ana-c" style="margin-top:12px"><h4>' + esc(prof.titulo) + ' (só você)</h4><div class="f">' +
+      prof.perguntas.map(p => '<label>' + esc(p.t) + '<input class="inp" data-nota="' + p.k + '" maxlength="300" value="' + esc(notas[p.k] || '') + '"></label>').join('') +
+      '</div><p class="err" id="anaErro" style="margin-top:8px"></p><button class="go" type="button" data-notas>Salvar anotações</button>' +
+      (f && f.notas_prof_em ? '<p class="ana-sign" style="text-align:center;margin-top:6px">Salvas em ' + esc(fmtDMA(f.notas_prof_em.slice(0, 10))) + '</p>' : '') + '</div>';
+    if (f && (f.respondida || Object.keys(notas).length)) {
+      const c = r.cliente;
+      h += '<a class="btn" target="_blank" rel="noopener" style="margin-top:4px" href="' + esc(linkImprimir(tipo, { perguntas: [], respostas: f.respondida ? f.respostas : null, notas: notas,
+        cliente: { nome: c.nome, whatsapp: c.whatsapp, nascimento: c.nascimento }, assinatura: f.assinatura || '', aceite_em: f.aceite_saude_em || '' })) + '">Imprimir ou salvar esta ficha em PDF</a>';
+    }
+    return h;
+  }
+
+  async function salvarNotasAna(f) {
+    const A = ANA.atual, notas = {};
+    $('anaVeu').querySelectorAll('[data-nota]').forEach(i => { if (i.value.trim()) notas[i.dataset.nota] = i.value.trim(); });
+    carregando(true, 'Salvando...');
+    try {
+      const j = await api('salvarNotasAnamnese', { whatsapp: A.w, tipo: A.tipo, notas: notas, id_agendamento: A.o.ag ? A.o.ag.id_agendamento : '' });
+      if (f) { f.notas = notas; f.notas_prof_em = j.notas_prof_em; }
+      else A.r.fichas.push({ tipo: A.tipo, respostas: {}, respondida: false, notas: notas, notas_prof_em: j.notas_prof_em, edicoes: 0 });
+      carregando(false); toast('Anotações salvas ✓'); desenharAnamnese();
+    } catch (e) { carregando(false); if (e.tipo !== 'sessao' && $('anaErro')) $('anaErro').textContent = e.message; }
+  }
+
+  // ---------- v2.2: Tema do app (claro, escuro ou igual ao celular) ----------
+  const NOMES_TEMA = { light: 'Claro', dark: 'Escuro', auto: 'Igual ao celular' };
+  const temaAtual = () => { try { return localStorage.getItem('lumi_tema') || 'auto'; } catch (e) { return 'auto'; } };
+  function aplicarTema(t) {
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+    try { if (t === 'light' || t === 'dark') localStorage.setItem('lumi_tema', t); else localStorage.removeItem('lumi_tema'); } catch (e) { /* tudo bem */ }
+    if ($('rTema')) $('rTema').textContent = NOMES_TEMA[temaAtual()];
+  }
+  function escolherTema() {
+    abrirSheet('<h3>Tema do app</h3><p class="hint">Fica salvo neste aparelho.</p><div class="opts">' +
+      ['light', 'dark', 'auto'].map(k => opt(k, NOMES_TEMA[k], temaAtual() === k, k === 'auto' ? 'segue o modo claro ou escuro do celular' : '')).join('') +
+      '</div><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
+    $('sheetIn').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { aplicarTema(b.dataset.v); fecharSheet(); toast('Tema: ' + NOMES_TEMA[b.dataset.v]); });
   }
 
   // ---------- Finanças ----------

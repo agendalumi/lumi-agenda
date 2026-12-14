@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agendar</title>
+<!-- LUMI AGENDA – Modelo Requinte (plano Completo) · Beta v2.1
+     Creme/pêssego com letras e linhas douradas, títulos em faixas
+     arredondadas, ícones em círculos bronze e frases em letra cursiva.
+     Não precisa mudar nada aqui: tudo vem do painel do studio. -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icones/favicon-32.png">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="theme-color" content="#f7ebe1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agendar">
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Allura&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../modelos/reserva.css?v=beta3">
+<style>
+/* Modelo Requinte: papelaria fina de studio, creme com dourado */
+:root{color-scheme:light;--bg:#f7ebe1;--bg2:#f2e0d1;--card:#fffaf6;--line:#dcbf9b;--off:#f4e6da;--brand:#98632f;--deep:#7b4f25;--g1:#8a5a2b;--g2:#d9b07a;--g3:#a8733d;--ink:#4b3426;--mute:#7d6250;--pill:#efd9c2;
+  --onbrand:#fff;--green:#1d8155;--gbg:#e3f2e8;--ongreen:#fff;--fd:'Cormorant Garamond',Georgia,serif;--fs:'Allura',cursive;--hw:600;--r:22px;--rs:14px;--rp:99px;
+  --ouro:linear-gradient(100deg,var(--g1) 0%,var(--g2) 45%,var(--g3) 70%,var(--g1) 100%)}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.65 Montserrat,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+.in{max-width:1140px;margin:0 auto;padding-left:max(5vw,16px);padding-right:max(5vw,16px);position:relative}
+.ouro{background:var(--ouro);-webkit-background-clip:text;background-clip:text;color:var(--g3);-webkit-text-fill-color:transparent}
+/* Botões */
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 26px;border-radius:99px;border:1.5px solid var(--brand);color:var(--deep);text-decoration:none;font-weight:600;font-size:14px;letter-spacing:.08em;text-transform:uppercase;background:transparent;transition:transform .2s,box-shadow .2s}
+.bt:hover{transform:translateY(-2px)}
+.bt.fill{background:linear-gradient(135deg,var(--g3),var(--brand) 60%,var(--deep));border-color:transparent;color:#fff;box-shadow:0 10px 22px -12px var(--deep)}
+/* Menu */
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+nav .in{display:flex;align-items:center;gap:22px;min-height:68px}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:var(--deep)}
+.logo .m{font:400 30px/1 var(--fd);letter-spacing:-.06em}
+.logo .t{font:500 15px/1.1 var(--fd);letter-spacing:.18em;text-transform:uppercase;border-left:1px solid var(--line);padding-left:10px}
+nav a.nl{color:var(--mute);text-decoration:none;font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}nav a.nl:hover{color:var(--deep)}
+nav .bt{min-height:42px;padding:0 18px;font-size:12px}
+@media(max-width:760px){nav a.nl{display:none}.logo .t{display:none}}
+/* Arcos dourados */
+.arcs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.arcs path{fill:none;stroke:url(#gOuro);vector-effect:non-scaling-stroke}
+@media(max-width:820px){.arcs .tr,footer .arcs{display:none}}
+/* Topo */
+.hero{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 80% 10%,color-mix(in srgb,var(--card) 80%,transparent),transparent 60%),var(--bg)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(28px,5vw,70px);align-items:center;padding-top:clamp(34px,6vw,84px);padding-bottom:clamp(54px,7vw,100px)}
+@media(max-width:820px){.hgrid{grid-template-columns:minmax(0,1fr);text-align:center}}
+.lock{display:inline-flex;align-items:center;gap:clamp(14px,2.4vw,24px)}
+.mono{position:relative;font:400 clamp(70px,10vw,112px)/.9 var(--fd);letter-spacing:-.12em;padding-right:.12em}
+.mono svg{position:absolute;left:-14%;bottom:2%;width:62%;color:var(--g3);opacity:.9}
+.vbar{align-self:stretch;width:1.5px;background:linear-gradient(var(--g2),var(--g1),var(--g2));min-height:84px}
+.nm{display:grid;gap:8px;text-align:left}
+.nm b{font:500 clamp(22px,3.4vw,38px)/1.05 var(--fd);letter-spacing:.06em;text-transform:uppercase;color:var(--deep)}
+.nm small{display:flex;align-items:center;gap:10px;font:500 clamp(10px,1.2vw,13px)/1 Montserrat,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:var(--mute)}
+.nm small i{flex:none;width:clamp(18px,3vw,34px);height:1px;background:var(--g3)}
+.nm small:empty{display:none}
+.frase{display:flex;align-items:center;gap:10px;margin:clamp(18px,3vw,26px) 0 0;flex-wrap:wrap}
+@media(max-width:820px){.frase{justify-content:center}.lock{justify-content:center}}
+.frase h1{font:400 clamp(40px,6.4vw,70px)/1.08 var(--fs);margin:0;color:var(--g3);text-wrap:balance}
+.frase svg{display:inline-block;width:.55em;height:.55em;vertical-align:.05em;color:var(--g3)}
+.kick{font-size:12.5px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--brand);margin:16px 0 0}
+.lead{color:var(--mute);font-size:16.5px;max-width:30em;margin:12px 0 28px}
+@media(max-width:820px){.lead{margin-left:auto;margin-right:auto}}
+.btns{display:flex;gap:12px;flex-wrap:wrap}@media(max-width:820px){.btns{justify-content:center}}
+.foto{position:relative;width:min(420px,78vw);aspect-ratio:1;margin:0 auto;border-radius:50%;padding:14px;background:conic-gradient(from 210deg,var(--g1),var(--g2),var(--g3),var(--g2),var(--g1))}
+.foto::before{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid var(--g2);opacity:.8}
+.foto>div{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 40% 35%,var(--card),var(--bg2));display:grid;place-items:center;color:var(--g3);box-shadow:inset 0 0 0 4px var(--card)}
+.foto>div>svg{width:66%}
+.foto .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+/* Seções e caixas no estilo de ficha */
+.sec{padding-top:clamp(40px,6vw,76px);padding-bottom:clamp(40px,6vw,76px);position:relative}
+.alt{background:var(--bg2)}
+.tit{display:flex;align-items:center;margin:0 0 -26px 16px;position:relative;z-index:2;font:inherit}
+.tit .ic{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,var(--g3),var(--brand) 55%,var(--deep));box-shadow:0 0 0 3px var(--card),0 0 0 4.5px var(--line);position:relative;z-index:1}
+.tit .ic svg{width:27px;height:27px}
+.tit .tx{margin-left:-20px;padding:11px 34px 11px 32px;border-radius:0 99px 99px 0;background:linear-gradient(90deg,var(--pill),color-mix(in srgb,var(--pill) 55%,var(--card)) 75%,color-mix(in srgb,var(--pill) 20%,transparent));font:600 clamp(14px,1.7vw,17px)/1.2 Montserrat,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--deep)}
+.tit.solo{margin-bottom:22px;margin-left:0}
+.box{background:color-mix(in srgb,var(--card) 82%,transparent);border:1.5px solid var(--line);border-radius:var(--r);padding:46px clamp(18px,3vw,34px) clamp(20px,3vw,30px)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,4vw,30px) clamp(18px,3vw,30px);align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.script{font:400 clamp(32px,4.4vw,44px)/1.1 var(--fs);color:var(--g3);margin:0 0 6px}
+/* Sobre: itens com quadradinho marcado, como na ficha */
+.ckl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.ckl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;font-size:16px}
+.ckl li::before{content:"";width:18px;height:18px;margin-top:3px;border:1.5px solid var(--brand);border-radius:4px;background:no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3' fill='none' stroke='%2398632f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.chips span{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:13px;color:var(--deep);background:var(--card)}
+/* Serviços */
+.cat{font:400 32px/1 var(--fs);color:var(--g3);margin:18px 0 2px}.cat:first-child{margin-top:0}
+.svl{list-style:none;margin:0;padding:0}
+.svl li{display:grid;grid-template-columns:auto minmax(12px,1fr) auto auto;gap:4px 12px;align-items:baseline;padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.svl li:last-child{border-bottom:0}
+.svl b{font-weight:500;font-size:16px}
+.svl .dots{border-bottom:1.5px dotted var(--line);transform:translateY(-4px)}
+.svl em{font:600 21px var(--fd);font-style:normal;color:var(--deep);white-space:nowrap}
+.svl span{grid-column:1/-1;margin-top:-6px;color:var(--mute);font-size:13px}
+.svl .pick{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand);border-color:var(--line);min-height:36px}
+@media(max-width:520px){.svl li{grid-template-columns:auto minmax(12px,1fr) auto}.svl .pick{display:none}}
+/* Trabalhos */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:820px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{margin:0;position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:18px;background:var(--off);box-shadow:0 0 0 1.5px var(--line);outline:1px solid var(--line);outline-offset:4px}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile figcaption{position:absolute;left:8px;bottom:8px;right:8px;width:fit-content;font-size:12px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--deep)}
+/* Agendamento (as peças vêm do reserva.css) */
+.bkbox .bk-panel{background:var(--bg)}.bkbox .sum{background:var(--card)}
+.bkbox .tk-top{background:linear-gradient(135deg,var(--g3),var(--brand) 55%,var(--deep))}
+.bk-steps button{font-size:13px}
+.day b,.tm{font-weight:600}
+@media(max-width:560px){.kick{letter-spacing:.2em}.sum .go{padding:0 16px;font-size:14px}.box.bkbox{padding-left:10px;padding-right:10px}.bkbox .bk-panel{padding:16px 12px}}
+.abtn{text-align:center;padding:0 12px;font-size:15px}
+/* Onde estamos */
+.addr{font-size:17px;color:var(--mute);margin:0}
+.hrs{width:100%;border-collapse:collapse;font-size:15px}.hrs td{padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}.hrs td:last-child{text-align:right;white-space:nowrap;color:var(--deep);font-weight:500}
+.hrs tr:last-child td{border-bottom:0}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+/* Rodapé */
+footer{position:relative;overflow:hidden;padding:clamp(40px,6vw,64px) 0 30px;text-align:center}
+.obg{display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,26px)}
+.obg i{flex:1;max-width:220px;height:1px;background:linear-gradient(90deg,transparent,var(--g3))}.obg i:last-child{transform:scaleX(-1)}
+.obg p{margin:0;font:400 clamp(36px,6vw,60px)/1.1 var(--fs);color:var(--g3);display:flex;align-items:center;gap:10px}
+.obg svg{width:clamp(24px,3vw,34px);color:var(--g3)}
+.fnm{margin:18px auto 0;display:inline-grid;gap:4px}
+.fnm b{font:500 20px/1 var(--fd);letter-spacing:.08em;text-transform:uppercase;color:var(--deep)}
+.fnm small{font-size:9.5px;letter-spacing:.42em;text-transform:uppercase;color:var(--mute)}
+.lumi{color:var(--mute);font-size:12.5px;margin:22px 0 0}.lumi b{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gOuro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".45" style="stop-color:var(--g2)"/><stop offset=".75" style="stop-color:var(--g3)"/><stop offset="1" style="stop-color:var(--g1)"/></linearGradient>
+  <symbol id="iUser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-3.8 3.7-5.8 7.5-5.8s6.9 2 7.5 5.8"/></g></symbol>
+  <symbol id="iHeart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="iLash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 9.5q8.5 8 17 0"/><path d="M6 12.2 4.3 14.8M9 13.8l-.9 3M12 14.4v3.2M15 13.8l.9 3M18 12.2l1.7 2.6"/></g></symbol>
+  <symbol id="iCam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8.5 7l1.4-2.6h4.2L15.5 7"/></g></symbol>
+  <symbol id="iCal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01"/></g></symbol>
+  <symbol id="iPin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-6.8-6-6.8-11a6.8 6.8 0 0 1 13.6 0c0 5-6.8 11-6.8 11z" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5"/></g></symbol>
+  <symbol id="iClock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+  <symbol id="iStar" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-3.9 5.6-.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<nav><div class="in"><a class="logo" href="#topo"><span class="m ouro" id="stMonoNav">L</span><span class="t" id="stLogo">Agenda</span></a><a class="nl" href="#sobre">Sobre</a><a class="nl" href="#servicos">Serviços</a><a class="nl" href="#trabalhos">Trabalhos</a><a class="bt fill" href="#agendar">Agendar</a></div></nav>
+
+<header class="hero" id="topo">
+  <svg class="arcs" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+    <path class="tr" d="M560 -10 C 820 30, 990 170, 1012 430" stroke-width="2.2"/><path class="tr" d="M640 -10 C 860 50, 985 200, 1006 360" stroke-width="1"/>
+    <path d="M-12 520 C 40 760, 200 930, 470 1012" stroke-width="2.2"/><path d="M-8 610 C 50 800, 190 940, 380 1010" stroke-width="1"/>
+  </svg>
+  <div class="in hgrid">
+    <div>
+      <div class="lock"><div class="mono ouro" id="stMono" aria-hidden="true">L</div><span class="vbar" aria-hidden="true"></span>
+        <div class="nm"><b id="stNome1">Agenda online</b><small id="stNome2"></small></div></div>
+      <div class="frase"><h1><span id="stFrase">Beleza também é saúde</span> <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iHeart"/></svg></h1></div>
+      <p class="kick" id="stKick">Agenda online</p>
+      <p class="lead" id="stLead">Escolha o dia e o horário em poucos toques. A confirmação chega na hora, sem precisar de senha.</p>
+      <div class="btns"><a class="bt fill" href="#agendar">Agendar horário</a><a class="bt" href="#servicos">Ver serviços</a></div>
+    </div>
+    <div class="foto"><div id="stFoto"></div></div>
+  </div>
+</header>
+
+<section class="sec alt" id="sobre" hidden><div class="in">
+  <h2 class="tit"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iHeart"/></svg></span><span class="tx">Sobre mim</span></h2>
+  <div class="box"><p class="script" id="stPrazer">Prazer</p><ul class="ckl" id="stSobre"></ul><div class="chips" id="stChips"></div></div>
+</div></section>
+
+<section class="sec" id="servicos" hidden><div class="in">
+  <h2 class="tit"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iLash"/></svg></span><span class="tx">Serviços</span></h2>
+  <div class="box" id="svBox"></div>
+</div></section>
+
+<section class="sec alt" id="trabalhos" hidden><div class="in">
+  <h2 class="tit"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iCam"/></svg></span><span class="tx">Trabalhos</span></h2>
+  <div class="box"><div class="tiles" id="stGaleria"></div></div>
+</div></section>
+
+<section class="sec"><div class="in">
+  <h2 class="tit" id="agendar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iCal"/></svg></span><span class="tx">Agende seu horário</span></h2>
+  <div class="box bkbox">
+<div class="bk">
+<div>
+  <ol class="bk-steps" id="steps">
+    <li><button data-s="0">1. Dia e horário</button></li><li><button data-s="1">2. Serviço</button></li><li><button data-s="2">3. Seus dados</button></li><li><button data-s="3">4. Ticket</button></li>
+  </ol>
+  <div class="bk-panel" id="bkPanel">
+    <div class="empty" id="estado" role="status">Carregando a agenda...</div>
+    <section class="scr on" id="s0"><h3>Quando você quer vir?</h3><p class="hint">Escolha o dia e toque num horário verde.</p>
+      <div class="mhead"><span id="mon"></span><div class="arrows"><button id="pv" aria-label="Dias anteriores">‹</button><button id="nx" aria-label="Próximos dias">›</button></div></div>
+      <div class="days" id="days"></div><div class="mhead"><span id="dayTitle"></span></div><div class="times" id="times"></div></section>
+    <section class="scr" id="s1"><h3>Qual serviço?</h3><p class="hint" id="when"></p><div class="svcs" id="svcs"></div></section>
+    <section class="scr" id="s2"><h3>Seus dados</h3><p class="hint">Só para o studio saber quem vem. Nada de senha.</p>
+      <form class="fm" id="f" novalidate>
+        <label>Nome completo<input type="text" id="nome" autocomplete="name" placeholder="Como você se chama?"></label>
+        <label>WhatsApp<input type="tel" id="fone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <label>Data de nascimento<input type="date" id="nasc"></label>
+        <div id="cupBox"><label>Cupom de desconto (opcional)<div class="cup"><input type="text" id="cupom" placeholder="Ex.: LUMI10" autocapitalize="characters"><button type="button" id="aplica">Aplicar</button></div></label><p class="okm" id="cupMsg"></p></div>
+        <label class="chk"><input type="checkbox" id="lgpd">Concordo que o studio guarde meu nome, telefone e data de nascimento para cuidar dos meus agendamentos.</label>
+        <p class="err" id="ferr" role="alert"></p>
+      </form></section>
+    <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+      <form class="fm" id="fb" novalidate>
+        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
+        <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <p class="err" id="berr" role="alert"></p>
+      </form>
+      <div id="bRes"></div></section>
+  </div>
+  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
+</div>
+<aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
+</div>
+  </div>
+</div></section>
+
+<section class="sec alt" id="local" hidden><div class="in grid2">
+  <div><h2 class="tit"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iPin"/></svg></span><span class="tx">Onde estamos</span></h2>
+    <div class="box"><p class="addr" id="stEnd"></p><div class="links" id="stLinks"></div></div></div>
+  <div><h2 class="tit"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iClock"/></svg></span><span class="tx">Horários</span></h2>
+    <div class="box"><table class="hrs"><tbody id="hrs"></tbody></table></div></div>
+</div></section>
+
+<footer>
+  <svg class="arcs" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 60 C 50 420, 120 760, 250 1012" stroke-width="1.6"/><path d="M1010 60 C 950 420, 880 760, 750 1012" stroke-width="1.6"/></svg>
+  <div class="in">
+    <div class="obg"><i></i><p>Obrigada pela confiança! <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iHeart"/></svg></p><i></i></div>
+    <div class="fnm"><b id="stRodNome">Agenda</b><small id="stRodSub"></small></div>
+    <p class="lumi"><span id="stRodape"></span>site feito com <b>Lumi Agenda</b></p>
+  </div>
+</footer>
+
+<script src="../modelos/lumi-site.js?v=beta3"></script>
+<script>
+(function () {
+  // Cores do modelo Requinte (a dona escolhe no painel).
+  // Ordem: fundo, fundo 2, cartão, linha, apoio, destaque, destaque escuro, ouro 1, ouro 2, ouro 3, texto, texto claro, faixa do título
+  var K = ['--bg', '--bg2', '--card', '--line', '--off', '--brand', '--deep', '--g1', '--g2', '--g3', '--ink', '--mute', '--pill'];
+  var C = {
+    dourado: ['Dourado', '#f7ebe1', '#f2e0d1', '#fffaf6', '#dcbf9b', '#f4e6da', '#98632f', '#7b4f25', '#8a5a2b', '#d9b07a', '#a8733d', '#4b3426', '#7d6250', '#efd9c2'],
+    'rose-gold': ['Rosé gold', '#f8e9e6', '#f2dbd6', '#fffaf9', '#e0bfb3', '#f5e2dd', '#9c5a4e', '#7a4339', '#8f5247', '#e2ab98', '#b27464', '#4d3330', '#80625d', '#f0d5cd'],
+    champanhe: ['Champanhe', '#f6f0e4', '#ede3d0', '#fffcf6', '#d8c6a0', '#f1e8d6', '#86693a', '#6a5226', '#7d6128', '#d8bf84', '#a3843f', '#43392a', '#776c58', '#ebdcbc'],
+    perola: ['Pérola', '#f7f5f2', '#eeeae4', '#ffffff', '#d9cfc0', '#f1ede7', '#7f6847', '#62503a', '#75603f', '#cdb58c', '#98805a', '#3f3a35', '#746c64', '#ebe2d3'],
+    cacau: ['Cacau', '#f3e6dc', '#e9d6c7', '#fdf7f2', '#cfae93', '#efdfd2', '#7f4d2d', '#5f3a22', '#6e4126', '#c99470', '#925d39', '#3f2a1f', '#735a4f', '#e6cbb6']
+  };
+  var PALETAS = {};
+  Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][1] }; });
+
+  // Desenho de cílios do monograma
+  var CILIO = '<svg viewBox="0 0 120 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 24 Q50 54 114 30" stroke-width="2.4"/><g stroke-width="1.4"><path d="M20 33 Q12 40 6 41"/><path d="M32 38 Q26 47 20 50"/><path d="M46 41 Q42 51 37 55"/><path d="M60 41 Q58 51 55 56"/><path d="M74 39 Q74 49 72 54"/><path d="M88 36 Q90 45 90 50"/></g></g></svg>';
+
+  // Separa o nome em linha principal e linha pequena:
+  // "Allana Ribeiro Beauty Studio" -> ALLANA RIBEIRO / BEAUTY STUDIO
+  // "Studio Bella Cílios"          -> BELLA CÍLIOS / STUDIO
+  var APOIO = /^(beauty studio|lash studio|brow studio|lash designer|lash bar|beauty|studio|estúdio|estudio|lash|lashes|brows?|designer|espaço|espaco|atelier|ateliê|salão|salao|clínica|clinica|estética|estetica|beleza|spa)$/i;
+  function partirNome(nome) {
+    var p = String(nome || '').trim().split(/\s+/).filter(Boolean), n = p.length, k;
+    for (k = Math.min(2, n - 1); k >= 1; k--) { var ini = p.slice(0, k).join(' '); if (APOIO.test(ini)) return [p.slice(k).join(' '), ini]; }
+    for (k = Math.min(2, n - 1); k >= 1; k--) { var fim = p.slice(n - k).join(' '); if (APOIO.test(fim)) return [p.slice(0, n - k).join(' '), fim]; }
+    return [p.join(' '), ''];
+  }
+  function iniciais(txt) {
+    var w = String(txt || '').split(/\s+/).filter(function (x) { return x && !/^(de|da|do|das|dos|e|&)$/i.test(x); });
+    return ((w[0] || 'L').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
+  }
+
+  function preencher(d) {
+    var L = LumiSite, $ = L.$, esc = L.esc;
+    var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 12);
+    L.aplicarPaleta(PALETAS, e.cor);
+    var nome = e.nome_studio || 'Agenda online';
+    var partes = partirNome(nome), esp = L.especialidades(sv);
+    var sub = partes[1] || esp || '';
+    var mono = iniciais(partes[0]);
+    // Topo: monograma, nome e frase
+    $('stMono').innerHTML = esc(mono) + CILIO;
+    $('stMonoNav').textContent = mono;
+    $('stLogo').textContent = partes[0];
+    $('stNome1').textContent = partes[0];
+    if (partes[0].length > 18) $('stNome1').style.fontSize = 'clamp(20px,2.8vw,30px)';
+    $('stNome2').innerHTML = sub ? '<i></i>' + esc(sub) + '<i></i>' : '';
+    $('stKick').textContent = [e.nome_pessoa, esp].filter(Boolean).join(' · ') || nome;
+    if (e.frase_destaque) $('stFrase').textContent = e.frase_destaque;
+    $('stFoto').innerHTML = e.foto_profissional
+      ? L.img(e.foto_profissional, 'Foto de ' + (e.nome_pessoa || nome), 'class="ph" width="900" height="900"')
+      : L.svgCilios();
+    // Sobre: cada linha vira um item marcado, como na ficha
+    var pessoa = L.primeiroNome(e.nome_pessoa);
+    var txt = L.linhas(e.sobre).slice(0, 6);
+    if (!txt.length) txt = ['Atendimento com hora marcada, uma cliente por vez.', 'Materiais descartáveis e produtos de qualidade.', 'Cada resultado pensado para o formato do seu rosto.'];
+    $('stPrazer').textContent = pessoa ? 'Prazer, ' + pessoa : 'Prazer';
+    $('stSobre').innerHTML = txt.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    var chips = L.categorias(sv); if (chips.length < 2) chips = sv.slice(0, 4).map(function (s) { return s.nome; });
+    $('stChips').innerHTML = chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('');
+    $('sobre').hidden = !sv.length && !e.sobre;
+    // Serviços, separados por categoria
+    var cats = L.categorias(sv), grupos = cats.length > 1 ? cats : [''];
+    $('svBox').innerHTML = grupos.map(function (c) {
+      var lista = sv.filter(function (s) { return !c || String(s.categoria || '').trim() === c; });
+      return (c ? '<p class="cat">' + esc(c) + '</p>' : '') + '<ul class="svl">' + lista.map(function (s) {
+        return '<li><b>' + esc(s.nome) + '</b><i class="dots"></i><em>' + L.brl(s.preco) + '</em><a class="pick" href="#agendar">Agendar</a><span>' + L.dur(s.duracao_min) + '</span></li>';
+      }).join('') + '</ul>';
+    }).join('');
+    // Serviços sem categoria quando há várias categorias
+    var semCat = cats.length > 1 ? sv.filter(function (s) { return !String(s.categoria || '').trim(); }) : [];
+    if (semCat.length) $('svBox').innerHTML += '<p class="cat">Outros</p><ul class="svl">' + semCat.map(function (s) { return '<li><b>' + esc(s.nome) + '</b><i class="dots"></i><em>' + L.brl(s.preco) + '</em><a class="pick" href="#agendar">Agendar</a><span>' + L.dur(s.duracao_min) + '</span></li>'; }).join('') + '</ul>';
+    $('servicos').hidden = !sv.length;
+    // Trabalhos
+    $('stGaleria').innerHTML = gal.map(function (g) {
+      return '<figure class="tile">' + L.img(g.url, g.legenda || 'Trabalho do studio') + (g.legenda ? '<figcaption>' + esc(g.legenda) + '</figcaption>' : '') + '</figure>';
+    }).join('');
+    if (!gal.length) L.esconder('trabalhos'); else $('trabalhos').hidden = false;
+    // Onde estamos e horários
+    var lk = L.links(e, d.config);
+    $('stEnd').textContent = e.endereco || 'Fale com o studio pelo WhatsApp.';
+    $('stLinks').innerHTML = (lk.wa ? '<a class="bt fill" href="' + lk.wa + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+      (lk.mapa ? '<a class="bt" href="' + lk.mapa + '" target="_blank" rel="noopener">Abrir no mapa</a>' : '') +
+      (lk.insta ? '<a class="bt" href="' + lk.insta + '" target="_blank" rel="noopener">Instagram</a>' : '');
+    L.horarios($('hrs'), d.disponibilidade);
+    $('local').hidden = false;
+    // Rodapé
+    $('stRodNome').textContent = partes[0];
+    $('stRodSub').textContent = sub;
+    $('stRodape').textContent = nome + ' · ';
+    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    L.vitrine(d, { classe: 'sec alt', titulo: '<h2 class="tit solo"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iStar"/></svg></span><span class="tx">Últimos atendimentos</span></h2>' });
+  }
+
+  window.LUMI_TEMA = {
+    botao: 'abtn', tituloTicket: 'h4', brilho: false, classeCodigo: '',
+    modelo: 'requinte', raiz: '../', aoCarregar: preencher
+  };
+})();
+</script>
+<script src="../agenda.js?v=beta4"></script>
+</body>
+</html>

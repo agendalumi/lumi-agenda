@@ -1,12 +1,19 @@
 /**
- * LUMI AGENDA – sw.js (service worker)                      Etapa 4
- * Deixa os sites instaláveis no celular como app (PWA).
- * Regra de ouro: SEMPRE busca a versão nova na internet. A cópia
- * guardada só é usada quando o celular está sem internet, para a
- * pessoa ver uma tela amigável em vez de erro.
- * Ele não mexe nos pedidos para a API (Google), nas fontes nem nas fotos.
+ * LUMI AGENDA – sw.js (service worker)                      Beta · v2.2
+ * Deixa os sites instaláveis no celular como app (PWA) e mais rápidos.
+ *
+ * Como ele guarda os arquivos:
+ *  - Páginas (HTML): busca a versão nova na internet. Se a internet
+ *    demorar mais de 3 segundos, mostra a cópia guardada na hora (e a
+ *    nova fica guardada para a próxima vez). Sem internet: cópia ou
+ *    tela amigável.
+ *  - JS, CSS, ícones e fontes: abre NA HORA com a cópia guardada e
+ *    atualiza a cópia por trás. Por isso, quando você trocar um arquivo
+ *    JS ou CSS, mude também o ?v=... dele no HTML (ex.: ?v=beta3 → ?v=beta4).
+ *  - Pedidos para a API (Google) e fotos: nunca passam por aqui.
  */
-const CACHE = 'lumi-v2';
+const CACHE = 'lumi-v5';
+const ESPERA_HTML_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -22,20 +29,48 @@ self.addEventListener('fetch', ev => {
   const req = ev.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;   // API, fontes e fotos seguem direto
 
-  ev.respondWith(
-    fetch(req)
-      .then(resp => {
-        if (resp.ok) {
-          const copia = resp.clone();
-          caches.open(CACHE).then(c => c.put(req, copia));
-        }
-        return resp;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then(guardado => guardado || semInternet(req)))
-  );
+  // Fontes do Google: quase nunca mudam, então a cópia guardada vale
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    ev.respondWith(guardadoPrimeiro(req, ev));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;   // API e fotos seguem direto
+
+  if (req.mode === 'navigate') ev.respondWith(paginaRapida(req, ev));
+  else ev.respondWith(guardadoPrimeiro(req, ev));
 });
+
+function guardar(req, resp) {
+  if (resp && (resp.ok || resp.type === 'opaque')) {
+    const copia = resp.clone();
+    caches.open(CACHE).then(c => c.put(req, copia)).catch(() => {});
+  }
+  return resp;
+}
+
+/** Cópia guardada na hora + atualização por trás (se não tiver cópia, busca na internet). */
+function guardadoPrimeiro(req, ev) {
+  return caches.match(req).then(guardado => {
+    const daRede = fetch(req).then(resp => guardar(req, resp));
+    if (guardado) {
+      ev.waitUntil(daRede.catch(() => {}));
+      return guardado;
+    }
+    return daRede.catch(() => new Response('', { status: 503 }));
+  });
+}
+
+/** Página: internet primeiro, mas sem esperar mais de 3 s se já houver cópia. */
+function paginaRapida(req, ev) {
+  const daRede = fetch(req).then(resp => guardar(req, resp));
+  ev.waitUntil(daRede.catch(() => {}));
+  return caches.match(req, { ignoreSearch: true }).then(guardado => {
+    if (!guardado) return daRede.catch(() => semInternet(req));
+    const espera = new Promise(ok => setTimeout(() => ok(guardado), ESPERA_HTML_MS));
+    return Promise.race([daRede.catch(() => guardado), espera]);
+  });
+}
 
 function semInternet(req) {
   if (req.mode !== 'navigate') return new Response('', { status: 503 });

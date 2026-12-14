@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ficha de anamnese</title>
+<!-- Lumi Agenda · v2.2: ficha de anamnese pronta para baixar em PDF ou imprimir,
+     com as cores e as letras do site da dona. Os dados vêm depois do # do link
+     (ficam só no aparelho, não vão para nenhum servidor). -->
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../icones/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#d9d5cf;color:#2b2420;font-family:var(--fx);-webkit-font-smoothing:antialiased}
+:root{--acc:#a8733d;--fundo:#f7ebe1;--suave:#efe0d2;--linha:#d9bfa3;--ft:serif;--fs:cursive;--fx:sans-serif}
+/* Barra da tela (não sai na impressão) */
+.barra{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 12px;background:#1d1b22;color:#fff;font:14px/1.4 system-ui,sans-serif}
+.barra button{border:0;border-radius:12px;min-height:44px;padding:0 20px;background:#fff;color:#1d1b22;font:600 15px system-ui,sans-serif;cursor:pointer}
+.barra span{opacity:.8;font-size:13px;max-width:460px;text-align:center}
+.palco{padding:16px 0 30px;display:flex;justify-content:center}
+.escala{transform-origin:top center}
+/* A folha A4 */
+.folha{position:relative;width:210mm;height:297mm;overflow:hidden;background:var(--fundo);padding:11mm 11mm 8mm;box-shadow:0 10px 40px #0003;display:flex;flex-direction:column}
+.arco{position:absolute;pointer-events:none;fill:none;stroke:var(--acc);stroke-linecap:round}
+.cab{position:relative;display:grid;grid-template-columns:1fr auto 1.15fr;gap:6mm;align-items:center;margin-bottom:4mm}
+.marca{display:flex;flex-direction:column;align-items:center;text-align:center}
+.marca .mono{font:600 30pt/1 var(--ft);color:var(--acc);letter-spacing:.02em}
+.marca .nome{font:600 13pt/1.15 var(--ft);letter-spacing:.14em;text-transform:uppercase;margin-top:2mm;color:#2b2420}
+.marca .frase{font:20pt/1 var(--fs);color:var(--acc);margin-top:1.5mm}
+.div{width:.6pt;align-self:stretch;background:var(--acc);opacity:.6}
+.tit{text-align:center}
+.tit .s1{font:28pt/1 var(--fs);color:var(--acc)}
+.tit .s2{font:28pt/1.05 var(--fs);color:var(--acc)}
+.tit .cap{font:600 9pt/1 var(--fx);letter-spacing:.42em;text-transform:uppercase;margin-top:3mm;color:#3a302a}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:3.2mm;flex:1;align-content:start;font-size:calc(7.9pt * var(--z,1))}
+.col{display:flex;flex-direction:column;gap:3.2mm}
+.sec{position:relative;border:.8pt solid var(--linha);border-radius:9pt;padding:7.5mm 3.5mm 2.6mm;background:color-mix(in srgb,#fff 35%,transparent)}
+.sec h3{position:absolute;top:-3.2mm;left:2.5mm;display:flex;align-items:center;gap:0;margin:0;font:600 8.6pt/1 var(--fx);letter-spacing:.03em;text-transform:uppercase;color:#3a2c22}
+.sec h3 i{width:8.6mm;height:8.6mm;border-radius:50%;background:var(--acc);display:grid;place-items:center;flex:none;position:relative;z-index:1;box-shadow:0 0 0 1.2pt var(--fundo)}
+.sec h3 i svg{width:4.6mm;height:4.6mm;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sec h3 span{background:var(--suave);border-radius:0 99pt 99pt 0;padding:1.6mm 4mm 1.6mm 3mm;margin-left:-1.5mm}
+.r{display:grid;grid-template-columns:1fr auto;gap:2mm;align-items:start;font-size:1em;line-height:1.25;padding:calc(.75mm * var(--z,1)) 0}
+.r .sn{display:flex;gap:2.4mm;white-space:nowrap;font-size:.94em}
+.cx{display:inline-block;width:2.6mm;height:2.6mm;border:.7pt solid var(--acc);border-radius:.6mm;vertical-align:-.45mm;margin-right:.8mm;background:#fff}
+.cx.on{background:var(--acc);position:relative}
+.cx.on::after{content:'';position:absolute;left:.75mm;top:.2mm;width:.7mm;height:1.4mm;border:solid #fff;border-width:0 .5pt .5pt 0;transform:rotate(45deg)}
+.lin{display:flex;gap:1.5mm;align-items:flex-end;font-size:1em;line-height:1.25;padding:calc(.9mm * var(--z,1)) 0}
+.lin b{font-weight:400;white-space:nowrap}
+.lin u{flex:1;text-decoration:none;border-bottom:.6pt solid var(--linha);min-height:3.6mm;font:600 1em var(--fx);color:var(--acc);padding:0 .5mm}
+.qual{padding:0 0 .6mm 3mm}
+.qual .lin{padding:.2mm 0}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:.6mm 2mm;font-size:.96em;padding:.6mm 0 1mm}
+.ops.l3{grid-template-columns:repeat(3,auto);justify-content:start;gap:.6mm 5mm}
+.pq{font-size:1em;font-weight:600;padding-top:.9mm}
+.decl{margin-top:3.2mm;padding-top:6.4mm}
+.decl p{margin:0;font-size:calc(7.6pt * var(--z,1));line-height:1.4;text-align:center}
+.decl h3{left:50%;transform:translateX(-50%);white-space:nowrap}
+.ass{display:grid;grid-template-columns:1.6fr 1fr;gap:10mm;margin-top:4mm;font-size:9pt;font-weight:600}
+.ass .data u{flex:none;width:9mm}.ass .data u:last-child{width:14mm}
+.ass .lin{font-size:9pt}
+.ass .lin u{font:21pt/1 var(--fs);color:var(--acc);min-height:6mm}
+.ass small{display:block;font-weight:400;font-size:7pt;color:#6b5d52;margin-top:1mm}
+.rod{display:flex;align-items:center;gap:5mm;margin-top:3mm}
+.rod hr{flex:1;border:0;border-top:.6pt solid var(--acc);opacity:.7}
+.rod .obg{font:24pt/1 var(--fs);color:var(--acc)}
+.rod .mn{font:600 8pt var(--ft);letter-spacing:.14em;text-transform:uppercase;text-align:center}
+/* Temas sem letra cursiva: títulos menores */
+.m-padrao .tit .s1,.m-padrao .tit .s2{font-size:20pt;font-weight:600;letter-spacing:-.01em}
+.m-padrao .marca .frase{font-size:12pt;font-weight:500}
+.m-padrao .rod .obg{font-size:17pt;font-weight:600}
+.m-delicado .tit .s1,.m-delicado .tit .s2{font-size:22pt;font-style:italic}
+.m-delicado .marca .frase{font-size:14pt;font-style:italic}
+.m-delicado .rod .obg{font-size:18pt;font-style:italic}
+.m-delicado .ass .lin u{font-size:15pt;font-style:italic}
+.m-padrao .ass .lin u{font-size:13pt}
+@media print{
+  body{background:none}
+  .barra{display:none}
+  .palco{padding:0;display:block}
+  .escala{transform:none!important;height:auto!important}
+  .folha{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="barra"><button type="button" id="btPdf">Baixar PDF / Imprimir</button><span id="dicaPdf">No celular: toque no botão e escolha “Salvar em PDF” (ou Compartilhar → Salvar em Arquivos). No computador: destino “Salvar como PDF”.</span></div>
+<div class="palco"><div class="escala" id="escala"><div class="folha" id="folha"></div></div></div>
+
+<script src="fichas.js?v=beta5"></script>
+<script>
+// =====================================================================
+// Lumi Agenda · Ficha de anamnese para imprimir (v2.2)
+// =====================================================================
+(function () {
+  const FX = window.LUMI_FICHAS;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let D = {};
+  try { D = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}') || {}; } catch (e) { D = {}; }
+  const tipo = FX.FICHAS[D.tipo] ? D.tipo : 'cilios';
+  const F = FX.FICHAS[tipo];
+  const T = FX.tema(D.plano || 'basico', D.modelo, D.cor);
+  const R = D.respostas || null, N = D.notas || {}, C = D.cliente || null;
+  const studio = D.studio || 'Seu studio';
+
+  // Cores e letras do tema
+  const st = document.documentElement.style;
+  st.setProperty('--acc', T.acc); st.setProperty('--fundo', T.fundo); st.setProperty('--suave', T.suave); st.setProperty('--linha', T.linha);
+  st.setProperty('--ft', T.letras.titulo); st.setProperty('--fs', T.letras.script); st.setProperty('--fx', T.letras.texto);
+  const lk = document.createElement('link'); lk.rel = 'stylesheet';
+  lk.href = 'https://fonts.googleapis.com/css2?' + T.letras.url + '&display=swap';
+  document.head.appendChild(lk);
+  document.getElementById('folha').classList.add('m-' + T.modelo);
+  document.title = 'Ficha de anamnese · ' + F.nome + ' · ' + studio;
+
+  const ICONES = {
+    pessoa: '<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.9-3.7 3.7-5.6 7-5.6s6.1 1.9 7 5.6"/>',
+    camera: '<path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.4"/>',
+    saude: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/><path d="M8 12.5h2.2l1.2-2 1.6 3.6 1.1-1.6H16"/>',
+    cilios: '<path d="M3.5 11c2.4 3 5.2 4.3 8.5 4.3s6.1-1.3 8.5-4.3"/><path d="M6 13.4 4.6 16M9 14.8l-.7 2.7M12 15.3V18M15 14.8l.7 2.7M18 13.4l1.4 2.6"/>',
+    sobrancelha: '<path d="M3.5 14.5c3-4.2 6.4-6 10-6 2.6 0 4.9.9 7 2.6"/><path d="M5 15.3c2.6-3 5.6-4.5 8.6-4.5"/>',
+    estrela: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+    coracao: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    lupa: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+    escudo: '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>'
+  };
+  const ic = n => '<i><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[n] || ICONES.coracao) + '</svg></i>';
+  const caixa = on => '<span class="cx' + (on ? ' on' : '') + '"></span>';
+  const linha = (rot, val) => '<div class="lin"><b>' + esc(rot) + '</b><u>' + esc(val || '') + '</u></div>';
+  const secao = (titulo, icone, corpo, cls) => '<div class="sec' + (cls ? ' ' + cls : '') + '"><h3>' + ic(icone) + '<span>' + esc(titulo) + '</span></h3>' + corpo + '</div>';
+  const dataBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+  function idade(n) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(n || ''))) return '';
+    const h = new Date(), a = h.getFullYear() - +n.slice(0, 4) - ((h.getMonth() + 1) * 100 + h.getDate() < +n.slice(5, 7) * 100 + +n.slice(8, 10) ? 1 : 0);
+    return a > 0 ? String(a) : '';
+  }
+  const fone = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d; };
+
+  function pergunta(p, val) {
+    const v = val ? val[p.k] : undefined;
+    if (p.tipo === 'sn') {
+      let h = '<div class="r"><div>' + esc(p.t) + '</div><div class="sn"><span>' + caixa(v === 'Sim') + 'Sim</span><span>' + caixa(v === 'Não') + 'Não</span></div></div>';
+      const det = val ? val[p.k + '_qual'] : '';
+      if (p.qual && (det || (!val && /^(alergia|alergia_cosm|colirio|medicamento|reacao|reacao_henna)$/.test(p.k)))) h += '<div class="qual">' + linha(p.qual, det) + '</div>';
+      return h;
+    }
+    if (p.tipo === 'texto') return linha(p.t, Array.isArray(v) ? v.join(', ') : v);
+    const sel = Array.isArray(v) ? v : [v];
+    return '<div class="pq">' + esc(p.t) + '</div><div class="ops' + (p.op.length <= 3 ? ' l3' : '') + '">' + p.op.map(o => '<span>' + caixa(sel.indexOf(o) >= 0) + esc(o) + '</span>').join('') + '</div>';
+  }
+
+  const secs = {};
+  FX.secoesEscolhidas(tipo, R ? null : D.perguntas, true).forEach(s => { secs[s.id] = s; });
+  const bloco = id => {
+    const s = secs[id]; if (!s) return '';
+    const val = s.prof ? N : R;
+    return secao(s.titulo, s.icone, s.perguntas.map(p => pergunta(p, val)).join('') +
+      (id === 'imagem' ? linha('Assinatura:', '') : ''));
+  };
+  const dados = secao('Dados pessoais', 'pessoa',
+    linha('Nome completo:', C && C.nome) + linha('Telefone/WhatsApp:', C && fone(C.whatsapp)) +
+    '<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:3mm">' + linha('Data de nascimento:', C && dataBr(C.nascimento)) + linha('Idade:', C && idade(C.nascimento)) + '</div>');
+
+  const nome = String(studio).trim();
+  const mono = nome.replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  const arcos = '<svg class="arco" style="left:-30mm;top:-40mm;width:120mm;height:150mm" viewBox="0 0 120 150"><path d="M118 4C60 10 18 52 12 150" stroke-width=".5"/><path d="M110 1C52 12 10 60 6 150" stroke-width=".9" opacity=".7"/></svg>' +
+    '<svg class="arco" style="right:-26mm;bottom:-30mm;width:110mm;height:150mm" viewBox="0 0 110 150"><path d="M4 148C60 140 100 96 106 0" stroke-width=".5"/><path d="M12 150C68 138 104 90 108 6" stroke-width=".9" opacity=".7"/></svg>';
+  const sub = F.sub;
+  const aceite = R && D.aceite_em ? 'Aceite online em ' + dataBr(D.aceite_em.slice(0, 10)) + ' às ' + D.aceite_em.slice(11, 16) : '';
+
+  document.getElementById('folha').innerHTML = arcos +
+    '<div class="cab"><div class="marca"><div class="mono">' + esc(mono) + '</div><div class="nome">' + esc(nome) + '</div>' +
+    '<div class="frase">' + esc(D.frase || 'Beleza também é saúde') + '</div></div><div class="div"></div>' +
+    '<div class="tit"><div class="s1">Termo de Consentimento</div><div class="s2">+ Ficha de Anamnese</div><div class="cap">' + esc(sub) + '</div></div></div>' +
+    '<div class="cols"><div class="col">' + dados + bloco('saude') + bloco('habitos') + '</div>' +
+    '<div class="col">' + bloco('imagem') + bloco('historico') + bloco('preferencias') + bloco('prof') + '</div></div>' +
+    secao('Declaração de ciência e responsabilidade', 'escudo', '<p>' + esc(F.declaracao) + ' Autorizo ' + esc(nome) + ' a guardar estas informações apenas para o meu atendimento.</p>', 'decl') +
+    '<div class="ass">' + '<div>' + linha('Assinatura da cliente:', D.assinatura || '') + (aceite ? '<small>' + esc(aceite) + '</small>' : '') + '</div>' +
+    (aceite ? linha('Data:', dataBr(D.aceite_em.slice(0, 10))) : '<div class="lin data"><b>Data:</b><u></u><b>/</b><u></u><b>/</b><u></u></div>') + '</div>' +
+    '<div class="rod"><hr><div class="obg">Obrigada pela confiança!</div><hr><div class="mn">' + esc(nome) + '</div></div>';
+
+  // Se a ficha tiver muitas perguntas, as letras diminuem um pouco até tudo caber numa folha A4
+  function caber() {
+    const f = document.getElementById('folha'), rod = f.querySelector('.rod');
+    let z = 1; f.style.setProperty('--z', z);
+    while (f.clientHeight - (rod.offsetTop + rod.offsetHeight) < 22 && z > 0.78) { z = Math.round((z - 0.02) * 100) / 100; f.style.setProperty('--z', z); }
+  }
+  caber();
+  // As letras do tema chegam do Google depois: confere de novo quando chegarem
+  const recaber = () => { caber(); ajustar(); };
+  const depoisDasLetras = () => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(recaber); else recaber(); };
+  if (lk.sheet) depoisDasLetras(); else lk.addEventListener('load', depoisDasLetras);
+  addEventListener('load', recaber);
+  setTimeout(recaber, 1500);
+  addEventListener('beforeprint', caber);
+
+  // Na tela: a folha encolhe para caber; na impressão, fica no tamanho real
+  function ajustar() {
+    const e = document.getElementById('escala'), f = document.getElementById('folha');
+    const k = Math.min(1, (innerWidth - 16) / f.offsetWidth);
+    e.style.transform = 'scale(' + k + ')';
+    e.style.height = (f.offsetHeight * k) + 'px';
+  }
+  addEventListener('resize', ajustar); ajustar();
+  document.getElementById('btPdf').onclick = () => window.print();
+  if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) document.getElementById('dicaPdf').textContent = 'Na janela que abrir, escolha o destino “Salvar como PDF” (ou a sua impressora). Tamanho A4.';
+})();
+</script>
+</body>
+</html>

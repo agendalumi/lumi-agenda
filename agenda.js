@@ -280,12 +280,68 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function atualizarDisp() {
     try {
       const r = await apiGet('disponibilidade');
-      D.disp = r.disponibilidade; D.recebidoEm = Date.now();
-      montarOcupados();
-      if (st.date && dias().indexOf(st.date) < 0) { st.date = null; st.t = null; st.sv = null; }
-      if (st.date && st.t != null && !slots(st.date).some(s => s.t === st.t && livre(st.date, s))) { st.t = null; st.sv = null; }
-      drawDays(); drawTimes(); if (st.step === 1) drawSvcs(); drawSum();
+      aplicarDisp(r.disponibilidade);
     } catch (e) { /* sem internet: fica com os dados que já tem */ }
+  }
+
+  function aplicarDisp(disp) {
+    D.disp = disp; D.recebidoEm = Date.now();
+    montarOcupados();
+    if (st.date && dias().indexOf(st.date) < 0) { st.date = null; st.t = null; st.sv = null; }
+    if (st.date && st.t != null && !slots(st.date).some(s => s.t === st.t && livre(st.date, s))) { st.t = null; st.sv = null; }
+    drawDays(); drawTimes(); if (st.step === 1) drawSvcs(); drawSum();
+  }
+
+  // ---------------------------------------------------------------
+  // Cópia da página no aparelho (abre na hora e confere por trás)
+  // Só vale no MESMO dia e por até 6 horas. Os horários são sempre
+  // conferidos de novo, e o servidor confere outra vez ao agendar.
+  // ---------------------------------------------------------------
+  const CHAVE_LOCAL = 'lumi_pagina_' + SLUG;
+  function salvarPagina(r) {
+    try {
+      if (r && r.ok && !r.bloqueado) localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ em: Date.now(), r: r }));
+      else localStorage.removeItem(CHAVE_LOCAL);
+    } catch (e) { /* aparelho sem espaço: tudo bem */ }
+  }
+  function lerPagina() {
+    try {
+      const x = JSON.parse(localStorage.getItem(CHAVE_LOCAL) || 'null');
+      if (!x || !x.r || !x.r.disponibilidade || x.r.bloqueado) return null;
+      if (Date.now() - x.em > 6 * 3600e3 || x.r.disponibilidade.hoje !== hojeSP()) return null;
+      return x;
+    } catch (e) { return null; }
+  }
+  function hojeSP() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+    catch (e) { return ''; }
+  }
+  const partesFixas = r => JSON.stringify([r.estudio, r.config, r.servicos, r.galeria, r.vitrine]);
+  /** Recarrega a página no máximo 1 vez a cada 30 s (nunca fica em loop). */
+  function recarregarUmaVez() {
+    try {
+      const t = Number(sessionStorage.getItem('lumi_recarregou') || 0);
+      if (Date.now() - t < 30000) return false;
+      sessionStorage.setItem('lumi_recarregou', String(Date.now()));
+    } catch (e) { return false; }
+    location.reload();
+    return true;
+  }
+  /** Depois de abrir com a cópia: busca a página nova e atualiza só o que mudou. */
+  async function conferirPorTras(velha) {
+    let r;
+    try { r = await apiGet('pagina'); } catch (e) { return; }   // sem internet: fica com a cópia
+    salvarPagina(r);
+    if ((r.bloqueado || modeloDoStudio(r.estudio) !== modeloDoStudio(velha.estudio)) && recarregarUmaVez()) return;
+    if (r.bloqueado) return;
+    if (partesFixas(r) !== partesFixas(velha)) {
+      // O studio mudou algo (serviço, preço, foto...). Se a cliente ainda não escolheu nada, recarrega já com o novo.
+      if (st.modo === 'agendar' && st.step === 0 && st.t == null && recarregarUmaVez()) return;
+      D.estudio = r.estudio; D.config = r.config; D.servicos = r.servicos || [];
+    }
+    const nadaEscolhido = st.modo === 'agendar' && st.step === 0 && st.t == null;
+    aplicarDisp(r.disponibilidade);
+    if (nadaEscolhido) { st.date = primeiroDiaLivre(); drawDays(); drawTimes(); }
   }
 
   function primeiroDiaLivre() { return dias().find(k => slots(k).some(s => livre(k, s))) || null; }
@@ -548,7 +604,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   // 10. Modelo certo para cada studio (plano Completo) e ícone no celular
   // ---------------------------------------------------------------
-  const MODELOS_SITE = ['delicado', 'luxo', 'moderno'];
+  const MODELOS_SITE = ['delicado', 'luxo', 'moderno', 'requinte'];
   function modeloDoStudio(e) {
     return e && e.plano !== 'basico' && MODELOS_SITE.indexOf(e.modelo) >= 0 ? e.modelo : 'padrao';
   }
@@ -596,12 +652,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (/COLE_AQUI/.test(LUMI_API)) return estado('Falta a URL da API', 'Abra o arquivo agenda.js e cole a URL da API na linha LUMI_API.');
     if (!SLUG) return estado('Link incompleto', 'Peça ao studio o link de agendamento completo.');
     let r = pegarEntrega();
+    let copia = null;
+    if (!r) { copia = lerPagina(); if (copia) r = copia.r; }
     if (!r) {
       try { r = await apiGet('pagina'); }
       catch (e) {
         return estado('Não foi possível abrir a agenda', /não encontrado/i.test(e.message) ? 'Este link de agendamento não existe. Confira com o studio.' : e.message);
       }
     }
+    if (!copia) salvarPagina(r);
     try { localStorage.setItem('lumi_slug', SLUG); } catch (e) { /* tudo bem */ }
     if (!r.bloqueado && irParaModeloCerto(r)) return;
     if (r.bloqueado) {
@@ -610,7 +669,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       const w = r.estudio && r.estudio.whatsapp ? soDig(r.estudio.whatsapp) : '';
       return estado('Agenda indisponível no momento', 'Fale direto com o studio.', w ? (w.length <= 11 ? '55' + w : w) : '');
     }
-    D.estudio = r.estudio; D.config = r.config; D.servicos = r.servicos || []; D.disp = r.disponibilidade; D.recebidoEm = Date.now();
+    D.estudio = r.estudio; D.config = r.config; D.servicos = r.servicos || []; D.disp = r.disponibilidade;
+    D.recebidoEm = copia ? copia.em : Date.now();
     document.title = 'Agendar · ' + D.estudio.nome_studio;
     nomeNoIcone(D.estudio.nome_studio);
     if (typeof TEMA.aoCarregar === 'function') TEMA.aoCarregar(r);
@@ -622,6 +682,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     st.date = primeiroDiaLivre();
     drawDays(); drawTimes();
     if (CODIGO_LINK) abrirGerenciar(CODIGO_LINK); else show(0, true);
+    if (copia) conferirPorTras(r);
   }
 
   // Deixa a página instalável no celular (ícone na tela inicial)

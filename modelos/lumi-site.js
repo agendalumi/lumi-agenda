@@ -52,7 +52,7 @@ window.LumiSite = (function () {
   /** Foto guardada no Google Drive: se um endereço falhar, tenta o outro. */
   function img(url, alt, extra) {
     if (!url) return '';
-    return '<img src="' + esc(url) + '" alt="' + esc(alt || '') + '" ' + (extra || 'loading="lazy"') + ' onerror="LumiSite.trocarLink(this)">';
+    return '<img src="' + esc(url) + '" alt="' + esc(alt || '') + '" decoding="async" ' + (extra || 'loading="lazy"') + ' onerror="LumiSite.trocarLink(this)">';
   }
   function trocarLink(el) {
     const m = String(el.src).match(/\/d\/([\w-]+)/);
