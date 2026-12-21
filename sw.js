@@ -11,8 +11,11 @@
  *    atualiza a cópia por trás. Por isso, quando você trocar um arquivo
  *    JS ou CSS, mude também o ?v=... dele no HTML (ex.: ?v=beta3 → ?v=beta4).
  *  - Pedidos para a API (Google) e fotos: nunca passam por aqui.
+ *
+ * v8 (beta): recebe os avisos de novo agendamento (Firebase) e mostra
+ * a notificação no celular da dona. Tocar no aviso abre o painel.
  */
-const CACHE = 'lumi-v5';
+const CACHE = 'lumi-v34';
 const ESPERA_HTML_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -81,3 +84,34 @@ function semInternet(req) {
     '<button onclick="location.reload()" style="min-height:48px;padding:0 22px;border-radius:14px;border:0;background:#1d1b22;color:#fff;font:600 16px system-ui">Tentar de novo</button></div></body></html>';
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
+
+// ---------------------------------------------------------------
+// Avisos no celular (Firebase Cloud Messaging)
+// O Firebase entrega o aviso aqui. Sempre mostramos a notificação
+// (o iPhone exige isso para continuar mandando avisos).
+// ---------------------------------------------------------------
+self.addEventListener('push', ev => {
+  let p = {};
+  try { p = ev.data ? ev.data.json() : {}; } catch (e) { p = { data: { corpo: ev.data ? ev.data.text() : '' } }; }
+  const d = p.data || {}, n = p.notification || {};
+  const titulo = d.titulo || n.title || 'Lumi Agenda';
+  const corpo = d.corpo || n.body || 'Você tem uma novidade na agenda.';
+  const link = d.link || (p.fcmOptions && p.fcmOptions.link) || n.click_action || new URL('painel/', self.registration.scope).href;
+  ev.waitUntil(self.registration.showNotification(titulo, {
+    body: corpo,
+    icon: new URL('icones/lumi-192.png', self.registration.scope).href,
+    badge: new URL('icones/lumi-192.png', self.registration.scope).href,
+    tag: d.tag || 'lumi-' + Date.now(),
+    data: { link: link }
+  }));
+});
+
+self.addEventListener('notificationclick', ev => {
+  ev.notification.close();
+  const link = (ev.notification.data && ev.notification.data.link) || new URL('painel/', self.registration.scope).href;
+  ev.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
+    const painel = lista.find(c => c.url.indexOf('/painel/') >= 0);
+    if (painel) { painel.focus(); if ('navigate' in painel) return painel.navigate(link).catch(() => {}); return; }
+    return self.clients.openWindow(link);
+  }));
+});

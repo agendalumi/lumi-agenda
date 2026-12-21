@@ -178,7 +178,32 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
 .lin .ac .btn{min-height:38px;padding:0 10px;font-size:13.5px}
 @media(max-width:1180px){.lin{grid-template-columns:40px minmax(0,1fr) auto}.lin .c4,.lin .c5{display:none}.lin.cab{display:none}.lin .ac{grid-column:2/-1;justify-content:flex-start}}
 /* Detalhe do studio */
-#telaNovo,#telaCadastrado,#telaStudio{max-width:760px}
+#telaNovo,#telaCadastrado,#telaStudio,#telaIndicador{max-width:760px}
+/* Indicações */
+#btnIndicM{margin:-6px 0 16px}
+@media(min-width:960px){#btnIndicM{display:none}}
+@media (max-width:760px){#indKpis{grid-template-columns:1fr 1fr}#indKpis .kpi:nth-child(4){grid-column:1/-1}}
+.inds{display:grid;gap:12px}
+@media(min-width:1180px){.inds{grid-template-columns:1fr 1fr}}
+.pos{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--off);font:800 16px Outfit,sans-serif}
+.pos.ouro{background:var(--gbr);color:var(--yel)}
+.cupom{display:inline-block;font:700 12.5px/1 Outfit,sans-serif;letter-spacing:.06em;background:var(--off);color:var(--ink);border-radius:8px;padding:5px 8px}
+.cupom.esp{background:var(--gbr);color:var(--yel);border:1px dashed color-mix(in srgb,var(--gold) 60%,transparent)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+@media(max-width:560px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nums div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.nums span{display:block;color:var(--mute);font-size:12.5px}
+.nums b{display:block;font:700 18px/1.2 Outfit,sans-serif}
+.nums .ouro{background:var(--gbr)}
+.mesl{display:grid;gap:6px}
+.mesl .m{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;font-size:14px}
+.mesl .bar{height:10px;border-radius:99px;background:var(--off);overflow:hidden;margin:0}
+.mesl .bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.cupomok{font-size:14px;margin:0;color:var(--green)}
+.promo{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14.5px}
+.promo .grow{flex:1}.promo small{display:block;color:var(--mute);font-size:12.5px}
+.promo .btn{min-height:38px;padding:0 10px;font-size:13.5px}
+#storeCanvas{width:100%;max-width:300px;display:block;margin:12px auto;border-radius:16px;box-shadow:var(--sh)}
 .secao{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
 .secao h3{font-size:18px;margin-bottom:10px}
 .pags{display:grid;gap:8px}
@@ -200,6 +225,28 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
 .janela .acoes{display:flex;gap:10px;margin-top:16px}
 .janela .acoes > *{flex:1}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* v3.3: aba Cupons */
+.cup-fixo{position:relative}
+.cup-meu.off{opacity:.6}
+.cup-lista{display:grid;gap:8px}
+.cup-sep{font:600 12.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:10px 4px 0}
+.cup-st{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--sh)}
+.cup-st.fix{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.cup-st .grow{min-width:200px}
+.cup-st b{display:block}
+.cup-st small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
+.cup-st small.cup-regra{font-size:12.5px}
+.cup-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cup-acts .btn{min-height:42px;padding:0 12px}
+.cup-acts .btn.on{background:var(--gbr);border-color:color-mix(in srgb,var(--gold) 60%,transparent);color:var(--yel)}
+.sw{display:inline-flex;align-items:center;cursor:pointer;flex:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.sw input:checked + i{background:var(--green)}
+.sw input:checked + i::after{transform:translateX(18px)}
+.sw input:focus-visible + i{outline:3px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -208,6 +255,8 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
   <div class="marca"><i></i>Lumi Agenda <small>MASTER</small></div>
   <nav>
     <button type="button" class="on" id="sStudios"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 20c.6-3.3 3-5.3 6-5.3s5.4 2 6 5.3"/><path d="M16 5.6a3.2 3.2 0 0 1 0 6M18 14.9c1.6.7 2.7 2.4 3 5.1"/></svg>Studios</button>
+    <button type="button" id="sIndic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8"/><path d="M2.5 7.5h19V12h-19z"/><path d="M12 20V7.5"/><path d="M12 7.5H8.2a2.3 2.3 0 1 1 0-4.6C11 2.9 12 7.5 12 7.5zM12 7.5h3.8a2.3 2.3 0 1 0 0-4.6C13 2.9 12 7.5 12 7.5z"/></svg>Indicações</button>
+    <button type="button" id="sCupons"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.4"/></svg>Cupons</button>
     <button type="button" id="sNovo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cadastrar studio</button>
   </nav>
   <div class="sfoot">
@@ -251,6 +300,8 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
       <div class="kpis" id="kpis"></div>
       <div class="alertas" id="alertas"></div>
       <button class="go" id="btnNovo" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cadastrar studio</button>
+      <button class="btn" id="btnIndicM" type="button" style="width:100%"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8"/><path d="M2.5 7.5h19V12h-19z"/><path d="M12 20V7.5"/><path d="M12 7.5H8.2a2.3 2.3 0 1 1 0-4.6C11 2.9 12 7.5 12 7.5zM12 7.5h3.8a2.3 2.3 0 1 0 0-4.6C13 2.9 12 7.5 12 7.5z"/></svg>Indicações</button>
+      <button class="btn" id="btnCuponsM" type="button" style="width:100%"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.4"/></svg>Cupons</button>
       <div class="bar" id="filtros"></div>
       <div class="bar"><input class="inp busca" id="busca" type="search" placeholder="Buscar por studio, pessoa ou telefone"><div class="modo" id="modoVer" role="group" aria-label="Ver como"><button type="button" data-modo="blocos" aria-pressed="true">Blocos</button><button type="button" data-modo="lista" aria-pressed="false">Lista</button></div></div>
       <div class="studios" id="listaStudios"></div>
@@ -272,7 +323,10 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
             <label>Cidade (opcional)<input class="inp" id="nCidade" autocomplete="off"></label>
           </div>
           <div class="campo"><span>Plano</span><div class="opts" id="nPlano"></div></div>
+          <div class="campo" id="nPeriodoCampo" hidden><span>Período (só no Ultimate)</span><div class="opts" id="nPeriodo"></div><small class="hint" id="nPeriodoDica" style="margin:0"></small></div>
           <div class="campo"><span>Implementação grátis?</span><div class="opts" id="nImpl"></div><small class="hint" id="nImplDica" style="margin:0"></small></div>
+          <label>Cupom de indicação (opcional)<input class="inp" id="nCupom" autocomplete="off" autocapitalize="characters" placeholder="Ex.: ALANA"></label>
+          <p class="hint" id="nCupomDica" style="margin:-6px 0 0">Se ela chegou indicada por outro studio, digite o cupom que ela recebeu.</p>
           <p class="err" id="errNovo"></p>
           <button class="go" type="submit">Cadastrar e gerar acesso</button>
         </form>
@@ -298,6 +352,32 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
       <div class="panel" id="detalhe"></div>
     </section>
 
+    <!-- 6. Indicações: ranking dos studios que mais trouxeram dinheiro -->
+    <section id="telaIndicacoes" hidden>
+      <div class="ptit"><div><h2>Indicações</h2><p>Quanto cada studio já trouxe de dinheiro com as indicações (líquido)</p></div></div>
+      <div class="kpis" id="indKpis"></div>
+      <div class="g2" style="margin-bottom:16px;align-items:start">
+        <div class="panel" id="indRegras"></div>
+        <div class="panel" id="indPromos"></div>
+      </div>
+      <h3 style="font-size:20px;margin:4px 0 8px">Ranking dos studios que indicam</h3>
+      <div class="bar" id="indFiltros"></div>
+      <div class="inds" id="listaInd"></div>
+    </section>
+
+    <!-- 8. Cupons: os seus no alto, os studios embaixo -->
+    <section id="telaCupons" hidden>
+      <div class="ptit"><div><h2>Cupons</h2><p>Seus cupons master no alto · studios em ordem alfabética embaixo</p></div></div>
+      <div class="panel cup-fixo" id="cupMeus"></div>
+      <div class="bar" style="margin-top:16px"><input class="inp busca" id="cupBusca" type="search" placeholder="Buscar studio, pessoa ou cupom"></div>
+      <div class="cup-lista" id="cupStudios"></div>
+    </section>
+
+    <!-- 7. Um studio que indica: números, indicados e mês a mês -->
+    <section id="telaIndicador" hidden>
+      <div class="panel" id="indDetalhe"></div>
+    </section>
+
   </div>
 </main>
 
@@ -305,6 +385,6 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
 <div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando…</span></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="master.js?v=beta5"></script>
+<script src="master.js?v=33"></script>
 </body>
 </html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agendar</title>
+<!-- LUMI AGENDA – Modelo Editorial (plano Completo) · Modelos Pro
+     Visual de revista de moda: papel claro, nome do studio enorme em
+     serifa, seções numeradas, linhas finas e uma cor de destaque.
+     Serve para qualquer área: cílios, unhas, cabelo, estética...
+     Não precisa mudar nada aqui: tudo vem do painel do studio. -->
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icones/favicon-32.png">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="theme-color" content="#f5f1ea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agendar">
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../modelos/reserva.css?v=beta3">
+<style>
+/* ============ Modelo Editorial ============ */
+:root{color-scheme:light;
+  --brand:#b3261e;--paper:#f5f1ea;--paper2:#ece5d9;--line:#d8cfc0;
+  --bg:var(--paper);--card:#fbf9f5;--ink:#16130f;--mute:#6b6358;--off:#efe9df;
+  --onbrand:#fff;--green:#1d7a4f;--gbg:#e4f1e8;--ongreen:#fff;
+  --fd:'Instrument Serif',Georgia,serif;--hw:400;--r:4px;--rs:4px;--rp:99px}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);font:16px/1.65 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input{font:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.in{max-width:1280px;margin:0 auto;padding-left:max(4.5vw,18px);padding-right:max(4.5vw,18px);position:relative}
+em{font-style:italic}
+.ac{color:var(--brand)}
+.cap{font-size:11.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+/* Faixa que corre no topo */
+.tick{background:var(--ink);color:var(--paper);overflow:hidden;white-space:nowrap;font-size:11.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;height:34px;display:flex;align-items:center}
+.tick div{flex:none;display:inline-flex;gap:36px;padding-left:36px;animation:corre 38s linear infinite}
+.tick span{flex:none;display:inline-flex;align-items:center;gap:36px}.tick span::after{content:"✦";color:var(--brand);letter-spacing:0}
+@keyframes corre{to{transform:translateX(-50%)}}
+/* Menu */
+nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--ink)}
+nav .in{display:flex;align-items:center;gap:26px;min-height:64px}
+.logo{margin-right:auto;font:400 26px/1 var(--fd);color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo i{color:var(--brand)}
+nav a.nl{color:var(--ink);text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+nav a.nl sup{font-size:9px;color:var(--brand);margin-right:4px;letter-spacing:0}
+nav a.nl:hover{color:var(--brand)}
+@media(max-width:860px){nav a.nl{display:none}}
+/* Botões */
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:99px;border:1px solid var(--ink);color:var(--ink);background:transparent;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;transition:background .2s,color .2s}
+.bt:hover{background:var(--ink);color:var(--paper)}
+.bt.fill{background:var(--ink);color:var(--paper)}.bt.fill:hover{background:var(--brand);border-color:var(--brand)}
+.bt svg{width:18px;height:18px}
+.bt.sm{min-height:42px;padding:0 18px;font-size:11.5px}
+/* Topo */
+.meta{display:flex;justify-content:space-between;gap:16px;padding:18px 0 14px;border-bottom:1px solid var(--line);color:var(--mute)}
+.meta b{color:var(--ink);font-weight:700}
+.nome{font:400 clamp(64px,15.5vw,236px)/.86 var(--fd);letter-spacing:-.035em;margin:clamp(18px,3vw,34px) 0 0;text-wrap:balance;overflow-wrap:anywhere}
+.nome i{color:var(--brand)}
+.hgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 clamp(18px,2.4vw,34px);margin-top:clamp(26px,4vw,48px);padding-bottom:clamp(50px,7vw,96px);border-bottom:1px solid var(--ink)}
+.htx{grid-column:1/6;display:flex;flex-direction:column;justify-content:flex-end;gap:20px;padding-bottom:6px}
+.htx h1{font:400 clamp(30px,3.3vw,44px)/1.12 var(--fd);margin:0;text-wrap:balance}
+.htx h1 em{color:var(--brand)}
+.htx p{margin:0;color:var(--mute);font-size:16.5px;max-width:30em}
+.htx .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.htx .pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);margin-top:10px}
+.htx .pts div{padding:14px 12px 0 0}.htx .pts div+div{padding-left:14px;border-left:1px solid var(--line)}
+.htx .pts b{display:block;font:400 30px/1 var(--fd)}.htx .pts small{color:var(--mute);font-size:12.5px;line-height:1.35;display:block;margin-top:4px}
+.hph{grid-column:7/13;margin:0}
+.hph .fr{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--paper2)}
+.hph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:saturate(.96) contrast(1.03)}
+.hph .mono{position:absolute;inset:0;display:grid;place-items:center;font:italic 400 clamp(120px,18vw,260px)/1 var(--fd);color:var(--brand);background:repeating-linear-gradient(135deg,transparent 0 22px,color-mix(in srgb,var(--line) 50%,transparent) 22px 23px),var(--paper2)}
+.hph figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:12px;font-size:13px;color:var(--mute)}
+.hph figcaption b{color:var(--ink);font-weight:600}
+@media(max-width:860px){.htx,.hph{grid-column:1/-1}.hph{order:-1;margin-bottom:26px}.hph .fr{aspect-ratio:1}.hph figcaption span+span{display:none}.htx .pts b{font-size:26px}.nome{font-size:clamp(64px,19vw,140px)}}
+/* Cabeçalho das seções */
+.sec{padding-top:clamp(56px,8vw,112px);padding-bottom:clamp(56px,8vw,112px);border-bottom:1px solid var(--ink)}
+.shd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 clamp(18px,2.4vw,34px);align-items:end;margin-bottom:clamp(30px,5vw,60px)}
+.shd .num{grid-column:1/4;display:flex;gap:10px;align-items:baseline;color:var(--mute)}
+.shd .num b{color:var(--brand);font-weight:700}
+.shd h2{grid-column:4/13;font:400 clamp(44px,7vw,104px)/.95 var(--fd);letter-spacing:-.025em;margin:0}
+.shd h2 em{color:var(--brand)}
+@media(max-width:860px){.shd .num,.shd h2{grid-column:1/-1}.shd h2{margin-top:10px}}
+/* Serviços em formato de cardápio */
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(30px,4vw,48px) clamp(30px,5vw,80px)}
+@media(max-width:860px){.menu{grid-template-columns:minmax(0,1fr)}}
+.mcat{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ink);padding-bottom:10px;margin-bottom:4px}
+.mcat h3{font:italic 400 clamp(30px,3.2vw,40px)/1 var(--fd);margin:0;color:var(--brand)}
+.mcat small{color:var(--mute)}
+.mi{display:grid;grid-template-columns:minmax(0,auto) minmax(18px,1fr) auto;gap:2px 12px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.mi b{font:400 clamp(22px,2vw,26px)/1.15 var(--fd)}
+.mi i{border-bottom:1px dotted color-mix(in srgb,var(--ink) 45%,transparent);transform:translateY(-6px)}
+.mi em{font:400 clamp(22px,2vw,26px)/1 var(--fd);font-style:normal;white-space:nowrap}
+.mi span{grid-column:1/-1;display:flex;gap:14px;color:var(--mute)}
+.mi span u{text-decoration:none;color:var(--brand);opacity:0;transform:translateX(-6px);transition:.25s}
+.mi:hover span u{opacity:1;transform:none}
+@media(hover:none){.mi span u{opacity:1;transform:none}}
+/* Sobre */
+.sob{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 clamp(18px,2.4vw,34px)}
+.quote{grid-column:4/13;font:400 clamp(30px,3.8vw,54px)/1.12 var(--fd);margin:0;text-wrap:balance}
+.quote::before{content:"“";color:var(--brand);margin-left:-.42em}
+.quote::after{content:"”";color:var(--brand)}
+.stx{grid-column:4/13;columns:2 280px;column-gap:clamp(24px,4vw,56px);margin-top:clamp(28px,4vw,44px);color:var(--ink);font-size:16.5px}
+.stx p{margin:0 0 14px;break-inside:avoid}
+.stx p:first-child::first-letter{float:left;font:400 4.1em/.8 var(--fd);color:var(--brand);margin:.08em .1em 0 0}
+.assin{grid-column:4/13;display:flex;align-items:center;gap:16px;margin-top:22px;flex-wrap:wrap}
+.assin b{font:italic 400 34px/1 var(--fd)}
+.assin span{color:var(--mute)}
+.assin .tg{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.assin .tg span{border:1px solid var(--line);border-radius:99px;padding:6px 14px;color:var(--ink);font-size:13px}
+@media(max-width:860px){.quote,.stx,.assin{grid-column:1/-1}.quote::before{margin-left:0}.assin .tg{margin-left:0}}
+/* Trabalhos: grade de revista */
+.ed{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(14px,2vw,26px)}
+.ed figure{margin:0;grid-column:span 4}
+.ed figure:nth-child(5n+1){grid-column:span 7}.ed figure:nth-child(5n+2){grid-column:span 5}
+.ed figure:nth-child(5n+1) .fr{aspect-ratio:7/6}.ed figure:nth-child(5n+2) .fr{aspect-ratio:5/6}
+.ed .fr{aspect-ratio:4/5;overflow:hidden;background:var(--paper2)}
+.ed img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s}
+.ed figure:hover img{transform:scale(1.03)}
+.ed figcaption{display:flex;gap:10px;padding-top:10px;font-size:13px;color:var(--mute)}.ed figcaption b{color:var(--brand);font-weight:700}
+@media(max-width:760px){.ed figure,.ed figure:nth-child(5n+1),.ed figure:nth-child(5n+2){grid-column:span 6}.ed figure:nth-child(3n+1){grid-column:1/-1}.ed figure .fr,.ed figure:nth-child(5n+1) .fr,.ed figure:nth-child(5n+2) .fr{aspect-ratio:4/5}.ed figure:nth-child(3n+1) .fr{aspect-ratio:5/4}}
+/* Reserva: faixa escura */
+.dark{background:var(--ink);color:var(--paper);border-bottom:0}
+.dark .shd .num{color:color-mix(in srgb,var(--paper) 60%,transparent)}
+.dark .shd h2 em{color:color-mix(in srgb,var(--brand) 55%,#fff)}
+.dark .bk-steps button{background:transparent;color:color-mix(in srgb,var(--paper) 75%,transparent);border-color:color-mix(in srgb,var(--paper) 30%,transparent)}
+.dark .bk-steps button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.dark .bk-steps button.ok{color:var(--paper)}
+.dark .again{color:color-mix(in srgb,var(--paper) 70%,transparent)}
+.bk-panel{border-color:transparent}
+.scr h3{font-size:32px;letter-spacing:-.01em}
+.day b,.mhead span{font-weight:400}
+.day b{font-size:28px}
+.tm{font-family:Manrope,sans-serif;font-size:15.5px;border-radius:99px}
+.go,.abtn{border-radius:99px;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+.abtn{text-align:center;padding:0 12px}
+.abtn.wa{text-transform:none;letter-spacing:0;font-size:15px}
+.tk-top{background:var(--ink)}
+.tk-top h4{font-size:34px}
+.go{background:var(--brand)}
+.sum h4{font-size:24px!important}
+@media(max-width:560px){.dark .bk-panel{padding:16px 12px}.sum .go{padding:0 16px}}
+/* Visite */
+.vst{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:30px clamp(18px,2.4vw,34px)}
+.vst .ad{grid-column:1/7}
+.vst .ad p{font:400 clamp(30px,3.4vw,46px)/1.12 var(--fd);margin:0;text-wrap:balance}
+.vst .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.vst .hr{grid-column:8/13}
+.hrs{width:100%;border-collapse:collapse;font-size:15px}.hrs td{padding:12px 0;border-bottom:1px solid var(--line)}.hrs tr:first-child td{border-top:1px solid var(--ink)}.hrs td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+@media(max-width:860px){.vst .ad,.vst .hr{grid-column:1/-1}}
+/* Rodapé */
+footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
+.gig{font:400 clamp(80px,21vw,330px)/.8 var(--fd);letter-spacing:-.04em;margin:0;color:transparent;-webkit-text-stroke:1.2px var(--ink);white-space:nowrap;text-align:center}
+.gig i{-webkit-text-stroke:1.2px var(--brand)}
+.fb{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--ink);margin-top:clamp(24px,3vw,36px);padding-top:16px;color:var(--mute);font-size:13px}
+.fb b{color:var(--ink)}
+/* Aparecer ao rolar */
+.rv{opacity:0;transform:translateY(16px);transition:opacity .8s ease,transform .8s ease}.rv.vis{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="tick" aria-hidden="true"><div id="tick"><span>Agenda online</span><span>Confirmação na hora</span></div></div>
+<nav><div class="in">
+  <a class="logo" href="#topo" id="stLogo">Agenda</a>
+  <a class="nl" href="#servicos"><sup>02</sup>Serviços</a><a class="nl" href="#sobre"><sup>03</sup>Sobre</a><a class="nl" href="#trabalhos"><sup>04</sup>Portfólio</a><a class="nl" href="#local"><sup>06</sup>Visite</a>
+  <a class="bt fill sm" href="#agendar">Agendar</a>
+</div></nav>
+
+<header class="in" id="topo">
+  <div class="meta cap"><span id="stMeta1"><b>Nº 01</b> · Agenda online</span><span id="stMeta2">Confirmação na hora</span></div>
+  <p class="nome" id="stNome" aria-hidden="true">Agenda</p>
+  <div class="hgrid">
+    <div class="htx rv">
+      <h1 id="stFrase">Beleza com hora marcada e <em>atenção inteira</em>.</h1>
+      <p id="stLead">Escolha o dia, veja os horários livres e confirme em poucos toques. Sem ligação e sem senha.</p>
+      <div class="cta"><a class="bt fill" href="#agendar">Agendar horário</a><a class="bt" href="#servicos">Ver o cardápio</a></div>
+      <div class="pts" id="stPts"></div>
+    </div>
+    <figure class="hph rv"><div class="fr" id="stFoto"></div><figcaption id="stLeg"><span><b>Fig. 01</b></span><span></span></figcaption></figure>
+  </div>
+</header>
+
+<section class="sec" id="servicos" hidden><div class="in">
+  <div class="shd rv"><div class="num cap"><b>02</b> / Serviços</div><h2>O <em>cardápio</em></h2></div>
+  <div class="menu" id="svMenu"></div>
+</div></section>
+
+<section class="sec" id="sobre" hidden><div class="in">
+  <div class="shd rv"><div class="num cap"><b>03</b> / Sobre</div><h2 id="stSobreTit">Quem <em>cuida</em> de você</h2></div>
+  <div class="sob rv"><p class="quote" id="stQuote"></p><div class="stx" id="stTxt"></div><div class="assin" id="stAssin"></div></div>
+</div></section>
+
+<section class="sec" id="trabalhos" hidden><div class="in">
+  <div class="shd rv"><div class="num cap"><b>04</b> / Portfólio</div><h2>Em <em>destaque</em></h2></div>
+  <div class="ed" id="stGaleria"></div>
+</div></section>
+
+<section class="sec dark" id="reserva"><div class="in">
+  <div class="shd rv" id="agendar"><div class="num cap"><b>05</b> / Reserva</div><h2>Marque o seu <em>horário</em></h2></div>
+<div class="bk">
+<div>
+  <ol class="bk-steps" id="steps">
+    <li><button data-s="0">1. Dia e horário</button></li><li><button data-s="1">2. Serviço</button></li><li><button data-s="2">3. Seus dados</button></li><li><button data-s="3">4. Ticket</button></li>
+  </ol>
+  <div class="bk-panel" id="bkPanel">
+    <div class="empty" id="estado" role="status">Carregando a agenda...</div>
+    <section class="scr on" id="s0"><h3>Quando você quer vir?</h3><p class="hint">Escolha o dia e toque num horário verde.</p>
+      <div class="mhead"><span id="mon"></span><div class="arrows"><button id="pv" aria-label="Dias anteriores">‹</button><button id="nx" aria-label="Próximos dias">›</button></div></div>
+      <div class="days" id="days"></div><div class="mhead"><span id="dayTitle"></span></div><div class="times" id="times"></div></section>
+    <section class="scr" id="s1"><h3>Qual serviço?</h3><p class="hint" id="when"></p><div class="svcs" id="svcs"></div></section>
+    <section class="scr" id="s2"><h3>Seus dados</h3><p class="hint">Só para o studio saber quem vem. Nada de senha.</p>
+      <form class="fm" id="f" novalidate>
+        <label>Nome completo<input type="text" id="nome" autocomplete="name" placeholder="Como você se chama?"></label>
+        <label>WhatsApp<input type="tel" id="fone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <label>Data de nascimento<input type="date" id="nasc"></label>
+        <div id="cupBox"><label>Cupom de desconto (opcional)<div class="cup"><input type="text" id="cupom" placeholder="Ex.: LUMI10" autocapitalize="characters"><button type="button" id="aplica">Aplicar</button></div></label><p class="okm" id="cupMsg"></p></div>
+        <label class="chk"><input type="checkbox" id="lgpd">Concordo que o studio guarde meu nome, telefone e data de nascimento para cuidar dos meus agendamentos.</label>
+        <p class="err" id="ferr" role="alert"></p>
+      </form></section>
+    <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+      <form class="fm" id="fb" novalidate>
+        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
+        <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
+        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <p class="err" id="berr" role="alert"></p>
+      </form>
+      <div id="bRes"></div></section>
+  </div>
+  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
+</div>
+<aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
+</div>
+</div></section>
+
+<section class="sec" id="local" hidden><div class="in">
+  <div class="shd rv"><div class="num cap"><b>06</b> / Visite</div><h2>Onde nos <em>encontrar</em></h2></div>
+  <div class="vst rv">
+    <div class="ad"><p class="cap" style="color:var(--mute);margin-bottom:12px">Endereço</p><p id="stEnd"></p><div class="links" id="stLinks"></div></div>
+    <div class="hr"><p class="cap" style="color:var(--mute);margin:0 0 12px">Horários</p><table class="hrs"><tbody id="hrs"></tbody></table></div>
+  </div>
+</div></section>
+
+<footer><div class="in">
+  <p class="gig" id="stGig" aria-hidden="true">Agenda</p>
+  <div class="fb"><span id="stRodape">Agenda</span><span>site feito com <b>Lumi Agenda</b></span></div>
+</div></footer>
+
+<script src="../modelos/lumi-site.js?v=beta3"></script>
+<script src="../modelos/lumi-pro.js?v=pro1"></script>
+<script>
+(function () {
+  // Cores do modelo Editorial (a dona escolhe no painel).
+  // Ordem: destaque, papel, papel 2, linha
+  var K = ['--brand', '--paper', '--paper2', '--line'];
+  var C = {
+    carmim:    ['Carmim',    '#b3261e', '#f5f1ea', '#ece5d9', '#d8cfc0'],
+    rosa:      ['Rosa antigo','#b4466a', '#f7f0ef', '#efe2e1', '#dccbca'],
+    terracota: ['Terracota', '#b5532c', '#f6f0e8', '#eee3d5', '#dbcbb6'],
+    oliva:     ['Oliva',     '#5b6b2e', '#f3f2ea', '#e7e6d9', '#d0cfbd'],
+    marinho:   ['Marinho',   '#1f3b73', '#f2f2ee', '#e5e6e1', '#cfd1cb']
+  };
+  var PALETAS = {};
+  Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][2] }; });
+
+  /** "Studio Bella Cílios" -> 'Bella <i>Cílios</i>' com a última palavra em itálico. */
+  function nomeIt(txt, esc) {
+    var p = String(txt || '').trim().split(/\s+/);
+    if (p.length < 2) return esc(p[0] || '');
+    return esc(p.slice(0, -1).join(' ')) + ' <i>' + esc(p[p.length - 1]) + '</i>';
+  }
+
+  function preencher(d) {
+    var L = LumiSite, P = LumiPro, $ = L.$, esc = L.esc, ic = P.icone;
+    var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 10);
+    L.aplicarPaleta(PALETAS, e.cor);
+    var nome = e.nome_studio || 'Agenda online';
+    var partes = P.partirNome(nome), esp = L.especialidades(sv), cats = L.categorias(sv);
+    var pessoa = P.primeiroNome(e.nome_pessoa), nt = P.nota(d), apartir = P.faixaPreco(sv);
+
+    // Faixa que corre: categorias do studio
+    var itens = (cats.length ? cats : ['Agenda online']).concat(['Agenda aberta', 'Confirmação na hora']);
+    var um = itens.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('');
+    $('tick').innerHTML = um + um + um + um;
+
+    // Menu e topo
+    $('stLogo').innerHTML = nomeIt(nome, esc);
+    $('stMeta1').innerHTML = '<b>Nº 01</b> · ' + esc(esp || 'Agenda online');
+    $('stMeta2').textContent = partes[1] ? partes[1] : 'Confirmação na hora';
+    $('stNome').innerHTML = nomeIt(partes[0], esc);
+    if (partes[0].length > 14) $('stNome').style.fontSize = 'clamp(54px,11vw,170px)';
+    if (e.frase_destaque) $('stFrase').innerHTML = P.fraseComDestaque(e.frase_destaque, esc);
+    var pts = [[sv.length, sv.length === 1 ? 'serviço no cardápio' : 'serviços no cardápio']];
+    if (nt) pts.push([nt.media + '★', nt.qtd + ' avaliações de clientes']);
+    if (apartir) pts.push([L.brl(apartir).replace(',00', ''), 'a partir de']);
+    if (pts.length < 3) pts.push(['24h', 'agenda aberta no site']);
+    $('stPts').innerHTML = pts.slice(0, 3).map(function (p) { return '<div><b>' + esc(p[0]) + '</b><small>' + esc(p[1]) + '</small></div>'; }).join('');
+    $('stFoto').innerHTML = e.foto_profissional
+      ? L.img(e.foto_profissional, 'Foto de ' + (e.nome_pessoa || nome), 'width="900" height="1125" fetchpriority="high"')
+      : '<div class="mono">' + esc(P.iniciais(partes[0])) + '</div>';
+    $('stLeg').innerHTML = '<span><b>Fig. 01</b> — ' + esc(e.nome_pessoa ? e.nome_pessoa + (e.foto_profissional ? ', à frente do studio' : '') : nome) + '</span><span>' + esc(esp) + '</span>';
+
+    // Cardápio de serviços, por categoria
+    var grupos = cats.length ? cats.slice() : [''];
+    if (cats.length && sv.some(function (s) { return !String(s.categoria || '').trim(); })) grupos.push('Outros');
+    $('svMenu').innerHTML = grupos.map(function (c) {
+      var lista = sv.filter(function (s) { var sc = String(s.categoria || '').trim(); return c === 'Outros' ? !sc : (!c || sc === c); });
+      return '<div class="rv"><div class="mcat"><h3>' + esc(c || 'Serviços') + '</h3><small class="cap">' + lista.length + (lista.length === 1 ? ' item' : ' itens') + '</small></div>'
+        + lista.map(function (s) {
+          return '<a class="mi" href="#agendar"><b>' + esc(s.nome) + '</b><i></i><em>' + L.brl(s.preco) + '</em><span class="cap">' + L.dur(s.duracao_min) + '<u>Agendar →</u></span></a>';
+        }).join('') + '</div>';
+    }).join('');
+    $('servicos').hidden = !sv.length;
+
+    // Sobre: a primeira linha vira a citação, o resto vira texto
+    var txt = L.linhas(e.sobre).slice(0, 7);
+    if (!txt.length) txt = ['Cada cliente é atendida com hora marcada, calma e atenção inteira.', 'Trabalho com materiais de qualidade e tudo higienizado a cada atendimento.', 'O resultado é pensado para o seu estilo, a sua rotina e o seu rosto.'];
+    $('stQuote').textContent = txt[0];
+    var resto = txt.slice(1);
+    $('stTxt').innerHTML = resto.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
+    $('stTxt').hidden = !resto.length;
+    $('stAssin').innerHTML = (e.nome_pessoa ? '<b>' + esc(e.nome_pessoa) + '</b><span>' + esc(esp || nome) + '</span>' : '')
+      + '<div class="tg">' + (cats.length ? cats : sv.slice(0, 4).map(function (s) { return s.nome; })).map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>';
+    if (pessoa) $('stSobreTit').innerHTML = 'Quem é <em>' + esc(pessoa) + '</em>';
+    $('sobre').hidden = !sv.length && !e.sobre;
+
+    // Portfólio
+    $('stGaleria').innerHTML = gal.map(function (g, i) {
+      return '<figure class="rv"><div class="fr">' + L.img(g.url, g.legenda || 'Trabalho do studio') + '</div><figcaption><b>Fig. ' + String(i + 2).padStart(2, '0') + '</b>' + esc(g.legenda || '') + '</figcaption></figure>';
+    }).join('');
+    if (!gal.length) L.esconder('trabalhos'); else $('trabalhos').hidden = false;
+
+    // Visite
+    var lk = L.links(e, d.config);
+    $('stEnd').textContent = e.endereco || 'Fale com o studio pelo WhatsApp para saber o endereço.';
+    $('stLinks').innerHTML = (lk.wa ? '<a class="bt fill" href="' + lk.wa + '" target="_blank" rel="noopener">' + ic('whats') + 'WhatsApp</a>' : '') +
+      (lk.mapa ? '<a class="bt" href="' + lk.mapa + '" target="_blank" rel="noopener">' + ic('pin') + 'Mapa</a>' : '') +
+      (lk.insta ? '<a class="bt" href="' + lk.insta + '" target="_blank" rel="noopener">' + ic('insta') + 'Instagram</a>' : '');
+    L.horarios($('hrs'), d.disponibilidade);
+    $('local').hidden = false;
+
+    // Rodapé: palavra gigante vazada
+    var pal = L.palavra(nome);
+    $('stGig').innerHTML = esc(pal.charAt(0) + pal.slice(1).toLowerCase()) + '<i>.</i>';
+    var n = Math.max(pal.length + 1, 4);
+    $('stGig').style.fontSize = 'clamp(64px,' + Math.min(21, Math.round(150 / n)) + 'vw,330px)';
+    $('stRodape').textContent = '© ' + nome;
+
+    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    L.vitrine(d, { classe: 'sec', titulo: '<div class="shd"><div class="num cap"><b>★</b> / Clientes</div><h2>Últimos <em>atendimentos</em></h2></div>' });
+    P.revelar('.rv');
+  }
+
+  LumiPro.revelar('.rv');
+  window.LUMI_TEMA = {
+    botao: 'abtn', tituloTicket: 'h4', brilho: false, classeCodigo: '',
+    modelo: 'editorial', raiz: '../', aoCarregar: preencher
+  };
+})();
+</script>
+<script src="../agenda.js?v=33"></script>
+</body>
+</html>

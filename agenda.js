@@ -5,12 +5,20 @@
  * dias, horários livres, serviços que cabem, cupom, agendar, ticket,
  * cancelar e remarcar. O visual fica no index.html.
  *
+ * v3.3: o link do lembrete (…/?s=studio&l=...) abre direto o agendamento
+ * da cliente com os botões Confirmar presença, Remarcar e Cancelar.
+ *
  * ÚNICA COISA QUE VOCÊ MUDA AQUI: a linha LUMI_API logo abaixo.
  *
  * Etapa 4: este mesmo arquivo também move os sites do plano Completo
  * (pastas delicado/, luxo/ e moderno/). O link do studio continua o
  * mesmo (…/?s=nome-do-studio): se o studio usa um modelo, a página
  * leva a cliente sozinha para o modelo certo, sem buscar tudo de novo.
+ *
+ * v3.2: o WhatsApp vem primeiro (quem já agendou não digita mais nada),
+ * o sinal no Pix virou a etapa "4. Sinal" com Pix copia e cola e QR Code
+ * (com o valor), o comprovante pode ser foto ou PDF, e tudo fica guardado
+ * no aparelho: se a cliente sair para abrir o banco, volta de onde parou.
  */
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';   // a URL que termina em /exec
 
@@ -60,6 +68,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   if (!SLUG) { try { SLUG = localStorage.getItem('lumi_slug') || ''; } catch (e) { /* sem armazenamento */ } }
   if (!SLUG && location.protocol === 'file:') SLUG = 'studio-teste'; // teste no computador
   const CODIGO_LINK = (params.get('c') || '').trim().toUpperCase();
+  // Voltou do Mercado Pago depois de pagar o sinal: .../?s=studio&pago=...
+  let PAGO_LINK = (params.get('pago') || '').trim();
+  // Veio pelo link do lembrete no WhatsApp: .../?s=studio&l=...
+  const LEMBRETE_LINK = (params.get('l') || '').trim();
   const ENDERECO_PAGINA = location.href.split('?')[0].split('#')[0];
 
   // ---------------------------------------------------------------
@@ -78,7 +90,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }
     let j;
     try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
-    if (!j.ok) throw new Error(j.erro || 'Algo deu errado. Tente de novo.');
+    if (!j.ok) { const er = new Error(j.erro || 'Algo deu errado. Tente de novo.'); er.tipo = j.tipo || ''; throw er; }
     return j;
   }
 
@@ -102,6 +114,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     ag: null,          // agendamento encontrado (cancelar/remarcar)
     ticket: null, tituloTicket: '',
     comprovante: '',   // foto do comprovante do Pix do sinal (já reduzida)
+    comprovanteNome: '',
+    conhecida: null,   // v3.2: o WhatsApp já tem cadastro? null = ainda não sabemos
+    forcarDados: false,// a cliente tocou em "Não é você?" e quer preencher nome e nascimento
+    dadosOk: false,    // já passou pelos dados (libera a etapa do sinal)
     enviando: false
   };
   let ocup = {};       // { 'AAAA-MM-DD': Set(minutos ocupados) }
@@ -177,8 +193,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   const svc = () => D.servicos.find(s => s.id === st.sv);
   const total = () => { const s = svc(); return s ? Math.round(s.preco * (1 - st.desc / 100) * 100) / 100 : 0; };
+  const sinalMp = () => !!(D.config.sinal && D.config.sinal.modo === 'mp');
   const sinal = () => { const x = D.config.sinal; if (!x || !x.valor) return 0; return svc() ? Math.min(Number(x.valor), total()) : Number(x.valor); };
-  const maxStep = () => st.t == null ? 0 : !st.sv ? 1 : 2;
+  // v3.2: sinal no Pix vira uma etapa própria (5), depois dos dados e antes do ticket
+  const etapaSinal = () => !!(D.config.sinal && D.config.sinal.modo !== 'mp' && Number(D.config.sinal.valor) > 0);
+  const ORDEM = () => etapaSinal() ? [0, 1, 2, 5, 3] : [0, 1, 2, 3];
+  const pos = n => ORDEM().indexOf(n);
+  const maxStep = () => st.t == null ? 0 : !st.sv ? 1 : etapaSinal() && st.dadosOk ? 5 : 2;
 
   function drawSum() {
     const s = svc(), tk = st.ticket;
@@ -197,13 +218,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } else {
       rows = [['Dia', st.date ? fmtCurto(st.date) : '—'], ['Horário', st.t != null ? hm(st.t) : '—'], ['Serviço', s ? s.nome : '—'], ['Duração', s ? dur(s.duracao_min) : '—']];
       if (st.desc) rows.push(['Desconto', st.desc + '%']);
-      if (s && sinal()) rows.push(['Sinal no Pix', brl(sinal())]);
+      if (s && sinal()) rows.push([sinalMp() ? 'Sinal' : 'Sinal no Pix', brl(sinal())]);
       tot = s ? brl(total()) : '—';
     }
     $('lst').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('') + `<div class="tot"><span>Total</span><b>${tot}</b></div>`;
 
     const info = $('info'), go = $('go');
-    if (st.step === 3) info.innerHTML = '<b>' + esc(st.tituloTicket) + '</b>Seu ticket está acima.';
+    if (st.step === 3) info.innerHTML = '<b>' + esc(st.tituloTicket) + '</b>' + (st.ticket ? 'Seu ticket está acima.' : '');
+    else if (st.step === 5) info.innerHTML = '<b>Falta o sinal</b>' + brl(sinal()) + (st.comprovante ? ' · comprovante ✓' : ' no Pix');
     else if (st.modo === 'gerenciar') info.innerHTML = '<b>Cancelar ou remarcar</b>Busque pelo código do ticket.';
     else if (!st.date) info.innerHTML = '<b>Escolha um dia</b>Os horários livres aparecem em verde.';
     else if (st.t == null) info.innerHTML = '<b>' + esc(fmtDia(st.date)) + '</b>' + (st.modo === 'remarcar' ? 'Escolha o novo horário.' : 'Agora escolha um horário.');
@@ -213,11 +235,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (st.step === 3) { go.textContent = 'Novo agendamento'; go.disabled = false; }
     else if (st.modo === 'gerenciar') { go.textContent = 'Voltar para agendar'; go.disabled = false; }
     else if (st.modo === 'remarcar') { go.textContent = 'Confirmar novo horário'; go.disabled = st.t == null; }
-    else { go.textContent = st.step === 2 ? 'Confirmar agendamento' : 'Continuar'; go.disabled = (st.step === 0 && st.t == null) || (st.step === 1 && !st.sv); }
+    else {
+      go.textContent = st.step === 5 ? 'Confirmar agendamento'
+        : st.step === 2 ? (sinal() && sinalMp() ? 'Pagar sinal e confirmar' : etapaSinal() ? 'Ir para o sinal' : 'Confirmar agendamento') : 'Continuar';
+      go.disabled = (st.step === 0 && st.t == null) || (st.step === 1 && !st.sv);
+    }
 
     const steps = $('steps');
     steps.style.display = st.modo === 'agendar' ? '' : 'none';
-    steps.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === st.step); b.classList.toggle('ok', i < st.step); b.disabled = st.step === 3 ? i !== 3 : i > maxStep(); });
+    const agora = pos(st.step), limite = pos(maxStep());
+    steps.querySelectorAll('button').forEach(b => {
+      const n = +b.dataset.s, p = pos(n);
+      b.classList.toggle('on', n === st.step); b.classList.toggle('ok', p < agora);
+      b.disabled = st.step === 3 ? n !== 3 : p > limite;
+    });
+    guardarRascunhoLogo();
     const ger = $('gerenciar'); if (ger) ger.style.display = D.config.cancelamento_ligado && st.modo === 'agendar' && st.step !== 3 ? '' : 'none';
   }
 
@@ -226,7 +258,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     st.step = n;
     telas().forEach((s, i) => s.classList.toggle('on', i === n));
     if (n === 1) drawSvcs();
-    if (n === 2) desenharSinal();
+    if (n === 2 || n === 5) desenharSinal();
+    if (n === 2) prepararDados();
     drawSum();
     if (semRolar) return;
     if (typeof TEMA.rolar === 'function') return TEMA.rolar($('bkPanel'));
@@ -248,7 +281,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const studio = tk.studio || {};
     const podeGerenciar = D.config.cancelamento_ligado;
     let msg = `Olá! ${/remarcado/i.test(titulo) ? 'Acabei de remarcar' : 'Acabei de agendar'} pelo link:\n${tk.servico}\n${quando}\nNome: ${tk.cliente_nome}\nCódigo: ${tk.codigo}`;
-    if (tk.sinal) msg += `\nSinal pago no Pix: ${brl(tk.sinal)} (comprovante enviado)`;
+    if (tk.sinal) msg += tk.sinal_mp ? `\nSinal pago no Mercado Pago: ${brl(tk.sinal)}` : `\nSinal pago no Pix: ${brl(tk.sinal)} (comprovante enviado)`;
     if (podeGerenciar) msg += `\nCancelar ou remarcar: ${linkGerenciar(tk.codigo)}`;
     const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(tk.servico + ' · ' + studio.nome)
       + '&dates=' + cal(ini) + '/' + cal(fim) + '&ctz=America/Sao_Paulo&location=' + encodeURIComponent(studio.endereco || '')
@@ -257,12 +290,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const regras = (tk.regras || []).map(r => '<li>' + esc(r) + '</li>').join('');
     let acts = '';
     if (!semBotoes) {
-      acts = `<div class="acts"><a class="${B} wa" href="https://wa.me/${esc(studio.whatsapp)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar no WhatsApp do studio</a><a class="${B}" href="${gcal}" target="_blank" rel="noopener">Salvar no calendário</a>`
+      acts = `<div class="acts"><a class="${B} wa" href="https://api.whatsapp.com/send?phone=${esc(studio.whatsapp)}&text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar no WhatsApp do studio</a><a class="${B}" href="${gcal}" target="_blank" rel="noopener">Salvar no calendário</a>`
         + (studio.endereco ? `<a class="${B}" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(studio.endereco)}" target="_blank" rel="noopener">Ver endereço no mapa</a>` : '')
         + (podeGerenciar ? `<a class="${B}" href="${linkGerenciar(tk.codigo)}">Cancelar ou remarcar</a>` : '') + '</div>';
     }
     return `<div class="tk-top">${TEMA.brilho ? '<span class="glow"></span>' : ''}<small>${esc(titulo)}</small><${H}>${esc(dataObj(tk.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }))} · ${esc(tk.hora)}</${H}><p>${esc(tk.servico)}</p></div><div class="tear"></div><div class="tk-body">
-      <div class="tk-row"><span>Cliente</span><b>${esc(tk.cliente_nome)}</b></div><div class="tk-row"><span>Quando</span><b>${esc(quando)}</b></div><div class="tk-row"><span>Duração</span><b>${dur(tk.duracao_min)}</b></div><div class="tk-row"><span>Valor</span><b>${valor}</b></div>${tk.sinal ? `<div class="tk-row"><span>Sinal pago no Pix</span><b>${brl(tk.sinal)}</b></div><div class="tk-row"><span>Pagar no dia</span><b>${brl(tk.restante)}</b></div>` : ''}<div class="tk-row"><span>Código</span><b class="${TEMA.classeCodigo}">${esc(tk.codigo)}</b></div>
+      <div class="tk-row"><span>Cliente</span><b>${esc(tk.cliente_nome)}</b></div><div class="tk-row"><span>Quando</span><b>${esc(quando)}</b></div><div class="tk-row"><span>Duração</span><b>${dur(tk.duracao_min)}</b></div><div class="tk-row"><span>Valor</span><b>${valor}</b></div>${tk.sinal ? `<div class="tk-row"><span>${tk.sinal_mp ? 'Sinal pago' : 'Sinal pago no Pix'}</span><b>${brl(tk.sinal)}</b></div><div class="tk-row"><span>Pagar no dia</span><b>${brl(tk.restante)}</b></div>` : ''}<div class="tk-row"><span>Código</span><b class="${TEMA.classeCodigo}">${esc(tk.codigo)}</b></div>
       ${tk.aviso_falta && !semBotoes ? `<p class="lumi-aviso">${esc(tk.aviso_falta)}</p>` : ''}${extra || ''}${acts}
       ${regras ? `<div class="rules"><b>Regras e cuidados</b><ul>${regras}</ul></div>` : ''}</div>`;
   }
@@ -336,7 +369,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (r.bloqueado) return;
     if (partesFixas(r) !== partesFixas(velha)) {
       // O studio mudou algo (serviço, preço, foto...). Se a cliente ainda não escolheu nada, recarrega já com o novo.
-      if (st.modo === 'agendar' && st.step === 0 && st.t == null && recarregarUmaVez()) return;
+      if (st.modo === 'agendar' && st.step === 0 && st.t == null && !lerRascunho() && recarregarUmaVez()) return;
       D.estudio = r.estudio; D.config = r.config; D.servicos = r.servicos || [];
     }
     const nadaEscolhido = st.modo === 'agendar' && st.step === 0 && st.t == null;
@@ -347,8 +380,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function primeiroDiaLivre() { return dias().find(k => slots(k).some(s => livre(k, s))) || null; }
 
   function reset() {
-    st.modo = 'agendar'; st.date = primeiroDiaLivre(); st.t = null; st.sv = null; st.desc = 0; st.cupom = ''; st.ag = null; st.ticket = null; st.comprovante = '';
-    $('f').reset(); desenharSinal(); $('cupMsg').textContent = ''; $('ferr').textContent = '';
+    st.modo = 'agendar'; st.date = primeiroDiaLivre(); st.t = null; st.sv = null; st.desc = 0; st.cupom = ''; st.ag = null; st.ticket = null; st.comprovante = ''; st.comprovanteNome = '';
+    st.conhecida = null; st.forcarDados = false; st.dadosOk = false;
+    apagarRascunho();
+    $('f').reset(); desenharSinal(); $('cupMsg').textContent = ''; $('ferr').textContent = ''; if ($('serr')) $('serr').textContent = '';
+    preencherFoneGuardado();
     textoDica(false);
     montarOcupados(); drawDays(); drawTimes(); show(0);
     if (location.search.indexOf('c=') >= 0 && history.replaceState) history.replaceState(null, '', ENDERECO_PAGINA + '?s=' + encodeURIComponent(SLUG));
@@ -361,22 +397,57 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     h.textContent = remarcando ? 'Escolha o novo dia e horário para ' + st.ag.servico + '.' : dicaOriginal;
   }
 
-  async function confirmarAgendamento() {
-    const nome = $('nome').value.trim().replace(/\s+/g, ' '), fone = soDig($('fone').value), nasc = $('nasc').value, er = $('ferr');
-    if (nome.split(' ').length < 2) return er.textContent = 'Escreva nome e sobrenome.';
-    if (fone.length < 10) return er.textContent = 'Confira o WhatsApp com DDD.';
-    if (!nasc) return er.textContent = 'Informe a data de nascimento.';
-    if (sinal() && !st.comprovante) return er.textContent = 'Anexe o comprovante do Pix do sinal para confirmar.';
-    if (!$('lgpd').checked) return er.textContent = 'Marque a concordância para continuar.';
+  /**
+   * Confere os dados da cliente (etapa 3). Quem já tem cadastro manda só o WhatsApp.
+   * Devolve os dados prontos ou null (e mostra o erro na tela).
+   */
+  async function lerDados() {
+    const er = $('ferr'), fone = soDig($('fone').value);
+    if (fone.length < 10) { er.textContent = 'Confira o WhatsApp com DDD.'; return null; }
+    if (st.conhecida === null && !st.forcarDados) await conferirCadastro(true);
+    const curto = st.conhecida === true && !st.forcarDados;
+    const nome = $('nome').value.trim().replace(/\s+/g, ' '), nasc = $('nasc').value;
+    if (!curto) {
+      if (nome.split(' ').length < 2) { er.textContent = 'Escreva nome e sobrenome.'; return null; }
+      if (!nasc) { er.textContent = 'Informe a data de nascimento.'; return null; }
+    }
+    if (!$('lgpd').checked) { er.textContent = 'Marque a concordância para continuar.'; return null; }
+    er.textContent = '';
+    return { nome: curto ? '' : nome, whatsapp: fone, nascimento: curto ? '' : nasc };
+  }
+
+  /** Botão principal na etapa 3: com sinal no Pix vai para a etapa do sinal; sem sinal, já confirma. */
+  async function seguirDosDados() {
+    const dados = await lerDados();
+    if (!dados) return;
+    if (etapaSinal()) { st.dadosOk = true; return show(5); }
+    confirmarAgendamento(dados);
+  }
+
+  async function confirmarAgendamento(dadosProntos) {
+    const dados = dadosProntos || await lerDados();
+    if (!dados) { if (st.step === 5) show(2); return; }
+    const er = st.step === 5 && $('serr') ? $('serr') : $('ferr');
+    if (sinal() && !sinalMp() && !st.comprovante) { er.textContent = 'Anexe o comprovante do Pix do sinal para confirmar.'; return; }
     er.textContent = '';
     st.enviando = true; $('go').textContent = 'Confirmando...'; drawSum();
     try {
-      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: nome, whatsapp: fone, nascimento: nasc, cupom: st.cupom, aceite_lgpd: true, comprovante: sinal() ? st.comprovante : '' });
+      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, cupom: st.cupom, aceite_lgpd: true, comprovante: sinal() && !sinalMp() ? st.comprovante : '' });
+      guardarFone(dados.whatsapp);
+      apagarRascunho();
+      // Sinal pelo Mercado Pago: o horário fica guardado e a cliente vai pagar
+      if (r.pagamento && r.pagamento.url) return irPagar(r.pagamento);
       st.enviando = false;
       mostrarTicket(r.ticket, 'Agendamento confirmado');
       atualizarDisp();
     } catch (e) {
       st.enviando = false;
+      if (e.tipo === 'precisa_dados') {
+        // O cadastro não estava completo: pede nome e nascimento
+        st.conhecida = false; st.forcarDados = true; st.dadosOk = false;
+        show(2); desenharCadastro(); $('ferr').textContent = e.message; drawSum(); return;
+      }
+      if (e.tipo === 'cliente_bloqueada' || e.tipo === 'limite_free') { er.innerHTML = esc(e.message) + ` <a href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Abrir o WhatsApp do studio</a>`; drawSum(); return; }
       er.textContent = e.message;
       if (/ocupado|não cabe|livre/i.test(e.message)) { er.textContent += ' Toque em "1. Dia e horário" para escolher de novo.'; await atualizarDisp(); }
       drawSum();
@@ -386,7 +457,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function confirmarRemarcacao() {
     st.enviando = true; $('go').textContent = 'Remarcando...'; drawSum();
     try {
-      const r = await api('remarcar', { codigo: st.ag.codigo, whatsapp: st.ag.whatsapp, data: st.date, hora: hm(st.t) });
+      const r = await api('remarcar', Object.assign(chaveAg(), { data: st.date, hora: hm(st.t) }));
       st.enviando = false;
       textoDica(false);
       mostrarTicket(r.ticket, 'Agendamento remarcado');
@@ -394,6 +465,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } catch (e) {
       st.enviando = false;
       $('info').innerHTML = '<b>Não deu certo</b>' + esc(e.message);
+      if (e.tipo === 'cliente_bloqueada') $('info').innerHTML += ` <a href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Abrir o WhatsApp</a>`;
       const t = $('times'); t.insertAdjacentHTML('afterbegin', `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`);
       $('go').textContent = 'Confirmar novo horário'; $('go').disabled = st.t == null;
       atualizarDisp();
@@ -409,7 +481,36 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     (codigo ? $('bFone') : $('bCod')).focus({ preventScroll: true });
   }
 
-  const NOMES_STATUS = { confirmado: 'Confirmado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu' };
+  /** Como o servidor acha o agendamento dela: link do lembrete ou código + WhatsApp. */
+  function chaveAg() { return st.ag.l ? { l: st.ag.l } : { codigo: st.ag.codigo, whatsapp: st.ag.whatsapp }; }
+
+  /** Abriu pelo link do lembrete: já mostra o agendamento com Confirmar, Remarcar e Cancelar. */
+  async function abrirLembrete() {
+    st.modo = 'gerenciar'; st.ag = null;
+    $('fb').style.display = 'none'; $('berr').textContent = '';
+    $('bRes').innerHTML = '<p class="hint">Buscando o seu agendamento...</p>';
+    show(4);
+    try {
+      const r = await api('lembrete', { l: LEMBRETE_LINK });
+      st.ag = Object.assign({}, r.ticket, { l: LEMBRETE_LINK });
+      desenharEncontrado(r.ticket, r.status, r.pode_alterar, r.presenca_em);
+      drawSum();
+    } catch (e) {
+      $('bRes').innerHTML = '';
+      $('fb').style.display = '';
+      $('berr').textContent = e.message + ' Você também pode buscar pelo código do ticket.';
+    }
+  }
+
+  async function confirmarPresenca(bt) {
+    bt.disabled = true; bt.textContent = 'Confirmando...';
+    try {
+      const r = await api('confirmarPresenca', chaveAg());
+      desenharEncontrado(r.ticket, 'confirmado', st.pode, r.presenca_em, true);
+    } catch (e) { $('gerr').textContent = e.message; bt.disabled = false; bt.textContent = 'Confirmar presença'; }
+  }
+
+  const NOMES_STATUS = { confirmado: 'Confirmado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu', aguardando_pagamento: 'Esperando o sinal', expirado: 'Sinal não pago a tempo' };
 
   async function buscarAgendamento(ev) {
     ev.preventDefault();
@@ -426,9 +527,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     bt.disabled = false; bt.textContent = 'Buscar agendamento';
   }
 
-  function desenharEncontrado(tk, status, pode) {
+  function desenharEncontrado(tk, status, pode, presenca, acabouDeConfirmar) {
     const B = TEMA.botao;
-    let extra = `<div class="tk-row"><span>Situação</span><b>${esc(NOMES_STATUS[status] || status)}</b></div>`;
+    st.pode = pode;
+    const nome = status === 'confirmado' && presenca ? 'Presença confirmada ✓' : (NOMES_STATUS[status] || status);
+    let extra = `<div class="tk-row"><span>Situação</span><b>${esc(nome)}</b></div>`;
+    if (acabouDeConfirmar) extra += `<p class="hint">Obrigada! O studio já sabe que você vem. 💛</p>`;
+    const confirmar = status === 'confirmado' && st.ag && st.ag.l && !presenca;
+    if (confirmar) extra += `<div class="acts"><button type="button" class="${B}" id="bConf">Confirmar presença</button></div>`;
     if (status === 'confirmado' && pode) {
       extra += `<div class="acts"><button type="button" class="${B}" id="bRem">Remarcar</button><button type="button" class="${B}" id="bCan">Cancelar agendamento</button></div><p class="err" id="gerr" role="alert"></p>`;
     } else if (status === 'confirmado') {
@@ -436,6 +542,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         ? 'O prazo para cancelar ou remarcar pelo link é de ' + D.config.prazo_cancelar_horas + ' h antes. Fale direto com o studio.'
         : 'Para cancelar ou remarcar, fale direto com o studio.';
       extra += `<p class="hint">${esc(motivo)}</p><div class="acts"><a class="${B} wa" href="https://wa.me/${esc(D.estudio.whatsapp)}" target="_blank" rel="noopener">Falar com o studio no WhatsApp</a></div>`;
+      if (confirmar) extra += '<p class="err" id="gerr" role="alert"></p>';
     }
     $('fb').style.display = 'none';
     $('bRes').innerHTML = `<div class="ticket">${htmlTicket(tk, 'Seu agendamento', extra, true)}</div><button type="button" class="again" id="bOutro">Buscar outro código</button>`;
@@ -449,7 +556,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }
     bt.disabled = true; bt.textContent = 'Cancelando...';
     try {
-      await api('cancelar', { codigo: st.ag.codigo, whatsapp: st.ag.whatsapp });
+      await api('cancelar', chaveAg());
       $('bRes').innerHTML = `<div class="ticket"><div class="tk-top"><small>Pronto</small><${TEMA.tituloTicket}>Agendamento cancelado</${TEMA.tituloTicket}><p>${esc(st.ag.servico)} · ${esc(fmtDia(st.ag.data))} às ${esc(st.ag.hora)}</p></div><div class="tk-body"><p class="hint">O horário foi liberado. Se quiser, é só escolher outro.</p></div></div><button type="button" class="again" id="bNovo">Fazer um novo agendamento</button>`;
       st.ag = null; atualizarDisp();
     } catch (e) {
@@ -466,62 +573,300 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
 
   // ---------------------------------------------------------------
-  // 7b. Sinal no Pix (só aparece se o studio ligou o sinal)
+  // 7b. Sinal (só aparece se o studio ligou o sinal)
+  //  - Pix: etapa própria "4. Sinal", depois dos dados. A cliente copia a
+  //    chave, paga no app do banco e anexa o comprovante (foto, print ou PDF).
+  //  - Mercado Pago: aviso na etapa dos dados; ao confirmar, vai pagar lá.
   // ---------------------------------------------------------------
   function desenharSinal() {
     const box = $('sinalBox'); if (!box) return;
-    if (!st.comprovante) { $('sinalPrevia').hidden = true; $('sinalAnexo').classList.remove('ok'); $('sinalAnexoTxt').textContent = 'Anexar comprovante do Pix'; $('sinalFoto').value = ''; }
     const x = D.config.sinal, v = sinal();
     if (!x || !v) { box.style.display = 'none'; return; }
     box.style.display = '';
     $('sinalValor').textContent = brl(v);
+    const s0 = svc();
+    $('sinalResto').textContent = s0 ? 'O restante (' + brl(Math.max(0, total() - v)) + ') você paga no dia do atendimento.' : '';
+    if (sinalMp()) return;
     $('sinalChave').textContent = x.pix;
-    $('sinalTitular').textContent = x.titular ? 'Em nome de ' + x.titular : '';
-    const s = svc();
-    $('sinalResto').textContent = s ? 'O restante (' + brl(Math.max(0, total() - v)) + ') você paga no dia do atendimento.' : '';
+    $('sinalTitular').textContent = 'Recebedor: ' + (x.titular || D.estudio.nome_studio);
+    desenharQr();
+    const prev = $('sinalPrevia'), txt = $('sinalAnexoTxt'), anexo = $('sinalAnexo');
+    if (!st.comprovante) {
+      prev.hidden = true; prev.removeAttribute('src'); $('sinalPdf').hidden = true;
+      anexo.classList.remove('ok'); txt.textContent = '📎 Anexar comprovante do Pix'; $('sinalFoto').value = '';
+    } else {
+      const pdf = /^data:application\/pdf/.test(st.comprovante);
+      if (pdf) { prev.hidden = true; $('sinalPdf').hidden = false; $('sinalPdf').textContent = '📄 ' + (st.comprovanteNome || 'comprovante.pdf'); }
+      else { prev.src = st.comprovante; prev.hidden = false; $('sinalPdf').hidden = true; }
+      anexo.classList.add('ok'); txt.textContent = '✓ Comprovante anexado (toque para trocar)';
+    }
   }
 
+  const CSS_SINAL = '.lumi-sinal{border:1.5px dashed var(--brand,#1d1b22);border-radius:14px;padding:14px;margin:4px 0 2px;display:grid;gap:10px;background:var(--card,#fff)}'
+    + '.lumi-sinal>b{font-size:15px}.lumi-sinal p{margin:0;color:var(--mute,#6c6874);font-size:13px;line-height:1.45}'
+    + '.lumi-sinal .chave{display:flex;gap:8px;align-items:center}.lumi-sinal .chave code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 14px/1.3 ui-monospace,monospace;color:var(--ink,#1d1b22);background:var(--gbg,#e2f4ea);border-radius:10px;padding:10px 12px}'
+    + '.lumi-sinal .chave button{border:0;border-radius:10px;background:var(--brand,#1d1b22);color:var(--onbrand,#fff);font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;cursor:pointer;flex:none}'
+    + '.lumi-sinal .anexo{position:relative;overflow:hidden;display:flex!important;align-items:center;justify-content:center;min-height:54px;border-radius:12px;border:0;background:var(--brand,#1d1b22);color:var(--onbrand,#fff);font-family:inherit;font-weight:600!important;font-size:15px;padding:12px 14px;text-align:center;cursor:pointer;visibility:visible!important;opacity:1!important}'
+    + '.lumi-sinal .anexo input{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;cursor:pointer;margin:0;padding:0;border:0;font-size:0;display:block!important}'
+    + '.lumi-sinal .anexo.ok{background:var(--green,#11804f);color:#fff}.lumi-sinal img{max-height:160px;max-width:100%;border-radius:10px;justify-self:start}'
+    + '.lumi-sinal .pdf{font-size:14px;color:var(--ink,#1d1b22);background:var(--gbg,#e2f4ea);border-radius:10px;padding:10px 12px;margin:0}'
+    + '.lumi-sinal .passos{margin:0;padding-left:20px;color:var(--mute,#6c6874);font-size:13px;line-height:1.6}'
+    + '.lumi-sinal .copiacola{border:0;border-radius:12px;min-height:54px;background:var(--green,#11804f);color:#fff;font-family:inherit;font-weight:700;font-size:16px;padding:12px 14px;cursor:pointer}'
+    + '.lumi-sinal .qr{display:grid;justify-items:center;gap:6px;text-align:center}.lumi-sinal .qr>div{width:190px;max-width:70%;background:#fff;border-radius:12px;padding:8px;line-height:0}.lumi-sinal .qr svg{width:100%;height:auto;display:block}'
+    + '.lumi-sinal details.outra summary{cursor:pointer;font-size:13px;color:var(--mute,#6c6874);padding:4px 0}.lumi-sinal details.outra .chave{margin-top:8px}'
+    + '.lumi-aviso{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--gbg);color:var(--ink);font-size:14px;line-height:1.5}'
+    + '.lumi-cad{margin:-6px 0 0;font-size:13px;line-height:1.45;color:var(--mute,#6c6874)}.lumi-cad.ok{color:var(--green,#11804f);font-weight:600}'
+    + '.lumi-cad button{background:none;border:0;padding:0;margin-left:6px;color:inherit;font:inherit;font-weight:500;text-decoration:underline;cursor:pointer;min-height:auto}';
+
+  /** Cria a etapa "4. Sinal" (Pix) ou o aviso do Mercado Pago. Os 7 modelos de site usam a mesma estrutura. */
   function montarSinal() {
     if (!D.config.sinal || $('sinalBox')) return;
     const lgpd = $('lgpd'); if (!lgpd) return;
-    const css = document.createElement('style');
-    css.textContent = '.lumi-sinal{border:1.5px dashed var(--brand);border-radius:14px;padding:14px;margin:4px 0 2px;display:grid;gap:10px;background:var(--card)}'
-      + '.lumi-sinal>b{font-size:15px}.lumi-sinal p{margin:0;color:var(--mute);font-size:13px;line-height:1.45}'
-      + '.lumi-sinal .chave{display:flex;gap:8px;align-items:center}.lumi-sinal .chave code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 14px/1.3 ui-monospace,monospace;color:var(--ink);background:var(--gbg);border-radius:10px;padding:10px 12px}'
-      + '.lumi-sinal .chave button,.lumi-sinal .anexo{border:0;border-radius:10px;background:var(--brand);color:var(--onbrand);font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;cursor:pointer;flex:none}'
-      + '.lumi-sinal .anexo{display:flex!important;align-items:center;justify-content:center;gap:8px!important;text-align:center;font-weight:600!important}.lumi-sinal .anexo input{position:absolute;opacity:0;width:1px;height:1px}'
-      + '.lumi-sinal .anexo.ok{background:var(--green);color:#fff}.lumi-sinal img{max-height:120px;border-radius:10px;justify-self:start}'
-      + '.lumi-aviso{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--gbg);color:var(--ink);font-size:14px;line-height:1.5}';
-    document.head.appendChild(css);
+    const css = document.createElement('style'); css.textContent = CSS_SINAL; document.head.appendChild(css);
     const div = document.createElement('div');
     div.id = 'sinalBox'; div.className = 'lumi-sinal';
-    div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b>'
-      + '<p>Faça um Pix para a chave abaixo e anexe o comprovante. Seu horário é confirmado na hora.</p>'
-      + '<div class="chave"><code id="sinalChave"></code><button type="button" id="sinalCopiar">Copiar</button></div>'
-      + '<p id="sinalTitular"></p><p id="sinalResto"></p>'
-      + '<label class="anexo" id="sinalAnexo"><input type="file" id="sinalFoto" accept="image/*"><span id="sinalAnexoTxt">Anexar comprovante do Pix</span></label>'
-      + '<img id="sinalPrevia" alt="Comprovante anexado" hidden>';
-    lgpd.closest('label').before(div);
-    $('sinalCopiar').addEventListener('click', async () => {
-      const t = D.config.sinal.pix, bt = $('sinalCopiar');
-      try { await navigator.clipboard.writeText(t); }
-      catch (e) { const r = document.createRange(); r.selectNodeContents($('sinalChave')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand('copy'); } catch (e2) { /* fica selecionado */ } }
-      bt.textContent = 'Copiado!'; setTimeout(() => { bt.textContent = 'Copiar'; }, 1800);
-    });
+    if (sinalMp()) {
+      // Mercado Pago: nada para anexar. Ao confirmar, ela paga com Pix ou cartão e volta confirmada.
+      div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b>'
+        + '<p>Ao tocar em "Pagar sinal e confirmar", você paga pelo Mercado Pago (Pix ou cartão) e volta para cá com o horário confirmado. '
+        + 'Seu horário fica guardado por ' + (D.config.sinal.reserva_min || 30) + ' minutos.</p><p id="sinalResto"></p>';
+      lgpd.closest('label').before(div);
+      desenharSinal();
+      return;
+    }
+    // Etapa nova no topo: "4. Sinal" antes do "Ticket" (que vira 5)
+    const passos = $('steps'), liDados = passos.querySelector('button[data-s="2"]'), liTicket = passos.querySelector('button[data-s="3"]');
+    if (liDados && liTicket) {
+      const li = liDados.closest('li').cloneNode(true), bt = li.querySelector('button');
+      bt.dataset.s = '5'; bt.textContent = '4. Sinal'; bt.classList.remove('on', 'ok');
+      liTicket.closest('li').before(li);
+      liTicket.textContent = liTicket.textContent.replace(/^\s*4\./, '5.');
+    }
+    const s2 = $('s2'), tit = s2.querySelector('h2,h3'), dica = s2.querySelector('.hint');
+    const sec = document.createElement('section');
+    sec.className = 'scr'; sec.id = 's5';
+    const T = tit ? tit.tagName.toLowerCase() : 'h3';
+    sec.innerHTML = '<' + T + '>Sinal para garantir o horário</' + T + '>'
+      + '<p class="' + (dica ? dica.className : 'hint') + '">Pode abrir o app do banco à vontade: seus dados ficam guardados aqui até você voltar.</p>';
+    div.innerHTML = '<b>Valor do sinal: <span id="sinalValor"></span></b>'
+      + '<ol class="passos"><li>Toque em "Copiar código Pix" (o valor já vai junto).</li><li>No app do banco, escolha <b>Pix copia e cola</b>, cole e pague.</li><li>Volte aqui e anexe o comprovante (print, foto ou PDF).</li></ol>'
+      + '<button type="button" class="copiacola" id="sinalCopiaCola">Copiar código Pix</button>'
+      + '<div class="qr" id="sinalQr" hidden><div id="sinalQrImg"></div><p>Pagando por outro celular? Aponte a câmera do app do banco para o QR Code.</p></div>'
+      + '<p id="sinalTitular"></p>'
+      + '<details class="outra"><summary>Prefere usar a chave Pix?</summary><div class="chave"><code id="sinalChave"></code><button type="button" id="sinalCopiar">Copiar</button></div></details>'
+      + '<p id="sinalResto"></p>'
+      + '<label class="anexo" id="sinalAnexo"><span id="sinalAnexoTxt">📎 Anexar comprovante do Pix</span><input type="file" id="sinalFoto" accept="image/*,application/pdf" aria-label="Anexar comprovante do Pix"></label>'
+      + '<img id="sinalPrevia" alt="Comprovante anexado" hidden><p class="pdf" id="sinalPdf" hidden></p>'
+      + '<p class="err" id="serr" role="alert"></p>';
+    sec.appendChild(div);
+    $('bkPanel').appendChild(sec);
+    const copiar = async (texto, bt, normal, el) => {
+      try { await navigator.clipboard.writeText(texto); }
+      catch (e) {
+        // Navegador antigo: copia por um campo escondido
+        const ta = document.createElement('textarea'); ta.value = texto; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, texto.length);
+        try { document.execCommand('copy'); } catch (e2) { /* fica selecionado */ }
+        ta.remove();
+      }
+      bt.textContent = 'Copiado! Agora cole no app do banco ✓'; if (el) bt.classList.add('ok');
+      setTimeout(() => { bt.textContent = normal; bt.classList.remove('ok'); }, 2500);
+      guardarRascunho();   // antes de ela sair para o banco
+    };
+    $('sinalCopiar').addEventListener('click', () => copiar(D.config.sinal.pix, $('sinalCopiar'), 'Copiar'));
+    $('sinalCopiaCola').addEventListener('click', () => copiar(codigoPix(), $('sinalCopiaCola'), 'Copiar código Pix', true));
     $('sinalFoto').addEventListener('change', async e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
-      const txt = $('sinalAnexoTxt'); txt.textContent = 'Preparando...';
+      const txt = $('sinalAnexoTxt'), er = $('serr'); txt.textContent = 'Preparando...';
       try {
-        st.comprovante = await reduzirFoto(f, 1400);
-        $('sinalPrevia').src = st.comprovante; $('sinalPrevia').hidden = false;
-        $('sinalAnexo').classList.add('ok'); txt.textContent = '✓ Comprovante anexado (trocar)';
-        $('ferr').textContent = '';
-      } catch (er) {
-        st.comprovante = ''; $('sinalAnexo').classList.remove('ok'); txt.textContent = 'Anexar comprovante do Pix';
-        $('ferr').textContent = 'Não consegui ler essa imagem. Tire um print do comprovante e tente de novo.';
+        if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+          if (f.size > 3 * 1024 * 1024) throw new Error('pdf grande');
+          st.comprovante = await lerArquivo(f); st.comprovanteNome = f.name;
+        } else { st.comprovante = await reduzirFoto(f, 1400); st.comprovanteNome = ''; }
+        er.textContent = '';
+        desenharSinal(); drawSum(); guardarRascunho();
+      } catch (er2) {
+        st.comprovante = ''; desenharSinal();
+        er.textContent = /pdf/.test(er2.message) ? 'Esse PDF é grande demais. Tire um print do comprovante e anexe a imagem.' : 'Não consegui ler esse arquivo. Tire um print do comprovante e tente de novo.';
       }
     });
     desenharSinal();
+  }
+
+  // ---------- Pix copia e cola (BR Code do Banco Central) e QR Code ----------
+  /** Arruma a chave no formato que o Pix espera (telefone com +55, CPF/CNPJ só números, e-mail minúsculo). */
+  function chavePix(c) {
+    const t = String(c || '').trim(), d = t.replace(/\D/g, '');
+    if (/@/.test(t)) return t.toLowerCase();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return t.toLowerCase();
+    if (/^\+/.test(t)) return '+' + d;
+    if (d.length === 14) return d;                                    // CNPJ
+    if (d.length === 11 && (/\d{3}\.\d{3}\.\d{3}-\d{2}/.test(t) || (!/[()]/.test(t) && cpfValido(d)))) return d;   // CPF
+    if (d.length === 10 || d.length === 11) return '+55' + d;         // celular
+    if ((d.length === 12 || d.length === 13) && d.slice(0, 2) === '55') return '+' + d;
+    return t;
+  }
+  function cpfValido(d) {
+    if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+    const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +d[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    return dv(9) === +d[9] && dv(10) === +d[10];
+  }
+  function crc16(s) {
+    let c = 0xFFFF;
+    for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; }
+    return c.toString(16).toUpperCase().padStart(4, '0');
+  }
+  /** Código "Pix copia e cola" com a chave do studio e o valor do sinal. */
+  function codigoPix() {
+    const x = D.config.sinal || {}, v = sinal();
+    const f = (id, t) => id + String(t.length).padStart(2, '0') + t;
+    const limpa = (t, max) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max).trim();
+    const conta = f('00', 'br.gov.bcb.pix') + f('01', chavePix(x.pix).slice(0, 77));
+    const p = f('00', '01') + f('01', '11') + f('26', conta) + f('52', '0000') + f('53', '986') + (v > 0 ? f('54', v.toFixed(2)) : '') +
+      f('58', 'BR') + f('59', limpa(x.titular || D.estudio.nome_studio, 25) || 'RECEBEDOR') + f('60', limpa(x.cidade, 15) || 'BRASIL') +
+      f('62', f('05', '***')) + '6304';
+    return p + crc16(p);
+  }
+  let qrPromessa = null, qrFeito = '';
+  function carregarQr() {
+    if (window.qrcode) return Promise.resolve();
+    return qrPromessa || (qrPromessa = new Promise((ok, falha) => {
+      const sc = document.createElement('script'); sc.src = (TEMA.raiz || './') + 'modelos/qrcode.js?v=1';
+      sc.onload = ok; sc.onerror = () => { qrPromessa = null; falha(new Error('qr')); }; document.head.appendChild(sc);
+    }));
+  }
+  async function desenharQr() {
+    const cod = codigoPix(); if (cod === qrFeito) return;
+    try {
+      await carregarQr();
+      const q = window.qrcode(0, 'M'); q.addData(cod); q.make();
+      $('sinalQrImg').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      $('sinalQr').hidden = false; qrFeito = cod;
+    } catch (e) { $('sinalQr').hidden = true; /* sem QR: o copia e cola continua funcionando */ }
+  }
+
+  function lerArquivo(arquivo) {
+    return new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falha(new Error('arquivo')); r.readAsDataURL(arquivo); });
+  }
+
+  // ---------------------------------------------------------------
+  // 7c. Dados da cliente: o WhatsApp vem primeiro. Se ela já agendou
+  //     neste studio, não precisa digitar nome nem nascimento.
+  // ---------------------------------------------------------------
+  const rotulo = id => { const el = $(id); return el ? el.closest('label') : null; };
+  let dadosMontados = false, buscaCad = null, ultimoFoneBuscado = '';
+
+  function prepararDados() {
+    if (dadosMontados) return desenharCadastro();
+    dadosMontados = true;
+    const lf = rotulo('fone'), ln = rotulo('nome');
+    if (lf && ln && (ln.compareDocumentPosition(lf) & Node.DOCUMENT_POSITION_FOLLOWING)) ln.before(lf);   // WhatsApp em primeiro
+    const p = document.createElement('p'); p.id = 'cadInfo'; p.className = 'lumi-cad'; p.setAttribute('aria-live', 'polite');
+    lf.after(p);
+    p.addEventListener('click', e => {
+      if (!e.target.closest('button')) return;
+      st.forcarDados = true; desenharCadastro(); $('nome').focus();
+    });
+    let espera = null;
+    $('fone').addEventListener('input', () => {
+      const f = soDig($('fone').value);
+      if (f === ultimoFoneBuscado && st.conhecida !== null) return;
+      st.conhecida = null; st.forcarDados = false; st.dadosOk = false;
+      clearTimeout(espera); desenharCadastro();
+      if (f.length >= 10) espera = setTimeout(() => conferirCadastro(false), 700);
+    });
+    $('fone').addEventListener('blur', () => { if (st.conhecida === null && soDig($('fone').value).length >= 10) conferirCadastro(false); });
+    if (soDig($('fone').value).length >= 10 && st.conhecida === null) conferirCadastro(false);
+    desenharCadastro();
+  }
+
+  /** Mostra ou esconde nome e nascimento conforme o cadastro. */
+  function desenharCadastro() {
+    const p = $('cadInfo'); if (!p) return;
+    const fone = soDig($('fone').value), curto = st.conhecida === true && !st.forcarDados;
+    const mostrar = st.forcarDados || st.conhecida === false;
+    [rotulo('nome'), rotulo('nasc')].forEach(l => { if (l) l.style.display = !mostrar ? 'none' : ''; });
+    p.className = 'lumi-cad' + (curto ? ' ok' : '');
+    if (fone.length < 10) p.textContent = 'Comece pelo seu WhatsApp. Se você já agendou aqui, não precisa preencher mais nada.';
+    else if (buscaCad || st.conhecida === null) p.textContent = 'Procurando seu cadastro...';
+    else if (curto) p.innerHTML = '✓ Que bom te ver de novo! Seu cadastro já está aqui.<button type="button">Não é você?</button>';
+    else if (st.conhecida === false && !st.forcarDados) p.textContent = 'Primeira vez por aqui? Preencha seu nome e a data de nascimento.';
+    else p.textContent = '';
+  }
+
+  /** Pergunta ao sistema se esse WhatsApp já tem cadastro (só sim ou não, nunca o nome). */
+  async function conferirCadastro(esperar) {
+    const fone = soDig($('fone').value);
+    if (fone.length < 10) return;
+    if (buscaCad && ultimoFoneBuscado === fone) { if (esperar) await buscaCad; return; }
+    ultimoFoneBuscado = fone;
+    const pedido = api('conhecerCliente', { whatsapp: fone }).then(r => !!r.conhecida).catch(() => false);
+    buscaCad = pedido; desenharCadastro();
+    const conhecida = await pedido;
+    if (buscaCad !== pedido) return;
+    buscaCad = null;
+    if (soDig($('fone').value) !== fone) return;   // ela mudou o número enquanto buscava
+    st.conhecida = conhecida;
+    desenharCadastro(); guardarRascunhoLogo();
+  }
+
+  const CHAVE_FONE = 'lumi_fone';
+  function guardarFone(f) { try { localStorage.setItem(CHAVE_FONE, f); } catch (e) { /* tudo bem */ } }
+  function preencherFoneGuardado() {
+    try {
+      const f = localStorage.getItem(CHAVE_FONE) || '';
+      if (f && !soDig($('fone').value)) { $('fone').value = f; $('fone').dispatchEvent(new Event('input')); }
+    } catch (e) { /* tudo bem */ }
+  }
+
+  // ---------------------------------------------------------------
+  // 7d. Rascunho no aparelho: se a cliente minimizar para abrir o banco
+  //     (ou o celular recarregar a página), ela volta de onde parou.
+  //     Vale por 3 horas. Os horários são conferidos de novo ao voltar.
+  // ---------------------------------------------------------------
+  const CHAVE_RASCUNHO = 'lumi_rascunho_' + SLUG;
+  let timerRascunho = null, podeGuardar = false;
+  function guardarRascunhoLogo() { if (!podeGuardar) return; clearTimeout(timerRascunho); timerRascunho = setTimeout(guardarRascunho, 400); }
+  function guardarRascunho() {
+    if (!podeGuardar) return;
+    clearTimeout(timerRascunho);
+    if (st.modo !== 'agendar' || st.step === 3 || st.step === 4 || st.t == null || st.enviando) return;
+    const x = { em: Date.now(), step: st.step, date: st.date, t: st.t, sv: st.sv, cupom: st.cupom, desc: st.desc,
+      nome: $('nome').value, fone: $('fone').value, nasc: $('nasc').value, lgpd: $('lgpd').checked,
+      conhecida: st.conhecida, forcar: st.forcarDados, dadosOk: st.dadosOk, comprovante: st.comprovante, comprovanteNome: st.comprovanteNome };
+    try { localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(x)); }
+    catch (e) { try { x.comprovante = ''; localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(x)); } catch (e2) { /* sem espaço */ } }
+  }
+  function apagarRascunho() { clearTimeout(timerRascunho); try { localStorage.removeItem(CHAVE_RASCUNHO); } catch (e) { /* tudo bem */ } }
+  function lerRascunho() {
+    try {
+      const x = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO) || 'null');
+      if (x && Date.now() - x.em < 3 * 3600e3 && x.date && x.t != null) return x;
+      localStorage.removeItem(CHAVE_RASCUNHO);
+    } catch (e) { /* tudo bem */ }
+    return null;
+  }
+  /** Volta a tela exatamente para onde ela estava. Devolve true se deu certo. */
+  function restaurarRascunho() {
+    const x = lerRascunho(); if (!x) return false;
+    $('fone').value = x.fone || ''; $('nome').value = x.nome || ''; $('nasc').value = x.nasc || ''; $('lgpd').checked = !!x.lgpd;
+    st.conhecida = x.conhecida === true || x.conhecida === false ? x.conhecida : null; st.forcarDados = !!x.forcar;
+    if (st.conhecida !== null) ultimoFoneBuscado = soDig(x.fone);
+    if (x.cupom && D.config.cupom_ligado) { st.cupom = x.cupom; st.desc = Number(x.desc) || 0; $('cupom').value = x.cupom; $('cupMsg').className = 'ok-msg okm'; $('cupMsg').textContent = 'Cupom aplicado: ' + st.desc + '% de desconto.'; }
+    st.comprovante = x.comprovante || ''; st.comprovanteNome = x.comprovanteNome || '';
+    const sv = D.servicos.find(s => s.id === x.sv);
+    const aindaLivre = dias().indexOf(x.date) >= 0 && slots(x.date).some(s => s.t === x.t && livre(x.date, s)) && (!sv || cabe(x.date, x.t, sv.duracao_min));
+    if (!aindaLivre) {
+      st.date = dias().indexOf(x.date) >= 0 ? x.date : primeiroDiaLivre(); st.t = null; st.sv = null;
+      drawDays(); drawTimes(); show(0, true);
+      $('info').innerHTML = '<b>Aquele horário foi ocupado</b>Seus dados estão guardados. Escolha outro horário.';
+      return true;
+    }
+    st.date = x.date; st.t = x.t; st.sv = sv ? sv.id : null; st.dadosOk = !!x.dadosOk && !!st.sv;
+    drawDays(); drawTimes();
+    const passo = Math.min(pos(x.step) >= 0 ? pos(x.step) : 0, pos(maxStep()));
+    show(ORDEM()[passo], true);
+    return true;
   }
 
   /** Diminui a foto no próprio celular antes de enviar (fica leve e rápida). */
@@ -572,6 +917,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (st.modo === 'remarcar') return confirmarRemarcacao();
       if (st.step === 0) return show(1);
       if (st.step === 1) return show(2);
+      if (st.step === 2) return seguirDosDados();
       confirmarAgendamento();
     });
     $('again').addEventListener('click', reset);
@@ -579,6 +925,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('fb').addEventListener('submit', buscarAgendamento);
     $('bRes').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'bConf') confirmarPresenca(b);
       if (b.id === 'bCan') cancelar(b);
       if (b.id === 'bRem') iniciarRemarcacao();
       if (b.id === 'bOutro') abrirGerenciar('');
@@ -592,7 +939,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // 9. Carregando, bloqueado ou erro
   // ---------------------------------------------------------------
   const css = document.createElement('style');
-  css.textContent = '.lumi-estado #steps,.lumi-estado #bkPanel .scr,.lumi-estado #sum,.lumi-estado .sum,.lumi-estado #gerenciar{display:none!important}#estado{display:none}.lumi-estado #estado{display:block}#estado .acts{max-width:360px;margin:14px auto 0}';
+  css.textContent = '.lumi-sem-selo .lumi-selo{visibility:hidden}.lumi-estado #steps,.lumi-estado #bkPanel .scr,.lumi-estado #sum,.lumi-estado .sum,.lumi-estado #gerenciar{display:none!important}#estado{display:none}.lumi-estado #estado{display:block}#estado .acts{max-width:360px;margin:14px auto 0}';
   document.head.appendChild(css);
 
   function estado(titulo, texto, whats) {
@@ -604,9 +951,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   // 10. Modelo certo para cada studio (plano Completo) e ícone no celular
   // ---------------------------------------------------------------
-  const MODELOS_SITE = ['delicado', 'luxo', 'moderno', 'requinte'];
+  const MODELOS_SITE = ['delicado', 'luxo', 'moderno', 'requinte', 'aurora', 'editorial'];
   function modeloDoStudio(e) {
-    return e && e.plano !== 'basico' && MODELOS_SITE.indexOf(e.modelo) >= 0 ? e.modelo : 'padrao';
+    return e && e.plano !== 'basico' && e.plano !== 'free' && MODELOS_SITE.indexOf(e.modelo) >= 0 ? e.modelo : 'padrao';
   }
 
   /** Se esta página não é o modelo do studio, leva para a certa e devolve true. */
@@ -625,6 +972,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const destino = new URL((TEMA.raiz || './') + (certo === 'padrao' ? '' : certo + '/'), location.href);
     destino.searchParams.set('s', SLUG);
     if (CODIGO_LINK) destino.searchParams.set('c', CODIGO_LINK);
+    if (LEMBRETE_LINK) destino.searchParams.set('l', LEMBRETE_LINK);
+    if (PAGO_LINK) destino.searchParams.set('pago', PAGO_LINK);
     destino.hash = location.hash;
     location.replace(destino.href);
     return true;
@@ -674,6 +1023,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     document.title = 'Agendar · ' + D.estudio.nome_studio;
     nomeNoIcone(D.estudio.nome_studio);
     if (typeof TEMA.aoCarregar === 'function') TEMA.aoCarregar(r);
+    // Selo "Feito com Lumi Agenda": só no plano Free
+    document.body.classList.toggle('lumi-sem-selo', r.selo === false);
+    // Plano Free: os agendamentos do mês pelo link acabaram (cancelar e remarcar pelo código continuam)
+    if (r.limite_atingido && !CODIGO_LINK && !PAGO_LINK && !LEMBRETE_LINK) {
+      return estado('Agenda online cheia neste mês', 'As vagas para agendar pelo link acabaram por este mês. Chame o studio no WhatsApp para marcar seu horário.', whatsStudio());
+    }
     const cb = $('cupBox'); if (cb) cb.style.display = D.config.cupom_ligado ? '' : 'none';
     document.body.classList.remove('lumi-estado');
     ligarEventos();
@@ -681,8 +1036,77 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     montarOcupados();
     st.date = primeiroDiaLivre();
     drawDays(); drawTimes();
-    if (CODIGO_LINK) abrirGerenciar(CODIGO_LINK); else show(0, true);
+    if (!PAGO_LINK) PAGO_LINK = pagamentoGuardado();
+    if (PAGO_LINK) conferirPagamento(false);
+    else if (LEMBRETE_LINK) abrirLembrete();
+    else if (CODIGO_LINK) abrirGerenciar(CODIGO_LINK);
+    else if (!restaurarRascunho()) { preencherFoneGuardado(); show(0, true); }
+    podeGuardar = true;
+    // Guarda na hora em que ela sai da página (abrir o banco, trocar de app)
+    const sair = () => guardarRascunho();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) sair(); });
+    window.addEventListener('pagehide', sair);
+    $('f').addEventListener('input', guardarRascunhoLogo);
+    $('f').addEventListener('change', guardarRascunhoLogo);
     if (copia) conferirPorTras(r);
+  }
+
+  // ---------------------------------------------------------------
+  // 11. Sinal pelo Mercado Pago (ida e volta)
+  // ---------------------------------------------------------------
+  const CHAVE_PAG = () => 'lumi_pag_' + SLUG;
+  function whatsStudio() { const w = soDig(D.estudio.whatsapp); return w.length <= 11 ? '55' + w : w; }
+
+  /** Guarda o pagamento em andamento (se ela fechar o Mercado Pago e voltar pelo link, a gente confere). */
+  function irPagar(pg) {
+    apagarRascunho();
+    try { localStorage.setItem(CHAVE_PAG(), JSON.stringify({ t: pg.t, em: Date.now() })); } catch (e) { /* tudo bem */ }
+    $('go').textContent = 'Abrindo o Mercado Pago...';
+    location.href = pg.url;
+  }
+  function pagamentoGuardado() {
+    try {
+      const x = JSON.parse(localStorage.getItem(CHAVE_PAG()) || 'null');
+      if (x && Date.now() - x.em < 40 * 60000) return x.t;
+      localStorage.removeItem(CHAVE_PAG());
+    } catch (e) { /* tudo bem */ }
+    return '';
+  }
+  function esquecerPagamento() {
+    try { localStorage.removeItem(CHAVE_PAG()); } catch (e) { /* tudo bem */ }
+    PAGO_LINK = '';
+    const u = new URL(location.href); u.searchParams.delete('pago');
+    history.replaceState(null, '', u.href);
+  }
+
+  function telaPagamento(titulo, texto, botoes) {
+    st.ticket = null; st.tituloTicket = titulo; st.modo = 'agendar';
+    $('ticket').innerHTML = `<div class="tk-top">${TEMA.brilho ? '<span class="glow"></span>' : ''}<small>Sinal</small><${TEMA.tituloTicket}>${esc(titulo)}</${TEMA.tituloTicket}></div><div class="tear"></div><div class="tk-body"><p class="hint">${esc(texto)}</p><div class="acts">${botoes || ''}</div><p class="err" id="pagErr" role="alert"></p></div>`;
+    show(3);
+    const b1 = $('pagConferir'), b2 = $('pagDeNovo');
+    if (b1) b1.addEventListener('click', () => conferirPagamento(false));
+    if (b2) b2.addEventListener('click', () => conferirPagamento(true));
+  }
+
+  async function conferirPagamento(novoLink) {
+    const B = TEMA.botao;
+    if (!novoLink) telaPagamento('Conferindo o pagamento...', 'Só um instante.');
+    else { const b = $('pagDeNovo'); if (b) { b.disabled = true; b.textContent = 'Abrindo o Mercado Pago...'; } }
+    try {
+      const r = await api('conferirPagamento', { t: PAGO_LINK, novo_link: !!novoLink });
+      if (r.pagamento && r.pagamento.url) return irPagar(r.pagamento);
+      const wa = `<a class="${B} wa" href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Falar com o studio no WhatsApp</a>`;
+      if (r.situacao === 'aprovado') { esquecerPagamento(); mostrarTicket(r.ticket, 'Agendamento confirmado'); atualizarDisp(); return; }
+      if (r.situacao === 'pendente') return telaPagamento('Pagamento em análise', 'O Mercado Pago ainda está confirmando o seu pagamento. Isso costuma levar poucos minutos. Seu horário continua guardado.', `<button type="button" class="${B}" id="pagConferir">Conferir de novo</button>`);
+      if (r.situacao === 'nao_pago') return telaPagamento('Falta pagar o sinal', 'Seu horário (' + fmtDia(r.ticket.data) + ' às ' + r.ticket.hora + ') está guardado por pouco tempo. Pague o sinal para confirmar.', `<button type="button" class="${B}" id="pagDeNovo">Pagar sinal no Mercado Pago</button><button type="button" class="${B}" id="pagConferir">Já paguei, conferir</button>`);
+      esquecerPagamento();
+      if (r.situacao === 'fora_do_prazo') return telaPagamento('Pagamento fora do prazo', 'O seu pagamento chegou depois do prazo e o horário já tinha sido ocupado. O studio vai devolver o seu sinal. Se preferir, fale com o studio.', wa);
+      atualizarDisp();
+      return telaPagamento('O prazo do sinal acabou', 'O sinal não foi pago a tempo e o horário foi liberado. Toque em "Novo agendamento" para escolher outro horário.', '');
+    } catch (e) {
+      if (/inválido|não encontrado/i.test(e.message)) { esquecerPagamento(); show(0, true); return; }
+      telaPagamento('Não consegui conferir agora', e.message, `<button type="button" class="${B}" id="pagConferir">Tentar de novo</button>`);
+    }
   }
 
   // Deixa a página instalável no celular (ícone na tela inicial)
