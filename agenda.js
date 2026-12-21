@@ -239,6 +239,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       go.textContent = st.step === 5 ? 'Confirmar agendamento'
         : st.step === 2 ? (sinal() && sinalMp() ? 'Pagar sinal e confirmar' : etapaSinal() ? 'Ir para o sinal' : 'Confirmar agendamento') : 'Continuar';
       go.disabled = (st.step === 0 && st.t == null) || (st.step === 1 && !st.sv);
+      // Cliente pausada: o botão vira o atalho do WhatsApp (nunca leva ao sinal)
+      if (st.step === 2 && st.pausada) { go.textContent = 'Chamar no WhatsApp'; go.disabled = false; }
     }
 
     const steps = $('steps');
@@ -405,6 +407,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const er = $('ferr'), fone = soDig($('fone').value);
     if (fone.length < 10) { er.textContent = 'Confira o WhatsApp com DDD.'; return null; }
     if (st.conhecida === null && !st.forcarDados) await conferirCadastro(true);
+    if (st.pausada) { er.innerHTML = 'Toque em <b>Chamar o studio no WhatsApp</b> para combinar o seu horário.'; desenharCadastro(); return null; }
     const curto = st.conhecida === true && !st.forcarDados;
     const nome = $('nome').value.trim().replace(/\s+/g, ' '), nasc = $('nasc').value;
     if (!curto) {
@@ -447,7 +450,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         st.conhecida = false; st.forcarDados = true; st.dadosOk = false;
         show(2); desenharCadastro(); $('ferr').textContent = e.message; drawSum(); return;
       }
-      if (e.tipo === 'cliente_bloqueada' || e.tipo === 'limite_free') { er.innerHTML = esc(e.message) + ` <a href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Abrir o WhatsApp do studio</a>`; drawSum(); return; }
+      if (e.tipo === 'cliente_bloqueada') { st.pausada = true; show(2); desenharCadastro(); drawSum(); return; }
+      if (e.tipo === 'limite_free') { er.innerHTML = esc(e.message) + ` <a href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Abrir o WhatsApp do studio</a>`; drawSum(); return; }
       er.textContent = e.message;
       if (/ocupado|não cabe|livre/i.test(e.message)) { er.textContent += ' Toque em "1. Dia e horário" para escolher de novo.'; await atualizarDisp(); }
       drawSum();
@@ -616,6 +620,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     + '.lumi-sinal details.outra summary{cursor:pointer;font-size:13px;color:var(--mute,#6c6874);padding:4px 0}.lumi-sinal details.outra .chave{margin-top:8px}'
     + '.lumi-aviso{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--gbg);color:var(--ink);font-size:14px;line-height:1.5}'
     + '.lumi-cad{margin:-6px 0 0;font-size:13px;line-height:1.45;color:var(--mute,#6c6874)}.lumi-cad.ok{color:var(--green,#11804f);font-weight:600}'
+    + '.lumi-pausa{margin:4px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font-size:14px}'
+    + '.lumi-pausa-bt{display:flex;align-items:center;justify-content:center;margin-top:10px;min-height:46px;border-radius:12px;background:#25d366;color:#fff!important;font-weight:600;text-decoration:none}'
     + '.lumi-cad button{background:none;border:0;padding:0;margin-left:6px;color:inherit;font:inherit;font-weight:500;text-decoration:underline;cursor:pointer;min-height:auto}';
 
   /** Cria a etapa "4. Sinal" (Pix) ou o aviso do Mercado Pago. Os 7 modelos de site usam a mesma estrutura. */
@@ -771,7 +777,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('fone').addEventListener('input', () => {
       const f = soDig($('fone').value);
       if (f === ultimoFoneBuscado && st.conhecida !== null) return;
-      st.conhecida = null; st.forcarDados = false; st.dadosOk = false;
+      st.conhecida = null; st.pausada = false; st.forcarDados = false; st.dadosOk = false;
       clearTimeout(espera); desenharCadastro();
       if (f.length >= 10) espera = setTimeout(() => conferirCadastro(false), 700);
     });
@@ -784,7 +790,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function desenharCadastro() {
     const p = $('cadInfo'); if (!p) return;
     const fone = soDig($('fone').value), curto = st.conhecida === true && !st.forcarDados;
-    const mostrar = st.forcarDados || st.conhecida === false;
+    const mostrar = !st.pausada && (st.forcarDados || st.conhecida === false);
+    // v3.3c: cliente pausada pelo studio. Sem expor nada: só pede para falar com o studio, ANTES do sinal.
+    if (st.pausada && fone.length >= 10) {
+      [rotulo('nome'), rotulo('nasc')].forEach(l => { if (l) l.style.display = 'none'; });
+      p.className = 'lumi-cad lumi-pausa';
+      p.innerHTML = 'Para este horário, o studio confirma com você direto pelo WhatsApp. É rapidinho! 💛' +
+        '<a class="lumi-pausa-bt" href="' + esc(linkFalarComStudio()) + '" target="_blank" rel="noopener">Chamar o studio no WhatsApp</a>';
+      return;
+    }
     [rotulo('nome'), rotulo('nasc')].forEach(l => { if (l) l.style.display = !mostrar ? 'none' : ''; });
     p.className = 'lumi-cad' + (curto ? ' ok' : '');
     if (fone.length < 10) p.textContent = 'Comece pelo seu WhatsApp. Se você já agendou aqui, não precisa preencher mais nada.';
@@ -800,14 +814,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (fone.length < 10) return;
     if (buscaCad && ultimoFoneBuscado === fone) { if (esperar) await buscaCad; return; }
     ultimoFoneBuscado = fone;
-    const pedido = api('conhecerCliente', { whatsapp: fone }).then(r => !!r.conhecida).catch(() => false);
+    const pedido = api('conhecerCliente', { whatsapp: fone }).then(r => r || {}).catch(() => ({}));
     buscaCad = pedido; desenharCadastro();
-    const conhecida = await pedido;
+    const res = await pedido;
     if (buscaCad !== pedido) return;
     buscaCad = null;
     if (soDig($('fone').value) !== fone) return;   // ela mudou o número enquanto buscava
-    st.conhecida = conhecida;
-    desenharCadastro(); guardarRascunhoLogo();
+    st.conhecida = !!res.conhecida; st.pausada = !!res.pausada;
+    desenharCadastro(); drawSum(); guardarRascunhoLogo();
   }
 
   const CHAVE_FONE = 'lumi_fone';
@@ -833,7 +847,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (st.modo !== 'agendar' || st.step === 3 || st.step === 4 || st.t == null || st.enviando) return;
     const x = { em: Date.now(), step: st.step, date: st.date, t: st.t, sv: st.sv, cupom: st.cupom, desc: st.desc,
       nome: $('nome').value, fone: $('fone').value, nasc: $('nasc').value, lgpd: $('lgpd').checked,
-      conhecida: st.conhecida, forcar: st.forcarDados, dadosOk: st.dadosOk, comprovante: st.comprovante, comprovanteNome: st.comprovanteNome };
+      conhecida: st.conhecida, pausada: !!st.pausada, forcar: st.forcarDados, dadosOk: st.dadosOk, comprovante: st.comprovante, comprovanteNome: st.comprovanteNome };
     try { localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(x)); }
     catch (e) { try { x.comprovante = ''; localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(x)); } catch (e2) { /* sem espaço */ } }
   }
@@ -850,7 +864,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function restaurarRascunho() {
     const x = lerRascunho(); if (!x) return false;
     $('fone').value = x.fone || ''; $('nome').value = x.nome || ''; $('nasc').value = x.nasc || ''; $('lgpd').checked = !!x.lgpd;
-    st.conhecida = x.conhecida === true || x.conhecida === false ? x.conhecida : null; st.forcarDados = !!x.forcar;
+    st.conhecida = x.conhecida === true || x.conhecida === false ? x.conhecida : null; st.forcarDados = !!x.forcar; st.pausada = !!x.pausada;
     if (st.conhecida !== null) ultimoFoneBuscado = soDig(x.fone);
     if (x.cupom && D.config.cupom_ligado) { st.cupom = x.cupom; st.desc = Number(x.desc) || 0; $('cupom').value = x.cupom; $('cupMsg').className = 'ok-msg okm'; $('cupMsg').textContent = 'Cupom aplicado: ' + st.desc + '% de desconto.'; }
     st.comprovante = x.comprovante || ''; st.comprovanteNome = x.comprovanteNome || '';
@@ -917,6 +931,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (st.modo === 'remarcar') return confirmarRemarcacao();
       if (st.step === 0) return show(1);
       if (st.step === 1) return show(2);
+      if (st.step === 2 && st.pausada) { window.open(linkFalarComStudio(), '_blank', 'noopener'); return; }
       if (st.step === 2) return seguirDosDados();
       confirmarAgendamento();
     });
@@ -1055,6 +1070,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // 11. Sinal pelo Mercado Pago (ida e volta)
   // ---------------------------------------------------------------
   const CHAVE_PAG = () => 'lumi_pag_' + SLUG;
+  /** Mensagem pronta e educada para a cliente pausada falar com o studio (com o horário que ela escolheu). */
+  function linkFalarComStudio() {
+    const sv = (D.servicos || []).find(x => x.id === st.sv);
+    let t = 'Oi! Tentei agendar pelo link e não consegui concluir.';
+    if (st.date && st.t != null) t += ' Queria marcar ' + (sv ? sv.nome + ' ' : '') + 'em ' + fmtDia(st.date) + ', às ' + hm(st.t) + '.';
+    t += ' Pode me ajudar? 💛';
+    return 'https://wa.me/' + whatsStudio() + '?text=' + encodeURIComponent(t);
+  }
   function whatsStudio() { const w = soDig(D.estudio.whatsapp); return w.length <= 11 ? '55' + w : w; }
 
   /** Guarda o pagamento em andamento (se ela fechar o Mercado Pago e voltar pelo link, a gente confere). */

@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – painel.js
+ * LUMI AGENDA – painel.js (versão v3.3c, 21/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
@@ -198,6 +198,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     ['vEntrar', 'vSenha', 'vAssist', 'vApp', 'vAtend'].forEach(x => { $(x).hidden = x !== v; });
     if (v === 'vEntrar') { $('esqueciBox').hidden = true; document.querySelector('#vEntrar .auth').hidden = false; }
     $('btAtualizar').hidden = v !== 'vApp';
+    $('btNotif').hidden = v !== 'vApp';
     document.body.classList.toggle('modo-app', v === 'vApp');
     window.scrollTo(0, 0);
   }
@@ -225,6 +226,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function aplicarEstudio() {
     const e = ME.estabelecimento;
+    setTimeout(atualizarSino, 0);
     const nome = e.nome_studio || 'Lumi Agenda';
     $('tNome').textContent = nome;
     $('tSub').textContent = 'Painel · Oi, ' + primeiroNome(e.nome_pessoa) + '!';
@@ -1219,6 +1221,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     desenharAtalhos();
     $('agDia').innerHTML = doDia.length ? doDia.map(a => cartaoAg(a)).join('') : '<div class="empty">' + fechadoOuLivre(dia) + '</div>';
     ligarCartoes($('agDia'), doDia);
+    desenharArtesDoDia(doDia);
     const an = mes.aniversariantes || [];
     if (!pode('aniversariantes')) $('anivs').innerHTML = htmlTrava('aniversariantes', true);
     else $('anivs').innerHTML = an.length ? an.map(c => '<div class="aniv"><div class="d">' + pad(c.dia) + '</div><div><b>' + esc(c.nome) + '</b><span>' + fone(c.whatsapp) + '</span></div>' +
@@ -1460,23 +1463,45 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   $('btSite').onclick = () => desenharMeuSite();
 
-  function desenharMeuSite() {
+  // v3.3c: Meu site com UM botão "Salvar tudo" no fim. Nada vai para o servidor
+  // até ela tocar em salvar: as fotos aparecem na hora (prévia do próprio celular)
+  // e, ao salvar, são enviadas juntas (3 de cada vez) e tudo é gravado de uma vez.
+  let MS = null;
+  function novoRascunhoSite() {
+    const e = ME.estabelecimento, c = ME.config || {};
+    return { modelo: e.modelo || '', cor: e.cor || '', foto: c.foto_profissional || '', fotoNova: '',
+      frase: c.frase_destaque || '', sobre: c.sobre || '', insta: c.instagram || '',
+      gal: (ME.galeria || []).map(g => ({ id_foto: g.id_foto, url: g.url, legenda: g.legenda || '' })), mudou: false };
+  }
+  function lerCamposSite() {
+    if (!MS || !$('msFrase')) return;
+    MS.frase = $('msFrase').value; MS.sobre = $('msSobre').value; MS.insta = $('msInsta').value;
+    document.querySelectorAll('[data-leg]').forEach(i => { const g = MS.gal[+i.dataset.leg]; if (g) g.legenda = i.value; });
+  }
+  function siteMudou() {
+    if (!MS) return false;
+    const o = novoRascunhoSite();
+    return MS.fotoNova || MS.modelo !== o.modelo || MS.cor !== o.cor || MS.foto !== o.foto || MS.frase.trim() !== o.frase || MS.sobre.trim() !== o.sobre ||
+      MS.insta.trim() !== o.insta || JSON.stringify(MS.gal.map(g => [g.url || g.base64.slice(-40), g.legenda.trim()])) !== JSON.stringify(o.gal.map(g => [g.url, g.legenda]));
+  }
+
+  function desenharMeuSite(manter) {
     if (!temSite()) return mostrarTrava('site');
-    // Guarda o que já foi digitado e a posição da tela, para nada se perder ao redesenhar
     const aberto = !!$('msFrase');
-    const rascunho = aberto ? { frase: $('msFrase').value, sobre: $('msSobre').value, insta: $('msInsta').value, rolagem: $('sheetIn').scrollTop, leg: {} } : null;
-    if (aberto) document.querySelectorAll('[data-leg]').forEach(i => { rascunho.leg[i.dataset.url] = i.value; });
-    const e = ME.estabelecimento, c = ME.config || {}, gal = ME.galeria || [], cor = corDoSite();
-    const foto = c.foto_profissional;
-    abrirSheet('<h3>Meu site</h3><p class="hint">O que você muda aqui aparece no seu site na hora.</p>' +
+    if (aberto && manter) lerCamposSite(); else if (!manter || !MS) MS = novoRascunhoSite();
+    const rolagem = aberto ? $('sheetIn').scrollTop : 0;
+    const modelo = MS.modelo, temM = !!NOMES_MODELOS[modelo], pal = PALETAS_SITE[modelo] || [];
+    const cor = pal.find(x => x[0] === MS.cor) || pal[0] || ['', ''];
+    const foto = MS.fotoNova || MS.foto, gal = MS.gal, pend = siteMudou();
+    abrirSheet('<h3>Meu site</h3><p class="hint">Mude o que quiser e toque em <b>Salvar tudo</b> no fim. As fotos aparecem aqui na hora.</p>' +
       '<a class="ms-bt" href="' + esc(ME.link_agendamento) + '" target="_blank" rel="noopener">Ver meu site ↗</a>' +
 
-      '<div class="ms-sec"><h4>Modelo do site</h4><p class="hint" style="margin:0">' + (temModelo() ? 'Você está usando o ' + esc(NOMES_MODELOS[e.modelo]) + '. Pode trocar quando quiser.' : 'Escolha um modelo para o seu site aparecer.') + '</p>' +
-      '<div class="opts" style="margin-top:8px">' + Object.keys(NOMES_MODELOS).map(m => '<div style="display:flex;gap:8px;align-items:stretch"><button type="button" class="opt' + (e.modelo === m ? ' on' : '') + '" style="flex:1" data-modelo="' + m + '">' + NOMES_MODELOS[m] + '<small>' + DESC_MODELOS[m] + '</small></button>' +
+      '<div class="ms-sec"><h4>Modelo do site</h4><p class="hint" style="margin:0">' + (temM ? 'Escolhido: ' + esc(NOMES_MODELOS[modelo]) + '.' : 'Escolha um modelo para o seu site aparecer.') + '</p>' +
+      '<div class="opts" style="margin-top:8px">' + Object.keys(NOMES_MODELOS).map(m => '<div style="display:flex;gap:8px;align-items:stretch"><button type="button" class="opt' + (modelo === m ? ' on' : '') + '" style="flex:1" data-modelo="' + m + '">' + NOMES_MODELOS[m] + '<small>' + DESC_MODELOS[m] + '</small></button>' +
         '<a class="ms-bt" style="min-height:auto" href="' + esc(linkPrevia(m)) + '" target="_blank" rel="noopener">Ver ↗</a></div>').join('') + '</div></div>' +
 
-      (temModelo() ? '<div class="ms-sec"><h4>Cor do site</h4><p class="hint" style="margin:0">' + esc(cor[1]) + '</p><div class="ms-cores">' +
-      paletasDoModelo().map(p => '<button type="button" class="ms-cor' + (p[0] === cor[0] ? ' on' : '') + '" data-cor="' + p[0] + '" title="' + esc(p[1]) + '" aria-label="' + esc(p[1]) + '" style="background:' + fundoCor(p) + '"></button>').join('') + '</div></div>' : '') +
+      (temM ? '<div class="ms-sec"><h4>Cor do site</h4><p class="hint" style="margin:0">' + esc(cor[1]) + '</p><div class="ms-cores">' +
+      pal.map(p => '<button type="button" class="ms-cor' + (p[0] === cor[0] ? ' on' : '') + '" data-cor="' + p[0] + '" title="' + esc(p[1]) + '" aria-label="' + esc(p[1]) + '" style="background:' + fundoCor(p) + '"></button>').join('') + '</div></div>' : '') +
 
       '<div class="ms-sec"><h4>Sua foto</h4><p class="hint" style="margin:0">Aparece no destaque do site. Prefira uma foto de rosto, com boa luz.</p><div class="ms-foto">' +
       '<div class="ph">' + (foto ? '<img src="' + esc(foto) + '" alt="" onerror="lumiTrocarFoto(this)">' : '📷') + '</div>' +
@@ -1484,125 +1509,79 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       (foto ? '<button type="button" class="ms-bt" id="msTirarFoto">Tirar foto</button>' : '') + '</div></div></div>' +
 
       '<div class="ms-sec"><h4>Textos</h4><div class="f" style="margin-top:8px">' +
-      '<label>Frase de destaque (título do site)<input class="inp" id="msFrase" maxlength="70" placeholder="Ex.: Leveza no olhar, *cuidado em cada fio*." value="' + esc(c.frase_destaque || '') + '"></label>' +
+      '<label>Frase de destaque (título do site)<input class="inp" id="msFrase" maxlength="70" placeholder="Ex.: Leveza no olhar, *cuidado em cada fio*." value="' + esc(MS.frase) + '"></label>' +
       '<p class="ms-conta" style="margin:-6px 0 0">Nos modelos Aurora e Editorial, a parte entre *asteriscos* fica em itálico colorido.</p>' +
-      '<label>Sobre você<textarea class="inp" id="msSobre" maxlength="900" placeholder="Uma frase por linha. Ex.: Atendo uma cliente por vez.">' + esc(c.sobre || '') + '</textarea></label>' +
+      '<label>Sobre você<textarea class="inp" id="msSobre" maxlength="900" placeholder="Uma frase por linha. Ex.: Atendo uma cliente por vez.">' + esc(MS.sobre) + '</textarea></label>' +
       '<p class="ms-conta" style="margin:-6px 0 0">Cada linha vira um parágrafo (ou um item, nos modelos Luxo, Moderno, Requinte e Aurora). No Editorial, a primeira linha vira a frase em destaque. Use de 2 a 4 linhas.</p>' +
-      '<label>Instagram<input class="inp" id="msInsta" placeholder="@seustudio" value="' + esc(c.instagram || '') + '"></label>' +
-      '<button type="button" class="go" id="msSalvarTextos">Salvar textos</button></div></div>' +
+      '<label>Instagram<input class="inp" id="msInsta" placeholder="@seustudio" value="' + esc(MS.insta) + '"></label></div></div>' +
 
       '<div class="ms-sec"><h4>Fotos dos trabalhos</h4><p class="hint" style="margin:0">Até ' + MAX_FOTOS + ' fotos. A legenda é opcional (ex.: Volume brasileiro).</p>' +
-      (gal.length ? '<div class="ms-gal">' + gal.map((g, i) => '<div class="ms-it"><div class="ft"><img src="' + esc(g.url) + '" alt="" loading="lazy" onerror="lumiTrocarFoto(this)"><button type="button" data-tirar="' + i + '" aria-label="Tirar esta foto">×</button></div><input data-leg="' + i + '" data-url="' + esc(g.url) + '" maxlength="40" placeholder="Legenda" value="' + esc(g.legenda || '') + '"></div>').join('') + '</div>' : '<div class="empty" style="margin:10px 0">Nenhuma foto ainda.</div>') +
-      '<div class="ms-bts">' + (gal.length < MAX_FOTOS ? '<label class="ms-bt pri">+ Adicionar fotos<input type="file" accept="image/*" multiple id="msGaleria"></label>' : '') +
-      (gal.length ? '<button type="button" class="ms-bt" id="msSalvarLegendas">Salvar legendas</button>' : '') + '</div></div>' +
+      (gal.length ? '<div class="ms-gal">' + gal.map((g, i) => '<div class="ms-it' + (g.base64 ? ' nova' : '') + '"><div class="ft"><img src="' + esc(g.base64 || g.url) + '" alt="" loading="lazy" onerror="lumiTrocarFoto(this)"><button type="button" data-tirar="' + i + '" aria-label="Tirar esta foto">×</button></div><input data-leg="' + i + '" maxlength="40" placeholder="Legenda" value="' + esc(g.legenda || '') + '"></div>').join('') + '</div>' : '<div class="empty" style="margin:10px 0">Nenhuma foto ainda.</div>') +
+      '<div class="ms-bts">' + (gal.length < MAX_FOTOS ? '<label class="ms-bt pri">+ Adicionar fotos<input type="file" accept="image/*" multiple id="msGaleria"></label>' : '') + '</div></div>' +
 
-      '<div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="ms-salvar"><p id="msPend">' + (pend ? 'Você tem mudanças que ainda não foram salvas.' : 'Tudo salvo ✓') + '</p>' +
+      '<button type="button" class="go" id="msSalvarTudo">Salvar tudo</button><button class="lnk" data-fechar>Fechar</button></div>');
 
     const el = $('sheetIn');
-    if (rascunho) {
-      $('msFrase').value = rascunho.frase; $('msSobre').value = rascunho.sobre; $('msInsta').value = rascunho.insta;
-      el.querySelectorAll('[data-leg]').forEach(i => { if (i.dataset.url in rascunho.leg) i.value = rascunho.leg[i.dataset.url]; });
-      el.scrollTop = rascunho.rolagem;
-    }
-    el.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => salvarCorSite(b.dataset.cor));
-    el.querySelectorAll('[data-modelo]').forEach(b => b.onclick = () => salvarModeloSite(b.dataset.modelo));
-    $('msFoto').onchange = ev => { const f = ev.target.files[0]; if (f) enviarFotoPerfil(f); };
-    if ($('msTirarFoto')) $('msTirarFoto').onclick = () => salvarConfigSite({ foto_profissional: '' }, 'Foto retirada.');
-    $('msSalvarTextos').onclick = () => salvarConfigSite({
-      frase_destaque: $('msFrase').value.trim(), sobre: $('msSobre').value.trim(),
-      instagram: $('msInsta').value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/+$/, '')
-    }, 'Textos salvos ✓');
-    if ($('msGaleria')) $('msGaleria').onchange = ev => adicionarFotos(Array.from(ev.target.files || []));
-    if ($('msSalvarLegendas')) $('msSalvarLegendas').onclick = () => salvarGaleriaSite(lerLegendas(ME.galeria || []), 'Legendas salvas ✓');
-    el.querySelectorAll('[data-tirar]').forEach(b => b.onclick = () => {
-      const lista = lerLegendas(ME.galeria || []).filter((_, i) => i !== +b.dataset.tirar);
-      salvarGaleriaSite(lista, 'Foto retirada.');
+    el.scrollTop = rolagem;
+    const marcar = () => { const t = $('msPend'); if (t) { lerCamposSite(); t.textContent = siteMudou() ? 'Você tem mudanças que ainda não foram salvas.' : 'Tudo salvo ✓'; } };
+    el.querySelectorAll('input.inp,textarea,[data-leg]').forEach(i => i.addEventListener('input', marcar));
+    el.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { MS.cor = b.dataset.cor; desenharMeuSite(true); });
+    el.querySelectorAll('[data-modelo]').forEach(b => b.onclick = () => {
+      const cores = PALETAS_SITE[b.dataset.modelo] || [];
+      MS.modelo = b.dataset.modelo; if (!cores.some(p => p[0] === MS.cor)) MS.cor = (cores[0] || [''])[0];
+      desenharMeuSite(true);
     });
-  }
-
-  // Guarda as legendas que já foram digitadas antes de qualquer outra mudança
-  function lerLegendas(lista) {
-    return lista.map((g, i) => { const inp = document.querySelector('[data-leg="' + i + '"]'); return { id_foto: g.id_foto, url: g.url, legenda: inp ? inp.value.trim() : (g.legenda || '') }; });
-  }
-
-  async function salvarModeloSite(modelo) {
-    if (modelo === ME.estabelecimento.modelo) return;
-    const cores = PALETAS_SITE[modelo] || [];
-    const cor = cores.some(p => p[0] === ME.estabelecimento.cor) ? ME.estabelecimento.cor : cores[0][0];
-    carregando(true, 'Trocando o modelo...');
-    try {
-      const r = await api('salvarPerfil', { perfil: { modelo: modelo, cor: cor } });
-      ME.estabelecimento = r.estabelecimento;
-      carregando(false); toast('Seu site agora usa o modelo ' + NOMES_MODELOS[modelo] + ' ✓');
-      desenharMeuSite(); desenharAjustes(); desenharAvisos();
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
-  }
-
-  async function salvarCorSite(cor) {
-    carregando(true, 'Trocando a cor...');
-    try {
-      const r = await api('salvarPerfil', { perfil: { cor: cor } });
-      ME.estabelecimento = r.estabelecimento;
-      carregando(false); toast('Cor do site trocada ✓');
-      desenharMeuSite(); desenharAjustes();
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
-  }
-
-  async function salvarConfigSite(campos, msg) {
-    carregando(true, 'Salvando...');
-    try {
-      const r = await api('salvarConfig', { config: campos });
-      ME.config = r.config;
-      // Os campos salvos passam a mostrar o valor guardado (ex.: link do Instagram vira @nome)
-      if ('frase_destaque' in campos && $('msFrase')) { $('msFrase').value = ME.config.frase_destaque || ''; $('msSobre').value = ME.config.sobre || ''; $('msInsta').value = ME.config.instagram || ''; }
-      carregando(false); toast(msg);
-      desenharMeuSite(); desenharAjustes();
-      return true;
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); return false; }
-  }
-
-  async function salvarGaleriaSite(lista, msg) {
-    carregando(true, 'Salvando...');
-    try {
-      const r = await api('salvarGaleria', { fotos: lista });
-      ME.galeria = r.galeria;
-      carregando(false); if (msg) toast(msg);
-      desenharMeuSite(); desenharAjustes();
-      return true;
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); return false; }
-  }
-
-  async function enviarFotoPerfil(arquivo) {
-    carregando(true, 'Enviando sua foto...');
-    try {
-      const base64 = await reduzirFoto(arquivo, 1400);
-      const r = await api('enviarFoto', { tipo: 'perfil', base64: base64 });
-      carregando(false);
-      await salvarConfigSite({ foto_profissional: r.url }, 'Foto salva ✓');
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
-  }
-
-  async function adicionarFotos(arquivos) {
-    const lista = lerLegendas(ME.galeria || []);
-    const vagas = MAX_FOTOS - lista.length;
-    if (arquivos.length > vagas) toast('Cabem só mais ' + vagas + ' foto(s). As outras ficaram de fora.', 5000);
-    const escolhidas = arquivos.slice(0, Math.max(0, vagas));
-    if (!escolhidas.length) return;
-    let enviadas = 0;
-    try {
-      for (const arq of escolhidas) {
-        carregando(true, 'Enviando foto ' + (enviadas + 1) + ' de ' + escolhidas.length + '...');
-        const base64 = await reduzirFoto(arq, 1600);
-        const r = await api('enviarFoto', { tipo: 'trabalho', base64: base64 });
-        lista.push({ url: r.url, legenda: '' });
-        enviadas++;
+    $('msFoto').onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      try { MS.fotoNova = await reduzirFoto(f, 1400); desenharMeuSite(true); } catch (e) { toast(e.message, 5000); }
+    };
+    if ($('msTirarFoto')) $('msTirarFoto').onclick = () => { MS.fotoNova = ''; MS.foto = ''; desenharMeuSite(true); };
+    if ($('msGaleria')) $('msGaleria').onchange = async ev => {
+      lerCamposSite();
+      const arqs = Array.from(ev.target.files || []), vagas = MAX_FOTOS - MS.gal.length;
+      if (arqs.length > vagas) toast('Cabem só mais ' + vagas + ' foto(s). As outras ficaram de fora.', 5000);
+      for (const a of arqs.slice(0, Math.max(0, vagas))) {
+        try { MS.gal.push({ base64: await reduzirFoto(a, 1600), legenda: '' }); } catch (e) { toast(e.message, 5000); }
       }
-    } catch (e) {
+      desenharMeuSite(true);
+    };
+    el.querySelectorAll('[data-tirar]').forEach(b => b.onclick = () => { lerCamposSite(); MS.gal.splice(+b.dataset.tirar, 1); desenharMeuSite(true); });
+    $('msSalvarTudo').onclick = salvarTudoSite;
+  }
+
+  /** Envia as fotos novas (3 de cada vez) e grava modelo, cor, textos e galeria de uma vez. */
+  async function salvarTudoSite() {
+    lerCamposSite();
+    if (!siteMudou()) { toast('Tudo salvo ✓'); return; }
+    const e = ME.estabelecimento, novas = MS.gal.filter(g => g.base64);
+    const total = novas.length + (MS.fotoNova ? 1 : 0);
+    let feitas = 0;
+    const passo = () => carregando(true, total ? 'Enviando as fotos (' + feitas + ' de ' + total + ')...' : 'Salvando...');
+    passo();
+    try {
+      const tarefas = [];
+      if (MS.fotoNova) tarefas.push(async () => { const r = await api('enviarFoto', { tipo: 'perfil', base64: MS.fotoNova }); MS.foto = r.url; MS.fotoNova = ''; feitas++; passo(); });
+      novas.forEach(g => tarefas.push(async () => { const r = await api('enviarFoto', { tipo: 'trabalho', base64: g.base64 }); g.url = r.url; delete g.base64; feitas++; passo(); }));
+      let k = 0;
+      await Promise.all([0, 1, 2].map(async () => { while (k < tarefas.length) { const t = tarefas[k++]; await t(); } }));
+      carregando(true, 'Salvando...');
+      if (MS.modelo !== (e.modelo || '') || MS.cor !== (e.cor || '')) {
+        const r = await api('salvarPerfil', { perfil: { modelo: MS.modelo, cor: MS.cor } });
+        ME.estabelecimento = r.estabelecimento;
+      }
+      const rc = await api('salvarConfig', { config: { foto_profissional: MS.foto, frase_destaque: MS.frase.trim(), sobre: MS.sobre.trim(),
+        instagram: MS.insta.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/+$/, '') } });
+      ME.config = rc.config;
+      const rg = await api('salvarGaleria', { fotos: MS.gal.map(g => ({ id_foto: g.id_foto, url: g.url, legenda: (g.legenda || '').trim() })) });
+      ME.galeria = rg.galeria;
+      carregando(false); toast('Tudo salvo ✓ Seu site já está atualizado.');
+      MS = null; desenharMeuSite(); desenharAjustes(); desenharAvisos();
+    } catch (er) {
       carregando(false);
-      if (e.tipo !== 'sessao') toast(e.message, 5000);
-      if (!enviadas) return;
+      if (er.tipo !== 'sessao') toast(er.message + ' O que já foi enviado continua aqui: toque em Salvar tudo de novo.', 6000);
+      desenharMeuSite(true);
     }
-    await salvarGaleriaSite(lista, enviadas === 1 ? 'Foto adicionada ✓' : enviadas + ' fotos adicionadas ✓');
   }
 
   /** Diminui a foto no próprio celular antes de enviar (fica leve e rápida no site). */
@@ -1742,7 +1721,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<h3>' + esc(a.cliente_nome) + '</h3><p>' + esc(a.servico_nome) + '</p>' +
       (num(a.cliente_faltas) ? '<span class="falta">já faltou ' + num(a.cliente_faltas) + 'x</span>' : '') + '</div>' +
       '<div class="at-sec"><div id="atFicha"><span class="hint" style="margin:0;font-size:14px">Carregando a ficha...</span></div>' + botaoAnamneseAt(a) + '</div>' +
-      '<div class="at-sec"><div class="fotos">' + tile('antes', 'Antes') + tile('depois', 'Depois') + '</div>' +
+      '<div class="at-sec"><p class="at-dica">📸 ' + dicaFotos(f) + '</p><div class="fotos">' + tile('antes', 'Antes') + tile('depois', 'Depois') + '</div>' +
       ((f.antes || a.foto_antes) && (f.depois || a.foto_depois) ? '<button class="btn" data-montagem style="width:100%;margin-top:10px">Criar story do antes e depois</button>' : '') + '</div>' +
       '<div class="at-sec at-val"><div><span>Valor do serviço</span><b>' + brl(a.valor_final) + '</b></div>' +
       (sinal ? '<div><span>Sinal pago</span><b>− ' + brl(sinal) + (a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '') + '</b></div>' : '') +
@@ -1802,11 +1781,23 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } catch (e) { if ($('atFicha')) $('atFicha').innerHTML = ''; }
   }
 
+  // v3.3c: as duas fotos do mesmo jeito (em pé com em pé, deitada com deitada) para a arte ficar certinha
+  const nomeOri = o => o === 'retrato' ? 'em pé (retrato)' : 'deitada (paisagem)';
+  function dicaFotos(f) {
+    const o = f.antes_or || f.depois_or;
+    if (f.antes_or && f.depois_or && f.antes_or !== f.depois_or) return '<b>Atenção:</b> uma foto está ' + nomeOri(f.antes_or) + ' e a outra ' + nomeOri(f.depois_or) + '. Tire de novo do mesmo jeito para a arte ficar perfeita.';
+    if (o) return 'A primeira foto ficou ' + nomeOri(o) + '. Tire a outra <b>do mesmo jeito</b>, no mesmo lugar e com a mesma luz.';
+    return 'Tire as duas fotos <b>do mesmo jeito</b>: as duas em pé (retrato) ou as duas deitadas (paisagem), no mesmo lugar e com a mesma luz.';
+  }
+  const orientacao = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth > i.naturalHeight ? 'paisagem' : 'retrato'); i.onerror = () => ok(''); i.src = src; });
+
   async function enviarFotoAt(a, tipo, arquivo) {
     const f = AT.fotos[a.id_agendamento];
     try {
       const b64 = await reduzirFoto(arquivo, 1200);
-      f[tipo] = b64; desenharAt();
+      f[tipo] = b64; f[tipo + '_or'] = await orientacao(b64); desenharAt();
+      const outro = tipo === 'antes' ? 'depois' : 'antes';
+      if (f[outro + '_or'] && f[outro + '_or'] !== f[tipo + '_or']) toast('A foto de ' + tipo + ' ficou ' + nomeOri(f[tipo + '_or']) + ' e a de ' + outro + ' ' + nomeOri(f[outro + '_or']) + '. Para a arte ficar perfeita, tire as duas do mesmo jeito.', 7000);
       carregando(true, 'Salvando a foto...');
       const r = await api('fotoAtendimento', { id_agendamento: a.id_agendamento, tipo: tipo, base64: b64 });
       a['foto_' + tipo] = r.id_arquivo;
@@ -3194,6 +3185,146 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }
   }
 
+  // ---------- 15.5 Artes do dia (antes e depois de quem já foi atendida) ----------
+  /** Clientes finalizadas no dia que têm as duas fotos. Cada uma baixa a sua arte; "Baixar todas" baixa uma por uma (sem zip). */
+  function desenharArtesDoDia(doDia) {
+    const lista = doDia.filter(a => a.status === 'concluido' && a.foto_antes && a.foto_depois)
+      .sort((a, b) => paraMin(a.hora) - paraMin(b.hora));
+    $('artesDiaBox').hidden = !lista.length;
+    $('adTodas').hidden = lista.length < 2;
+    if (!lista.length) { $('artesDia').innerHTML = ''; return; }
+    $('artesDia').innerHTML = lista.map(a => '<div class="adia"><div class="h">' + esc(a.hora) + '</div>' +
+      '<div><b>' + esc(a.cliente_nome) + '</b><span>' + esc(a.servico_nome) + ' · <button type="button" class="lnk" data-ver="' + esc(a.id_agendamento) + '" style="min-height:auto;padding:0;font-size:13px">ver</button></span></div>' +
+      '<button type="button" data-baixa="' + esc(a.id_agendamento) + '">Baixar</button></div>').join('');
+    const achar = id => lista.find(a => a.id_agendamento === id);
+    $('artesDia').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => montagemAntesDepois(achar(b.dataset.ver)));
+    $('artesDia').querySelectorAll('[data-baixa]').forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Gerando...';
+      try { baixarArquivo(await arquivoAntesDepois(achar(b.dataset.baixa))); b.textContent = 'Baixada ✓'; b.classList.add('ok'); }
+      catch (e) { if (e.tipo !== 'sessao') toast('Não consegui gerar essa arte. ' + (e.message || ''), 5000); b.textContent = 'Baixar'; }
+      b.disabled = false;
+    });
+    $('adTodas').onclick = () => baixarTodasArtes(lista);
+  }
+
+  /** Gera a arte de antes e depois (story) de um atendimento e devolve o arquivo .jpg. */
+  async function arquivoAntesDepois(a, formato) {
+    const f = AT.fotos[a.id_agendamento] || (AT.fotos[a.id_agendamento] = {});
+    for (const t of ['antes', 'depois']) if (!f[t]) f[t] = (await api('verFoto', { id_arquivo: a['foto_' + t] })).foto;
+    const carregar = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; });
+    const imgs = await Promise.all([carregar(f.antes), carregar(f.depois)]);
+    try { await Promise.all(['800 64px Outfit', '700 46px Outfit', '600 30px Inter', '500 30px Inter'].map(x => document.fonts.load(x))); } catch (e) { /* usa a letra padrão */ }
+    if (pode('moldura')) await carregarFontesArte();
+    const antes = { a: AD.a, imgs: AD.imgs, formato: AD.formato };
+    AD.a = a; AD.imgs = imgs; AD.formato = formato || 'story';
+    const cv = pintarAD();
+    AD.a = antes.a; AD.imgs = antes.imgs; AD.formato = antes.formato;
+    const nome = 'antes-depois-' + String(a.cliente_nome || 'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') +
+      '-' + String(a.hora || '').replace(':', 'h') + '.jpg';
+    return await new Promise(ok => cv.toBlob(b => ok(new File([b], nome, { type: 'image/jpeg' })), 'image/jpeg', .92));
+  }
+  function baixarArquivo(f) {
+    const x = document.createElement('a');
+    x.href = URL.createObjectURL(f); x.download = f.name; document.body.appendChild(x); x.click(); x.remove();
+    setTimeout(() => URL.revokeObjectURL(x.href), 8000);
+  }
+  async function baixarTodasArtes(lista) {
+    const bt = $('adTodas'); bt.disabled = true;
+    const arquivos = [];
+    try {
+      for (let i = 0; i < lista.length; i++) {
+        carregando(true, 'Gerando arte ' + (i + 1) + ' de ' + lista.length + '...');
+        arquivos.push(await arquivoAntesDepois(lista[i]));
+      }
+      carregando(false);
+      // No celular: abre o "Salvar imagens" com todas de uma vez. No computador: baixa uma por uma.
+      const celular = matchMedia('(pointer:coarse)').matches;
+      if (celular && navigator.canShare && navigator.canShare({ files: arquivos })) {
+        try { await navigator.share({ files: arquivos, title: 'Artes do dia' }); } catch (e) { /* cancelou */ }
+      } else {
+        for (const f of arquivos) { baixarArquivo(f); await new Promise(ok => setTimeout(ok, 700)); }
+        toast(arquivos.length + ' artes baixadas ✓');
+      }
+      $('artesDia').querySelectorAll('[data-baixa]').forEach(b => { b.textContent = 'Baixada ✓'; b.classList.add('ok'); });
+    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast('Não consegui gerar as artes. ' + (e.message || ''), 5000); }
+    bt.disabled = false;
+  }
+
+  // ---------- 15.6 Central de notificações ----------
+  // Agendamentos, cancelamentos e remarcações das clientes. No cancelamento (e no horário antigo da
+  // remarcação) dá para criar a arte do horário vago na hora, enquanto ele continua livre.
+  const NT = { lista: null, filtro: 'todas' };
+  const chaveVisto = () => 'lumi_notif_visto_' + ME.estabelecimento.id_estabelecimento;
+  function vistoEm() { try { return localStorage.getItem(chaveVisto()) || ''; } catch (e) { return ''; } }
+  function marcarVisto(t) { try { localStorage.setItem(chaveVisto(), t); } catch (e) { /* tudo bem */ } }
+  function pintarSino(n) {
+    const txt = n > 9 ? '9+' : String(n || '');
+    ['notifBdg', 'sNotifBdg'].forEach(id => { const b = $(id); if (b) { b.hidden = !n; b.textContent = txt; } });
+  }
+  async function atualizarSino() {
+    if (!ME || !ME.estabelecimento) return;
+    const ult = ME.ultima_notificacao || '', visto = vistoEm();
+    if (!visto && ult) { marcarVisto(ult); pintarSino(0); return; } // primeiro uso: começa do zero
+    if (!ult || ult <= visto) { pintarSino(0); return; }
+    try {
+      NT.lista = (await api('notificacoes', {})).notificacoes || [];
+      pintarSino(NT.lista.filter(n => n.criado_em > visto).length);
+    } catch (e) { pintarSino(1); }
+  }
+  const NT_TIPO = {
+    novo: { q: 'a', ic: '📅', nome: 'Agendou' }, sinal: { q: 'a', ic: '💸', nome: 'Agendou e pagou o sinal' },
+    cancelou: { q: 'c', ic: '✖️', nome: 'Cancelou' }, remarcou: { q: 'r', ic: '🔁', nome: 'Remarcou' },
+    confirmou: { q: 'a', ic: '✅', nome: 'Confirmou presença' }
+  };
+  function quandoNotif(t) {
+    const d = String(t).slice(0, 10), h = String(t).slice(11, 16);
+    return (d === hoje() ? 'Hoje' : d === somaDias(hoje(), -1) ? 'Ontem' : fmtDM(d)) + ' às ' + h;
+  }
+  async function abrirNotificacoes() {
+    abrirSheet('<h3>Notificações</h3><div class="empty" style="margin-top:12px">Carregando...</div>');
+    try { NT.lista = (await api('notificacoes', {})).notificacoes || []; }
+    catch (e) { if (e.tipo !== 'sessao') abrirSheet('<h3>Notificações</h3><p class="err">' + esc(e.message || 'Sem conexão.') + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
+    const visto = vistoEm();
+    desenharNotificacoes(visto);
+    marcarVisto(NT.lista.length ? NT.lista[0].criado_em : (ME.ultima_notificacao || visto));
+    if (ME.ultima_notificacao && ME.ultima_notificacao > vistoEm()) marcarVisto(ME.ultima_notificacao);
+    pintarSino(0);
+  }
+  function desenharNotificacoes(visto) {
+    const f = NT.filtro;
+    const grupo = n => n.tipo === 'cancelou' ? 'cancelou' : n.tipo === 'remarcou' ? 'remarcou' : 'agendou';
+    const lista = NT.lista.filter(n => f === 'todas' || grupo(n) === f);
+    const chip = (v, txt) => '<button type="button" class="opt' + (f === v ? ' on' : '') + '" data-nf="' + v + '">' + txt + '</button>';
+    const item = n => {
+      const t = NT_TIPO[n.tipo] || NT_TIPO.novo;
+      let vago = '';
+      if (n.vago_data) {
+        vago = n.vago_livre && pode('marketing_artes')
+          ? '<span class="vg" data-vago="' + esc(n.id_notificacao) + '">🖼️ Criar arte do horário vago</span>'
+          : n.vago_livre ? '' : '<span class="vg off">' + (n.vago_data + ' ' + n.vago_hora < agoraHM() ? 'Esse horário já passou' : 'Horário já foi preenchido 🎉') + '</span>';
+      }
+      const det = n.tipo === 'remarcou' && n.vago_data
+        ? 'De ' + fmtDM(n.vago_data) + ' às ' + n.vago_hora + ' para ' + fmtDM(n.data) + ' às ' + n.hora
+        : n.servico_nome + ' · ' + fmtDM(n.data) + ' às ' + n.hora;
+      return '<div class="nt' + (visto && n.criado_em > visto ? ' nova' : '') + '"><span class="q ' + t.q + '">' + t.ic + '</span><div>' +
+        '<b>' + esc(n.cliente_nome || 'Cliente') + ' · ' + esc(t.nome) + '</b><span>' + esc(det) + '</span>' +
+        (n.tipo === 'remarcou' ? '<span>' + esc(n.servico_nome) + '</span>' : '') +
+        vago + '<small>' + esc(quandoNotif(n.criado_em)) + '</small></div></div>';
+    };
+    abrirSheet('<h3>Notificações</h3><p class="hint">Agendamentos, cancelamentos e remarcações dos últimos 45 dias. Quando um horário vaga, crie a arte e poste na hora.</p>' +
+      '<div class="nt-filtro">' + chip('todas', 'Todas') + chip('agendou', 'Agendamentos') + chip('cancelou', 'Cancelamentos') + chip('remarcou', 'Remarcações') + '</div>' +
+      '<div class="nt-lista">' + (lista.length ? lista.map(item).join('') : '<div class="empty">Nada por aqui ainda.</div>') + '</div>' +
+      '<div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
+    sheetBotoes('[data-nf]', b => { NT.filtro = b.dataset.nf; desenharNotificacoes(visto); });
+    sheetBotoes('[data-vago]', b => {
+      const n = NT.lista.find(x => x.id_notificacao === b.dataset.vago);
+      if (n) abrirArte('vago', { dia: n.vago_data, hora: n.vago_hora, servico: n.servico_nome, fixo: true });
+    });
+  }
+  function agoraHM() { const d = new Date(); return hoje() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  $('btNotif').addEventListener('click', abrirNotificacoes);
+  $('sNotif').addEventListener('click', abrirNotificacoes);
+
   // ---------- 15.4 Story do antes e depois (Instagram e status do WhatsApp) ----------
   const AD = { a: null, formato: 'story', estilo: 'lado', imgs: null, canvas: null };
 
@@ -3824,7 +3955,6 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="mk-grid">' +
       cartao('semana', IC('semana'), 'Semana iniciada', 'Horários livres da semana para postar na segunda', 'marketing_artes') +
       cartao('livres', IC('livres'), 'Horários livres', 'Os horários de um dia', 'marketing_artes') +
-      cartao('vago', IC('vago'), 'Horário vago', 'Vagou? Poste na hora', 'marketing_artes') +
       cartao('promo', IC('promo'), 'Promoção da data', 'Desconto com a data do mês', 'marketing_artes') +
       cartao('aniv', IC('aniv'), 'Aniversariante', 'Parabéns para a cliente', 'marketing_artes') +
       cartao('ad', IC('ad'), 'Antes e depois', 'Moldura no estilo do seu site', 'moldura') +
@@ -3900,7 +4030,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     abrirSheet('<h3>' + esc(TITULO_ARTE[tipo]) + '</h3><div class="empty" style="margin-top:12px">Preparando a arte...</div>');
     try {
       await carregarFontesArte();
-      if (tipo === 'semana' || tipo === 'livres' || tipo === 'vago') {
+      if (tipo === 'semana' || tipo === 'livres' || (tipo === 'vago' && !MK.dados.fixo)) {
         const lv = await buscarLivres(tipo !== 'semana');
         MK.dados.livres = lv;
         if (!lv.length && tipo !== 'vago') { abrirSheet('<h3>' + esc(TITULO_ARTE[tipo]) + '</h3><p class="hint">Sua agenda não tem horários livres nos próximos dias. 🎉</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
@@ -3930,8 +4060,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     MK.canvas = pintarArte(t, d, MK.formato);
     const chip = (attr, v, txt, on) => '<button type="button" class="opt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(v) + '">' + txt + '</button>';
     let extra = '';
-    if (t === 'livres' || t === 'vago') extra += '<div class="chips" style="margin:0 0 10px">' + d.livres.slice(0, 10).map(x => chip('data-dia', x.data, nomeDiaCurto(x.data), d.dia === x.data)).join('') + '</div>';
-    if (t === 'vago') { const dd = d.livres.find(x => x.data === d.dia); extra += '<div class="f" style="margin-bottom:10px"><label>Horário<select class="inp" id="arHora">' + (dd ? dd.livres : []).map(m => '<option' + (hmS(m) === d.hora ? ' selected' : '') + '>' + hmS(m) + '</option>').join('') + (dd && dd.livres.some(m => hmS(m) === d.hora) ? '' : '<option selected>' + esc(d.hora) + '</option>') + '</select></label></div>'; }
+    if (t === 'vago' && d.fixo) extra += '<p class="hint" style="margin:0 0 10px">Horário que vagou: <b>' + esc(nomeDiaCurto(d.dia)) + ' às ' + esc(d.hora) + '</b>' + (d.servico ? ' · ' + esc(d.servico) : '') + '</p>';
+    else if (t === 'livres' || t === 'vago') extra += '<div class="chips" style="margin:0 0 10px">' + d.livres.slice(0, 10).map(x => chip('data-dia', x.data, nomeDiaCurto(x.data), d.dia === x.data)).join('') + '</div>';
+    if (t === 'vago' && !d.fixo) { const dd = d.livres.find(x => x.data === d.dia); extra += '<div class="f" style="margin-bottom:10px"><label>Horário<select class="inp" id="arHora">' + (dd ? dd.livres : []).map(m => '<option' + (hmS(m) === d.hora ? ' selected' : '') + '>' + hmS(m) + '</option>').join('') + (dd && dd.livres.some(m => hmS(m) === d.hora) ? '' : '<option selected>' + esc(d.hora) + '</option>') + '</select></label></div>'; }
     if (t === 'promo') extra += '<div class="f" style="margin-bottom:10px"><label>Título<input class="inp" id="arTit" maxlength="28" value="' + esc(d.titulo) + '"></label>' +
       '<div class="f g2"><label>Desconto (%)<input class="inp" id="arPct" type="number" min="0" max="90" value="' + esc(d.pct) + '"></label><label>Válido até<input class="inp" id="arAte" type="date" value="' + esc(d.ate) + '"></label></div>' +
       '<label>Serviço (opcional)<select class="inp" id="arSv"><option value="">Todos os serviços</option>' + (ME.servicos || []).filter(s => sim(s.ativo)).map(s => '<option' + (s.nome === d.servico ? ' selected' : '') + '>' + esc(s.nome) + '</option>').join('') + '</select></label></div>';
@@ -3956,8 +4087,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function abrirVagoDoAviso(v) {
     if (!pode('marketing_artes')) return;
     let hora = '', dia = /^\d{4}-\d{2}-\d{2}$/.test(v.dia) ? v.dia : hoje();
-    try { const ag = (await semanaDe(segundaDe(dia))).find(a => a.id_agendamento === v.id); if (ag) { hora = ag.hora; dia = ag.data; } } catch (e) { /* abre sem a hora */ }
-    abrirArte('vago', { dia: dia, hora: hora });
+    let servico = '';
+    try { const ag = (await semanaDe(segundaDe(dia))).find(a => a.id_agendamento === v.id); if (ag) { hora = ag.hora; dia = ag.data; servico = ag.servico_nome; } } catch (e) { /* abre sem a hora */ }
+    abrirArte('vago', { dia: dia, hora: hora, servico: servico, fixo: !!hora });
   }
   /** Antes e depois com fotos do celular (sem precisar do atendimento). */
   function abrirAntesDepoisAvulso() {
@@ -4059,6 +4191,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function pintarArte(tipo, d, formato) {
     const story = formato !== 'feed', W = 1080, H = story ? 1920 : 1350;
     const A = telaArte(W, H), { T, F, txt, caber, ajustar, caixa } = A;
+    if (tipo === 'vago') return arteVago(A, d, W, H, story);
+    if (tipo === 'promo') return artePromo(A, d, W, H, story);
+    if (tipo === 'aniv') return arteAniv(A, d, W, H, story);
+    if (tipo === 'semana') return arteSemana(A, d, W, H, story);
     const nome = ME.estabelecimento.nome_studio;
     const k = story ? 1 : .78;   // no feed tudo fica um pouco menor
     let y = story ? 190 : 150;
@@ -4070,6 +4206,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     };
     if (tipo === 'semana') {
       titulo('Semana iniciada', 'horários abertos');
+      if (d.livres.length) { const ini = d.livres[0].data, fimS = d.livres[Math.min(d.livres.length, story ? 6 : 4) - 1].data;
+        A.g.save(); espacado(A, (fmtDM(ini) + '  a  ' + fmtDM(fimS)).toUpperCase(), W / 2, y + 26, F('caps', 28), T.suave, 6); A.g.restore(); y += 50; }
       y += 30;
       const lista = d.livres.slice(0, story ? 6 : 4), maxPorDia = lista.length <= 3 ? 10 : 5, fim = H - (story ? 340 : 230);
       lista.forEach(dd => {
@@ -4083,41 +4221,183 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       y += 50;
       const w2 = 270, h2 = 100, porLinha = 3, x0 = (W - (porLinha * w2 + 2 * 26)) / 2;
       chipsArte(A, dd.livres, x0, y, W - 2 * x0, story ? 15 : 9, w2, h2, 50);
-    } else if (tipo === 'vago') {
-      titulo('Horário vago', 'corre que é seu');
-      y += story ? 120 : 60;
-      const quando = d.dia === hoje() ? 'HOJE' : d.dia === somaDias(hoje(), 1) ? 'AMANHÃ' : (NOMES_DIAS[diaDaSemana(d.dia)] + ' ' + d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7)).toUpperCase();
-      txt(quando, W / 2, y, F('caps', 54), T.suave); y += story ? 230 : 190;
-      txt(d.hora || '', W / 2, y, F('tit', story ? 260 : 220), T.claro ? T.destaque : T.destaque);
-      y += story ? 130 : 100;
-      txt('Mande uma mensagem e garanta o seu horário', W / 2, y, ajustar('Mande uma mensagem e garanta o seu horário', 'txt', 40, 900), T.tinta);
-    } else if (tipo === 'promo') {
-      titulo(d.titulo, d.pct ? 'presente especial' : 'agenda especial');
-      y += story ? 170 : 110;
-      if (d.pct) {
-        const r = story ? 230 : 180;
-        g0(A, W / 2, y + r * .55, r);
-        txt(d.pct + '%', W / 2, y + r * .55 + 40, F('tit', story ? 150 : 120), luz(T.claro ? T.destaque : T.destaque) > .5 ? '#1d1b22' : '#ffffff');
-        txt('OFF', W / 2, y + r * .55 + (story ? 120 : 100), F('caps', 44), luz(T.destaque) > .5 ? '#1d1b22' : '#ffffff');
-        y += r * 2 + (story ? 60 : 30);
-      }
-      txt(caber(d.servico ? 'em ' + d.servico : 'em todos os serviços', F('forte', 46), 900), W / 2, y, F('forte', 46), T.tinta); y += 70;
-      if (d.ate) txt('válido até ' + fmtDM(d.ate), W / 2, y, F('txt', 38), T.suave);
-    } else if (tipo === 'aniv') {
-      y += story ? 80 : 20;
-      txt('Feliz', W / 2, y, F('tit', Math.round(130 * k)), T.tinta); y += Math.round(130 * k);
-      txt('aniversário', W / 2, y, ajustar('aniversário', 'tit', Math.round(130 * k), 920), T.tinta); y += Math.round(170 * k);
-      txt(d.nome, W / 2, y, ajustar(d.nome, 'scr', Math.round(150 * k), 900), T.destaque); y += story ? 150 : 100;
-      ['Que o seu novo ano seja leve,', 'lindo e cheio de motivos para sorrir.', 'Com carinho, ' + nome + ' 💛'].forEach(l => { txt(caber(l, F('txt', 40), 900), W / 2, y, F('txt', 40), T.suave); y += 60; });
-      // Confete simples
-      const cores = [T.destaque, T.destaque2 || T.tinta, T.suave];
-      for (let i = 0; i < 40; i++) { A.g.globalAlpha = .55; A.g.fillStyle = cores[i % 3]; const x = (i * 263) % W, yy = 60 + (i * 137) % (story ? 520 : 360); A.g.beginPath(); A.g.arc(x, yy, 6 + i % 5, 0, 7); A.g.fill(); }
-      A.g.globalAlpha = 1;
-      return A.cv;
     }
     rodapeArte(A, W, H, story);
     return A.cv;
   }
+
+  // ---------- 16.8b v3.3c: artes refeitas (horário vago, promoção e aniversariante) ----------
+  // Mesma regra de todas: letras e cores do modelo do site da dona, margens largas,
+  // um título forte, um detalhe em letra cursiva e enfeites finos (nada de bolinhas).
+  function espacado(A, t, x, y, font, cor, sp, alinhar) {
+    const g = A.g; g.font = font; g.fillStyle = cor; g.textAlign = 'left';
+    const letras = [...String(t)], larg = letras.reduce((s, c) => s + g.measureText(c).width, 0) + sp * (letras.length - 1);
+    let cx = alinhar === 'left' ? x : x - larg / 2;
+    letras.forEach(c => { g.fillText(c, cx, y); cx += g.measureText(c).width + sp; });
+    return larg;
+  }
+  function brilho(A, x, y, r, cor, alfa) {
+    const g = A.g; g.save(); g.globalAlpha = alfa == null ? 1 : alfa; g.fillStyle = cor; g.beginPath();
+    g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r);
+    g.fill(); g.restore();
+  }
+  function ornamento(A, cx, y, larg, cor) {
+    const g = A.g; g.save(); g.strokeStyle = cor; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx - larg / 2, y); g.lineTo(cx - 22, y); g.moveTo(cx + 22, y); g.lineTo(cx + larg / 2, y); g.stroke();
+    g.restore(); brilho(A, cx, y, 13, cor);
+  }
+  function brilhoSuave(A, x, y, r, cor, alfa) {
+    const g = A.g, rg = g.createRadialGradient(x, y, 0, x, y, r);
+    const hex = Math.round((alfa || .25) * 255).toString(16).padStart(2, '0');
+    rg.addColorStop(0, (/^#[0-9a-f]{6}$/i.test(cor) ? cor : '#ffffff') + hex); rg.addColorStop(1, (/^#[0-9a-f]{6}$/i.test(cor) ? cor : '#ffffff') + '00');
+    g.fillStyle = rg; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  function linhasDe(A, t, font, max) {
+    const g = A.g; g.font = font; const out = []; let l = '';
+    String(t).split(/\s+/).forEach(p => { const tt = l ? l + ' ' + p : p; if (g.measureText(tt).width > max && l) { out.push(l); l = p; } else l = tt; });
+    if (l) out.push(l); return out;
+  }
+  /** Cartão central com borda dupla na cor de destaque (o "ingresso" das artes). */
+  function cartaoArte(A, x, y, w, h) {
+    const { g, T, caixa } = A, r = T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' ? 6 : Math.min(48, T.canto + 12);
+    g.save(); g.shadowColor = 'rgba(0,0,0,' + (T.claro ? .10 : .35) + ')'; g.shadowBlur = 50; g.shadowOffsetY = 18;
+    caixa(x, y, w, h, r, T.claro ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.055)'); g.restore();
+    caixa(x, y, w, h, r, null, T.destaque, 2.5);
+    g.save(); g.globalAlpha = .45; caixa(x + 16, y + 16, w - 32, h - 32, Math.max(0, r - 12), null, T.destaque, 1.5); g.restore();
+  }
+  const corSobre = c => luz(c) > .55 ? '#1d1b22' : '#ffffff';
+  function topoArte(A, W, y) {
+    const nome = ME.estabelecimento.nome_studio, { T, F } = A;
+    let nm = nome.toUpperCase(), px = 30; A.g.font = F('caps', px);
+    while (A.g.measureText(nm).width + nm.length * 7 > 860 && px > 20) { px -= 2; A.g.font = F('caps', px); }
+    espacado(A, nm, W / 2, y, F('caps', px), T.claro ? T.tinta : T.tinta, 7);
+  }
+  function quandoArte(dia) {
+    if (dia === hoje()) return 'Hoje';
+    if (dia === somaDias(hoje(), 1)) return 'Amanhã';
+    const n = NOMES_DIAS[diaDaSemana(dia)]; return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+
+  // Posição vertical: tudo é pensado no story (1920 de altura) e encolhe para o feed (1350)
+  const Yp = (story, v) => story ? v : Math.round(130 + (v - 200) * .7);
+
+  function arteVago(A, d, W, H, story) {
+    const { T, F, txt, caber, ajustar, caixa } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
+    brilhoSuave(A, W * .5, Y(900), story ? 700 : 520, T.destaque, T.claro ? .18 : .22);
+    topoArte(A, W, Y(205));
+    const et = 'HORÁRIO VAGO', lw = espacadoLarg(A, et, F('caps', 30), 8) + 84;
+    caixa(W / 2 - lw / 2, Y(330) - 50, lw, 74, T.modelo === 'editorial' ? 0 : 37, T.destaque);
+    espacado(A, et, W / 2, Y(330), F('caps', 30), corSobre(T.destaque), 8);
+    txt('acabou de abrir', W / 2, Y(470), ajustar('acabou de abrir', 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 140 : 112) * k), 900), T.destaque);
+    const cx = 100, cw = W - 200, cy = Y(560), ch = Y(1400) - cy;
+    cartaoArte(A, cx, cy, cw, ch);
+    espacado(A, (quandoArte(d.dia) + '  ·  ' + fmtDM(d.dia)).toUpperCase(), W / 2, cy + Y(360) - Y(200), F('caps', Math.round(40 * k)), T.suave, 7);
+    const hora = d.hora || '';
+    txt(hora, W / 2, cy + Y(700) - Y(200), ajustar(hora, 'tit', Math.round(320 * k), cw - 140), T.tinta);
+    ornamento(A, W / 2, cy + Y(830) - Y(200), 360, T.destaque);
+    const sv = d.servico ? 'Perfeito para ' + d.servico : 'Um horário especial para você';
+    txt(sv, W / 2, cy + Y(935) - Y(200), ajustar(sv, 'forte', Math.round(44 * k), cw - 120), T.tinta);
+    [[cx + 40, cy - 30, 24], [cx + cw - 34, cy + ch + 34, 20], [W - 110, Y(420), 14], [120, Y(500), 11], [W - 80, cy + ch * .5, 9]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
+    const ch2 = 'Mande uma mensagem e garanta o seu horário';
+    txt(ch2, W / 2, Y(1500), ajustar(ch2, 'txt', Math.round(38 * k), 880), T.suave);
+    rodapeArte(A, W, H, story);
+    return A.cv;
+  }
+  function espacadoLarg(A, t, font, sp) { const g = A.g; g.font = font; const l = [...String(t)]; return l.reduce((s, c) => s + g.measureText(c).width, 0) + sp * (l.length - 1); }
+
+  function artePromo(A, d, W, H, story) {
+    const { T, F, txt, caber, ajustar } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
+    brilhoSuave(A, W * .5, Y(950), story ? 720 : 540, T.destaque, T.claro ? .16 : .22);
+    topoArte(A, W, Y(205));
+    const tit = String(d.titulo || 'Promoção');
+    txt(tit, W / 2, Y(400), ajustar(tit, 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 160 : 132) * k), 920), T.destaque);
+    espacado(A, (d.pct ? 'PRESENTE ESPECIAL' : 'AGENDA ESPECIAL'), W / 2, Y(475), F('caps', Math.round(30 * k)), T.suave, 9);
+    const cx = 100, cw = W - 200, cy = Y(545), ch = Y(1400) - cy, Z = v => cy + Y(v) - Y(200);
+    cartaoArte(A, cx, cy, cw, ch);
+    if (d.ate) espacado(A, 'VÁLIDO ATÉ ' + fmtDM(d.ate), W / 2, Z(340), F('caps', Math.round(30 * k)), T.destaque, 8);
+    if (d.pct) {
+      const pctTxt = d.pct + '%';
+      txt(pctTxt, W / 2, Z(690), ajustar(pctTxt, 'tit', Math.round(340 * k), cw - 140), T.tinta);
+      espacado(A, 'DE DESCONTO', W / 2, Z(790), F('caps', Math.round(42 * k)), T.destaque, 12);
+    } else {
+      txt('Horários', W / 2, Z(560), ajustar('Horários', 'tit', Math.round(180 * k), cw - 140), T.tinta);
+      txt('especiais', W / 2, Z(740), ajustar('especiais', 'tit', Math.round(180 * k), cw - 140), T.tinta);
+    }
+    ornamento(A, W / 2, Z(880), 380, T.destaque);
+    const sv = d.servico ? 'em ' + d.servico : 'em todos os serviços';
+    txt(sv, W / 2, Z(980), ajustar(sv, 'forte', Math.round(46 * k), cw - 120), T.tinta);
+    [[cx + 36, cy - 34, 26], [cx + cw - 40, cy + ch + 32, 20], [W - 120, Y(320), 14], [110, Y(560), 11], [W - 80, cy + ch * .45, 9]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
+    const ch2 = 'Vagas limitadas. Garanta o seu horário!';
+    txt(ch2, W / 2, Y(1500), ajustar(ch2, 'txt', Math.round(38 * k), 880), T.suave);
+    rodapeArte(A, W, H, story);
+    return A.cv;
+  }
+
+  function arteAniv(A, d, W, H, story) {
+    const { g, T, F, txt, caber, ajustar } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
+    brilhoSuave(A, W * .5, Y(950), story ? 740 : 540, T.destaque, T.claro ? .18 : .24);
+    topoArte(A, W, Y(205));
+    const ax = 110, aw = W - 220, ay = Y(290), ah = Y(1700) - ay, rr = aw / 2;
+    const arco = (inset) => { const x0 = ax + inset, w = aw - 2 * inset, y0 = ay + inset, h = ah - 2 * inset, r = w / 2, rb = T.modelo === 'editorial' ? 0 : 28;
+      g.beginPath(); g.moveTo(x0, y0 + h - rb); g.lineTo(x0, y0 + r); g.arc(x0 + r, y0 + r, r, Math.PI, 0); g.lineTo(x0 + w, y0 + h - rb);
+      g.quadraticCurveTo(x0 + w, y0 + h, x0 + w - rb, y0 + h); g.lineTo(x0 + rb, y0 + h); g.quadraticCurveTo(x0, y0 + h, x0, y0 + h - rb); g.closePath(); };
+    g.save(); g.shadowColor = 'rgba(0,0,0,' + (T.claro ? .10 : .35) + ')'; g.shadowBlur = 50; g.shadowOffsetY = 18; arco(0); g.fillStyle = T.claro ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.055)'; g.fill(); g.restore();
+    arco(0); g.strokeStyle = T.destaque; g.lineWidth = 2.5; g.stroke();
+    g.save(); g.globalAlpha = .45; arco(16); g.lineWidth = 1.5; g.stroke(); g.restore();
+    const grande = T.modelo === 'luxo' || T.modelo === 'requinte';
+    espacado(A, 'HOJE É DIA DE', W / 2, Y(600), F('caps', Math.round(30 * k)), T.suave, 9);
+    txt('Feliz', W / 2, Y(760), ajustar('Feliz', 'scr', Math.round((grande ? 170 : 140) * k), aw - 140), T.destaque);
+    txt('aniversário', W / 2, Y(900), ajustar('aniversário', 'tit', Math.round(132 * k), aw - 120), T.tinta);
+    const nome = String(d.nome || 'Cliente');
+    txt(nome, W / 2, Y(1080), ajustar(nome, 'scr', Math.round((grande ? 190 : 160) * k), aw - 140), T.destaque);
+    ornamento(A, W / 2, Y(1160), 360, T.destaque);
+    const msg = 'Que o seu novo ano seja leve, lindo e cheio de motivos para sorrir. Obrigada por fazer parte da nossa história.';
+    let yy = Y(1250);
+    linhasDe(A, msg, F('txt', Math.round(38 * k)), aw - 180).slice(0, 4).forEach(l => { txt(l, W / 2, yy, F('txt', Math.round(38 * k)), T.suave); yy += Math.round(58 * k); });
+    txt('com carinho,', W / 2, Y(1560), F('scr', Math.round(64 * k)), T.destaque);
+    txt(caber(ME.estabelecimento.nome_studio, F('forte', 42), aw - 160), W / 2, Y(1630), F('forte', Math.round(42 * k)), T.tinta);
+    [[ax + 34, ay + rr * .35, 28], [ax + aw - 44, ay + rr * .28, 22], [ax + aw - 8, ay + ah * .6, 15], [ax - 6, ay + ah * .7, 19], [W / 2, ay - 4, 17], [ax + aw - 80, ay + ah + 36, 12]]
+      .forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .95));
+    const insta = String((ME.config || {}).instagram || '').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, '');
+    if (insta) espacado(A, '@' + insta.toUpperCase(), W / 2, H - (story ? 110 : 60), F('caps', 28), T.suave, 5);
+    return A.cv;
+  }
+
+  /** Semana iniciada: os dias da semana num cartão, cada um com os horários livres. */
+  function arteSemana(A, d, W, H, story) {
+    const { g, T, F, txt, caber, ajustar, caixa } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
+    brilhoSuave(A, W * .5, Y(900), story ? 720 : 520, T.destaque, T.claro ? .14 : .2);
+    topoArte(A, W, Y(205));
+    txt('Semana iniciada', W / 2, Y(350), ajustar('Semana iniciada', 'tit', Math.round(110 * k), 900), T.tinta);
+    txt('horários abertos', W / 2, Y(450), ajustar('horários abertos', 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 120 : 96) * k), 900), T.destaque);
+    const dias = d.livres.slice(0, story ? 6 : 5);
+    if (dias.length) espacado(A, (fmtDM(dias[0].data) + '  A  ' + fmtDM(dias[dias.length - 1].data)), W / 2, Y(520), F('caps', Math.round(28 * k)), T.suave, 7);
+    const cx = 90, cw = W - 180, cy = Y(570), ch = Y(1520) - cy;
+    cartaoArte(A, cx, cy, cw, ch);
+    const linha = (ch - 60) / Math.max(dias.length, 1), x0 = cx + 46, xc = cx + 262, wc = cw - 262 - 36;
+    const r = T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' || T.modelo === 'requinte' ? 6 : 30;
+    dias.forEach((dd, i) => {
+      const y0 = cy + 30 + i * linha, meio = y0 + linha / 2;
+      if (i) { g.save(); g.globalAlpha = .3; g.fillStyle = T.destaque; g.fillRect(cx + 40, y0, cw - 80, 1.5); g.restore(); }
+      const [d1, d2] = [nomeDiaCurto(dd.data).split(' ')[0], dd.data.slice(8, 10) + '/' + dd.data.slice(5, 7)];
+      txt(d1, x0, meio - 4, ajustar(d1, 'forte', Math.round(42 * k), 200), T.tinta, 'left');
+      txt(d2, x0, meio + Math.round(40 * k), F('txt', Math.round(30 * k)), T.suave, 'left');
+      // horários (até 2 linhas)
+      const wch = Math.round(128 * k), hch = Math.round(58 * k), gap = 12, porL = Math.max(1, Math.floor((wc + gap) / (wch + gap)));
+      const max = porL * (linha > 2 * hch + 30 ? 2 : 1), lista = dd.livres.length > max ? dd.livres.slice(0, max - 1) : dd.livres;
+      const linhas = Math.ceil((lista.length + (dd.livres.length > max ? 1 : 0)) / porL), alto = linhas * hch + (linhas - 1) * gap, ytop = meio - alto / 2;
+      lista.forEach((t, j) => { const xx = xc + (j % porL) * (wch + gap), yy = ytop + Math.floor(j / porL) * (hch + gap);
+        caixa(xx, yy, wch, hch, Math.min(r, hch / 2), T.claro ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.04)', T.destaque, 2);
+        txt(hmS(t), xx + wch / 2, yy + hch * .68, ajustar(hmS(t), 'forte', Math.round(32 * k), wch - 18), T.tinta); });
+      if (dd.livres.length > max) { const j = lista.length, xx = xc + (j % porL) * (wch + gap), yy = ytop + Math.floor(j / porL) * (hch + gap); txt('+' + (dd.livres.length - lista.length), xx + wch / 2, yy + hch * .68, F('forte', Math.round(32 * k)), T.suave); }
+    });
+    [[cx + 30, cy - 30, 24], [cx + cw - 30, cy + ch + 30, 18], [W - 110, Y(330), 13]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
+    rodapeArte(A, W, H, story);
+    return A.cv;
+  }
+
+  // Só no computador de testes (localhost): deixa gerar as artes direto, para conferir os modelos
+  if (location.hostname === 'localhost') window.__lumiArte = async (t, d, f) => { await carregarFontesArte(); return pintarArte(t, d, f).toDataURL('image/jpeg', .9); };
   function g0(A, x, y, r) { const g = A.g; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = A.T.destaque; g.fill(); }
 
   /** Moldura do antes e depois no estilo do site (planos pagos): "Antes & Depois" e "Resultados reais". */

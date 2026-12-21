@@ -122,7 +122,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function iniciar() {
     if (!C) return estado('Link incompleto', 'Abra o link exatamente como você recebeu.');
     let r;
-    try { r = await (await fetch(LUMI_API + '?acao=indicacao&c=' + encodeURIComponent(C))).json(); }
+    try { r = await (await fetch(LUMI_API + '?acao=indicacao&codigo=' + encodeURIComponent(C))).json(); }
     catch (e) { return estado('Sem conexão', 'Confira a internet e abra o link de novo.'); }
     if (!r.ok) return estado('Link encerrado', r.erro || 'Este link de indicação não vale mais.');
 

@@ -615,6 +615,43 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .cpg-sub del{color:#8a8375}
 .cpg-sub em{font-style:normal;color:#43d394;font-weight:600}
 .cpg-av{margin-top:8px;font-size:12.5px;color:#f1c75e}
+
+/* v3.3c: Meu site com Salvar tudo */
+.ms-salvar{position:sticky;bottom:-1px;margin:14px -4px 0;padding:12px 4px 6px;background:var(--card,#fff);border-top:1px solid var(--line,#e7e2da);display:grid;gap:8px;z-index:2}
+.ms-salvar p{margin:0;font-size:13px;color:var(--mute,#6c6874);text-align:center}
+.ms-it.nova .ft{outline:2px dashed var(--brand,#c9a227);outline-offset:2px}
+.at-dica{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--soft,#f7f5f2);font-size:13px;line-height:1.45;color:var(--ink,#17151c)}
+
+/* Notificações */
+.ico.notif{position:relative}
+.bdg{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0465e;color:#fff;font:700 11px/20px Inter,sans-serif;text-align:center;border:2px solid var(--bg)}
+.snotif{position:relative}
+.snotif .bdg{position:static;margin-left:auto;border:0}
+.nt-lista{display:grid;gap:8px;margin-top:12px;max-height:62vh;overflow:auto}
+.nt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px;text-align:left;width:100%;font:inherit;color:inherit}
+.nt.nova{border-color:var(--gold);box-shadow:var(--sh)}
+.nt .q{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--gbr)}
+.nt .q.c{background:light-dark(#fde4e8,#4a2028)}
+.nt .q.r{background:light-dark(#fff1d6,#4a3a14)}
+.nt .q.a{background:light-dark(#dff5e6,#173c25)}
+.nt div{flex:1;min-width:0}
+.nt b{display:block;font-size:14.5px}
+.nt span{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.nt small{display:block;color:var(--mute);font-size:12px;margin-top:4px}
+.nt .vg{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:36px;padding:0 12px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600}
+.nt .vg.off{background:none;color:var(--mute);border:1px dashed var(--line);font-weight:500}
+.nt-filtro{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+.nt-filtro .opt{flex:none;min-height:36px;padding:0 13px;font-size:13.5px}
+.adia .lnk{font-weight:600}
+/* Artes do dia */
+.artes-dia{display:grid;gap:8px}
+.adia{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:var(--sh)}
+.adia .h{flex:none;width:46px;height:46px;border-radius:14px;background:var(--gbr);display:grid;place-items:center;font:700 14px Outfit,sans-serif}
+.adia div{flex:1;min-width:0}
+.adia b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adia span{display:block;color:var(--mute);font-size:13px}
+.adia>button{flex:none;min-height:42px;padding:0 14px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font:600 14px Inter,sans-serif}
+.adia>button.ok{background:#1fa855;color:#fff}
 </style>
 </head>
 <body>
@@ -634,6 +671,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
   </nav>
   <div class="sfoot">
     <a id="sLink" href="#" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>Ver minha página</a>
+    <button type="button" id="sNotif" class="snotif"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>Notificações<span class="bdg" id="sNotifBdg" hidden></span></button>
     <button type="button" id="sAtualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>Atualizar dados</button>
   </div>
 </aside>
@@ -645,6 +683,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
       <h1 id="tNome">Lumi Agenda</h1>
       <p id="tSub">Painel do studio</p>
     </div>
+    <button class="ico notif" id="btNotif" aria-label="Notificações" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span class="bdg" id="notifBdg" hidden></span></button>
     <button class="ico" id="btAtualizar" aria-label="Atualizar" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
   </div>
 </header>
@@ -731,6 +770,10 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
         <div>
           <div class="sec"><h3>Seu link de agendamento</h3></div>
           <div class="panel linkbox" id="linkBox"></div>
+          <div id="artesDiaBox" hidden>
+            <div class="sec"><h3>Artes do dia</h3><button class="lnk" id="adTodas" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Baixar todas</button></div>
+            <div class="artes-dia" id="artesDia"></div>
+          </div>
           <div class="sec"><h3 id="anivTitulo">Aniversariantes do mês</h3></div>
           <div class="anivs" id="anivs"></div>
         </div>
@@ -831,7 +874,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 <footer><i></i>Feito com <b>Lumi Agenda</b></footer>
 
 <script src="../anamnese/fichas.js?v=beta5"></script>
-<script src="painel.js?v=34"></script>
+<script src="painel.js?v=35"></script>
 <script src="calculadora.js?v=1"></script>
 </body>
 </html>

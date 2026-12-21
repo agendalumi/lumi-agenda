@@ -297,7 +297,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('cupomMsg').className = 'msg'; $('cupomMsg').textContent = '';
     if (!t) { D.cupom = null; mostrarCupom(); desenharPlanos(); return; }
     $('aplicar').disabled = true; $('aplicar').textContent = '...';
-    try { const r = await apiGet({ acao: 'cupomCadastro', c: t }); D.cupom = r.cupom; mostrarCupom(); }
+    try { const r = await apiGet({ acao: 'cupomCadastro', codigo: t }); D.cupom = r.cupom; mostrarCupom(); }
     catch (e) { D.cupom = null; mostrarCupom(); if (!silencioso || C0) { $('cupomMsg').className = 'msg err'; $('cupomMsg').textContent = e.message; } }
     $('aplicar').disabled = false; $('aplicar').textContent = 'Aplicar';
     desenharPlanos();
@@ -346,7 +346,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (C0) $('cupom').value = C0;
     desenharPlanos();
     try {
-      const r = await apiGet(Object.assign({ acao: 'cupomCadastro' }, C0 ? { c: C0 } : {}));
+      const r = await apiGet(Object.assign({ acao: 'cupomCadastro' }, C0 ? { codigo: C0 } : {}));
       D.precos = r.precos || D.precos; D.nomes = r.nomes_planos || D.nomes; D.periodos = r.periodos || null; D.dias = r.dias_teste || D.dias; D.cupom = r.cupom || null;
       const w = soDig(r.whatsapp_lumi);
       if (w) $('ajuda').href = 'https://api.whatsapp.com/send?phone=' + (w.length <= 11 ? '55' + w : w) + '&text=' + encodeURIComponent('Oi! Estou criando minha conta no Lumi Agenda e preciso de ajuda.');
