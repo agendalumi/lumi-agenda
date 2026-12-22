@@ -1,0 +1,170 @@
+/**
+ * LUMI AGENDA – cartao-mp.js                                   v3.4
+ * Cartão de crédito digitado DENTRO do Lumi, sempre à vista (1x).
+ * Usado pela página de vendas (assinar/) e pelo painel (mensalidade).
+ *
+ * O número, a validade e o código do cartão são campos do próprio
+ * Mercado Pago (Card Payment Brick). O Lumi nunca vê esses dados: recebe
+ * só um código de uso único e manda para o servidor cobrar.
+ *
+ * Uso:
+ *   const c = LumiCartao.montar({
+ *     el,                 // onde o formulário aparece
+ *     chave,              // Public Key de produção (vem da API)
+ *     valor, email, escuro,
+ *     enviar(dados),      // manda para a API; devolve { situacao, msg, url, ... }
+ *     conferir(),         // pergunta à API como está o pagamento
+ *     aoPagar(resposta),  // aprovado
+ *     semCartao(msg),     // o formulário não abriu (bloqueador, internet fraca)
+ *     ocupado(sim)        // tem cobrança em andamento: esconda o Pix para não pagar duas vezes
+ *   });
+ *   c.desmontar();
+ */
+window.LumiCartao = (function () {
+  const SDK = 'https://sdk.mercadopago.com/js/v2';
+  let sdk = null, n = 0;
+
+  const CSS = '.lc{position:relative}'
+    + '.lc-carga{display:flex;align-items:center;justify-content:center;gap:10px;min-height:120px;font-size:14px;opacity:.75}'
+    + '.lc-roda{width:18px;height:18px;flex:none;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:lcgira .8s linear infinite}'
+    + '@keyframes lcgira{to{transform:rotate(1turn)}}'
+    + '.lc-msg{margin:10px 0 0;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.45;background:light-dark(#fdeeec,#3a1d1a);color:light-dark(#a32c20,#ffb4aa)}'
+    + '.lc-msg:empty{display:none}'
+    + '.lc-espera{text-align:center;padding:26px 10px}.lc-espera b{display:block;font-size:17px;margin:14px 0 6px}.lc-espera p{margin:0;font-size:14px;line-height:1.5;opacity:.8}.lc-espera .lc-roda{width:34px;height:34px;border-width:3px;display:inline-block}'
+    + '.lc-banco{margin:0 0 10px;font-size:14px;line-height:1.5}.lc iframe.lc-3ds{display:block;width:100%;height:440px;border:0;border-radius:14px;background:#fff}'
+    + '.lc-so{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12.5px;opacity:.7;text-align:center}'
+    + '@media (prefers-reduced-motion:reduce){.lc-roda{animation-duration:2.4s}}';
+
+  function carregarSdk() {
+    if (window.MercadoPago) return Promise.resolve();
+    if (sdk) return sdk;
+    sdk = new Promise((ok, falha) => {
+      const s = document.createElement('script');
+      const t = setTimeout(() => falha(new Error('demorou')), 20000);
+      s.src = SDK;
+      s.onload = () => { clearTimeout(t); window.MercadoPago ? ok() : falha(new Error('vazio')); };
+      s.onerror = () => { clearTimeout(t); falha(new Error('bloqueado')); };
+      document.head.appendChild(s);
+    });
+    sdk.catch(() => { sdk = null; });   // deixa tentar de novo depois
+    return sdk;
+  }
+  const chaveNova = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+
+  function montar(op) {
+    if (!document.getElementById('lcCss')) { const c = document.createElement('style'); c.id = 'lcCss'; c.textContent = CSS; document.head.appendChild(c); }
+    const id = 'lcForm' + (++n);
+    let brick = null, vivo = true, timer = 0, ouvindo = null;
+    op.el.innerHTML = '<div class="lc"><div class="lc-carga" role="status"><span class="lc-roda" aria-hidden="true"></span>Abrindo o formulário do cartão...</div><div id="' + id + '"></div><p class="lc-msg" role="alert"></p>'
+      + '<p class="lc-so">Dados protegidos pelo Mercado Pago. O Lumi não guarda o seu cartão.</p></div>';
+    const caixa = op.el.querySelector('.lc'), carga = caixa.querySelector('.lc-carga'), msg = caixa.querySelector('.lc-msg'), form = document.getElementById(id);
+    const ocupado = sim => { if (vivo && op.ocupado) op.ocupado(sim); };
+    const avisar = t => { msg.textContent = t || ''; if (t) msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+
+    function tirarForm() { try { if (brick) brick.unmount(); } catch (e) { /* já saiu */ } brick = null; }
+    function parar() { clearTimeout(timer); timer = 0; if (ouvindo) { window.removeEventListener('message', ouvindo); ouvindo = null; } }
+    function desistir(texto) { if (!vivo) return; ocupado(false); carga.hidden = true; carga.style.display = 'none'; tirarForm(); if (op.semCartao) op.semCartao(texto); else avisar(texto); }
+
+    async function abrir(aviso) {
+      parar(); ocupado(false);
+      carga.style.display = ''; form.innerHTML = ''; avisar(aviso || '');
+      try { await carregarSdk(); }
+      catch (e) { return desistir('O formulário do cartão não abriu. Confira a internet ou desligue o bloqueador de anúncios.'); }
+      if (!vivo) return;
+      const relogio = setTimeout(() => { if (carga.style.display !== 'none') desistir('O formulário do cartão demorou para abrir.'); }, 25000);
+      try {
+        const mp = new window.MercadoPago(op.chave, { locale: 'pt-BR' });
+        const ouro = op.escuro ? '#f1c75e' : '#17151c';
+        brick = await mp.bricks().create('cardPayment', id, {
+          initialization: { amount: Number(op.valor), payer: { email: op.email || '' } },
+          customization: {
+            // Sempre à vista, uma cobrança só
+            paymentMethods: { minInstallments: 1, maxInstallments: 1, types: { excluded: ['debit_card', 'prepaid_card'] } },
+            visual: {
+              hideFormTitle: true,
+              texts: { formSubmit: 'Pagar ' + Number(op.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' à vista' },
+              style: { theme: op.escuro ? 'dark' : 'default', customVariables: { baseColor: ouro, buttonTextColor: op.escuro ? '#17151c' : '#ffffff', borderRadiusMedium: '12px', borderRadiusLarge: '16px', formPadding: '0px' } }
+            }
+          },
+          callbacks: {
+            onReady: () => { clearTimeout(relogio); carga.style.display = 'none'; },
+            onSubmit: (f, extra) => pagar(f, extra || {}),
+            onError: e => {
+              console.error('Cartão:', e);
+              if (e && e.type === 'critical') { clearTimeout(relogio); desistir('O formulário do cartão não abriu agora.'); }
+            }
+          }
+        });
+        if (!vivo) tirarForm();
+      } catch (e) { clearTimeout(relogio); console.error(e); desistir('O formulário do cartão não abriu agora.'); }
+    }
+
+    async function pagar(f, extra) {
+      avisar('');
+      const doc = (f.payer && f.payer.identification) || {};
+      const dados = { token: f.token, metodo: f.payment_method_id, tipo: f.payment_type_id || extra.paymentTypeId || 'credit_card', emissor: f.issuer_id || '',
+        doc_tipo: doc.type || 'CPF', doc: doc.number || '', nome: extra.cardholderName || '', chave: chaveNova(), dispositivo: window.MP_DEVICE_SESSION_ID || '' };
+      let r;
+      ocupado(true);
+      try { r = await op.enviar(dados); }
+      catch (e) {
+        if (!vivo) return;
+        if (!e || !e.semRede) { ocupado(false); avisar((e && e.message) || 'Não deu certo agora. Tente de novo.'); throw e; }   // o formulário libera o botão de novo
+        r = { situacao: 'duvida' };   // a internet caiu no meio: não cobra de novo, só confere
+      }
+      if (!vivo) return;
+      if (r.situacao === 'recusado') { ocupado(false); responder(r); throw new Error('recusado'); }   // o formulário libera o botão para tentar de novo
+      setTimeout(() => { if (vivo) responder(r); }, 0);   // deixa o formulário terminar antes de tirar ele da tela
+    }
+    function responder(r) {
+      if (r.situacao === 'paga' || r.situacao === 'pago') { parar(); tirarForm(); vivo = false; return op.aoPagar(r); }
+      if (r.situacao === 'recusado') return avisar(r.msg || 'O cartão não foi aprovado.');
+      if (r.situacao === 'desafio' && r.url) return desafio(r.url);
+      esperar(r.situacao === 'duvida' ? 'Conferindo o pagamento' : 'Pagamento em análise',
+        r.situacao === 'duvida' ? 'A resposta do banco demorou. Estamos vendo se o pagamento entrou. Não pague de novo ainda.'
+          : 'O Mercado Pago está confirmando com o seu banco. Costuma levar poucos minutos e esta tela atualiza sozinha.', r.situacao === 'duvida');
+    }
+
+    /** O banco pediu uma confirmação (3D Secure): a tela dele abre aqui dentro. */
+    function desafio(url) {
+      tirarForm(); carga.style.display = 'none';
+      form.innerHTML = '<p class="lc-banco">Seu banco pediu uma confirmação rápida. Siga as instruções abaixo:</p><iframe class="lc-3ds" title="Confirmação do banco"></iframe>';
+      form.querySelector('iframe').src = url;
+      ouvindo = ev => { if (ev.data && ev.data.status === 'COMPLETE') { parar(); esperar('Confirmando com o banco', 'Só mais um instante.', true); } };
+      window.addEventListener('message', ouvindo);
+      let voltas = 0;
+      const olhar = async () => {   // se o banco não avisar que terminou, a página confere sozinha
+        if (!vivo) return;
+        voltas++;
+        try { const r = await op.conferir(); if (!vivo || !ouvindo) return; if (r.situacao === 'paga' || r.situacao === 'pago') return responder(r); if (r.situacao === 'recusado') return abrir(r.msg); } catch (e) { /* tenta na próxima */ }
+        if (ouvindo && voltas < 80) timer = setTimeout(olhar, 15000);
+      };
+      timer = setTimeout(olhar, 20000);
+    }
+
+    /** Em análise ou sem resposta: pergunta de tempos em tempos. rapido = se nada entrou em ~40 s, libera o cartão de novo. */
+    function esperar(titulo, texto, rapido) {
+      tirarForm(); parar(); carga.style.display = 'none'; avisar('');
+      form.innerHTML = '<div class="lc-espera" role="status"><span class="lc-roda" aria-hidden="true"></span><b></b><p></p></div>';
+      form.querySelector('b').textContent = titulo; form.querySelector('.lc-espera p').textContent = texto;
+      let voltas = 0;
+      const olhar = async () => {
+        if (!vivo) return;
+        voltas++;
+        try {
+          const r = await op.conferir();
+          if (!vivo) return;
+          if (r.situacao === 'paga' || r.situacao === 'pago') return responder(r);
+          if (r.situacao === 'recusado') return abrir(r.msg);
+          if (rapido && r.situacao !== 'processando' && voltas >= 8) return abrir('O pagamento não entrou e nada foi cobrado até agora. Você pode tentar de novo.');
+        } catch (e) { /* tenta na próxima */ }
+        timer = setTimeout(olhar, document.hidden ? 20000 : voltas < 12 ? 5000 : voltas < 60 ? 12000 : 40000);
+      };
+      timer = setTimeout(olhar, 3500);
+    }
+
+    abrir();
+    return { desmontar() { vivo = false; parar(); tirarForm(); op.el.innerHTML = ''; } };
+  }
+  return { montar, preparar: () => { carregarSdk().catch(() => {}); } };
+})();

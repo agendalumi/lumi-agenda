@@ -177,13 +177,17 @@
     delicado: { rose: '#c46b7d', lavanda: '#8a6cc4', pessego: '#cf774b', salvia: '#6c8c67', 'azul-bebe': '#5b86b8', champanhe: '#a9854f' },
     luxo: { ouro: '#b08a45', 'rose-gold': '#b9826e', esmeralda: '#1f6b52', vinho: '#7d2c3f', prata: '#5f6b7d' },
     moderno: { turquesa: '#00a0a8', pink: '#ff2e7e', cobalto: '#2b3dff', laranja: '#ff5a1f', roxo: '#6c2bff' },
-    requinte: { dourado: ['#f7ebe1', '#a8733d'], 'rose-gold': ['#f8e9e6', '#b27464'], champanhe: ['#f6f0e4', '#a3843f'], perola: ['#f7f5f2', '#98805a'], cacau: ['#f3e6dc', '#925d39'] }
+    requinte: { dourado: ['#f7ebe1', '#a8733d'], 'rose-gold': ['#f8e9e6', '#b27464'], champanhe: ['#f6f0e4', '#a3843f'], perola: ['#f7f5f2', '#98805a'], cacau: ['#f3e6dc', '#925d39'] },
+    aurora: { rosa: '#d6246e', lilas: '#8b3fd6', coral: '#e0533f', salvia: '#2f8a68', azul: '#2f5fe0' },
+    editorial: { carmim: ['#f5f1ea', '#b3261e'], rosa: ['#f7f0ef', '#b4466a'], terracota: ['#f6f0e8', '#b5532c'], oliva: ['#f3f2ea', '#5b6b2e'], marinho: ['#f2f2ee', '#1f3b73'] }
   };
   const LETRAS = {
     requinte: { titulo: "'Cormorant Garamond', serif", script: 'Allura, cursive', texto: 'Montserrat, sans-serif', url: 'family=Cormorant+Garamond:wght@500;600&family=Allura&family=Montserrat:wght@400;500;600' },
     luxo: { titulo: "'Bodoni Moda', serif", script: "'Pinyon Script', cursive", texto: 'Jost, sans-serif', url: 'family=Bodoni+Moda:opsz,wght@6..96,600&family=Pinyon+Script&family=Jost:wght@400;500;600' },
     delicado: { titulo: "'DM Serif Display', serif", script: "'DM Serif Display', serif", texto: "'Nunito Sans', sans-serif", url: 'family=DM+Serif+Display:ital@0;1&family=Nunito+Sans:wght@400;600;700' },
     moderno: { titulo: 'Unbounded, sans-serif', script: "'Caveat Brush', cursive", texto: 'Inter, sans-serif', url: 'family=Unbounded:wght@700&family=Caveat+Brush&family=Inter:wght@400;500;600' },
+    aurora: { titulo: 'Fraunces, serif', script: 'Fraunces, serif', texto: 'Inter, sans-serif', url: 'family=Fraunces:wght@500;600&family=Inter:wght@400;500;600' },
+    editorial: { titulo: "'Instrument Serif', serif", script: "'Instrument Serif', serif", texto: 'Manrope, sans-serif', url: 'family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600' },
     padrao: { titulo: 'Outfit, sans-serif', script: 'Outfit, sans-serif', texto: 'Inter, sans-serif', url: 'family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600' }
   };
   /** Mistura a cor com branco (p = quanto da cor fica, de 0 a 1). */
@@ -195,7 +199,7 @@
   /** Tema da ficha: plano Básico usa a cor da página; Completo usa o modelo e a cor do site. */
   function tema(plano, modelo, cor) {
     let acc = CORES_BASICO[cor] || CORES_BASICO.grafite, fundo = '', m = 'padrao';
-    if (plano !== 'basico' && PALETAS[modelo]) {
+    if (plano !== 'basico' && plano !== 'free' && PALETAS[modelo]) {
       m = modelo;
       const p = PALETAS[modelo][cor] || PALETAS[modelo][Object.keys(PALETAS[modelo])[0]];
       if (Array.isArray(p)) { fundo = p[0]; acc = p[1]; } else acc = p;

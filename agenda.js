@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – agenda.js
+ * LUMI AGENDA – agenda.js (versão v3.4, 21/12/2026)
  * Motor da página de agendamento da cliente final.
  * Ele busca os dados reais na API (Apps Script) e faz tudo funcionar:
  * dias, horários livres, serviços que cabem, cupom, agendar, ticket,
@@ -98,7 +98,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     let r;
     try { r = await fetch(LUMI_API + '?acao=' + acao + '&s=' + encodeURIComponent(SLUG)); }
     catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
-    const j = await r.json();
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
     if (!j.ok) throw new Error(j.erro || 'Algo deu errado. Tente de novo.');
     return j;
   }
@@ -132,8 +133,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     Object.keys(D.disp.ocupados || {}).forEach(k => { ocup[k] = new Set(D.disp.ocupados[k]); });
     // Ao remarcar, o horário antigo da própria cliente conta como livre
     if (st.modo === 'remarcar' && st.ag && ocup[st.ag.data]) {
-      const t0 = paraMin(st.ag.hora), n = Math.ceil((st.ag.duracao_min + GAP()) / STEP());
-      for (let i = 0; i < n; i++) ocup[st.ag.data].delete(t0 + i * STEP());
+      const t0 = paraMin(st.ag.hora), t1 = t0 + st.ag.duracao_min + GAP();
+      [...ocup[st.ag.data]].forEach(t => { if (t + STEP() > t0 && t < t1) ocup[st.ag.data].delete(t); });
     }
   }
 
@@ -143,12 +144,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const slots = k => blocos(k).flatMap(([a, b]) => { const r = []; for (let t = a; t + STEP() <= b; t += STEP()) if (!passou(k, t)) r.push({ t: t, busy: ocupado(k, t) }); return r; });
   function cabe(k, t, m) {
     const n = Math.ceil((m + GAP()) / STEP()), bl = blocos(k).find(([a, b]) => t >= a && t < b);
-    if (!bl || t + n * STEP() > bl[1] + GAP()) return false;
+    if (!bl || t + m > bl[1]) return false;   // termina até o fim do expediente
     for (let i = 0; i < n; i++) { const x = t + i * STEP(); if (x >= bl[1]) break; if (ocupado(k, x) || passou(k, x)) return false; }
     return true;
   }
-  // Ao remarcar, só vale horário onde o serviço inteiro cabe
-  const livre = (k, s) => !s.busy && (st.modo !== 'remarcar' || cabe(k, s.t, st.ag.duracao_min));
+  // Ao remarcar, só vale horário onde o serviço inteiro cabe. Ao agendar, só fica verde o horário
+  // em que cabe pelo menos o serviço mais curto (antes dava para escolher um horário sem nenhum serviço).
+  const menorServico = () => D.servicos.length ? Math.min(...D.servicos.map(s => s.duracao_min)) : 0;
+  const livre = (k, s) => !s.busy && cabe(k, s.t, st.modo === 'remarcar' ? st.ag.duracao_min : menorServico());
   const dias = () => { const r = []; for (let i = 0; i < D.disp.janela_dias; i++) r.push(somaDias(D.disp.hoje, i)); return r; };
 
   // ---------------------------------------------------------------
@@ -196,17 +199,18 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const sinalMp = () => !!(D.config.sinal && D.config.sinal.modo === 'mp');
   const sinal = () => { const x = D.config.sinal; if (!x || !x.valor) return 0; return svc() ? Math.min(Number(x.valor), total()) : Number(x.valor); };
   // v3.2: sinal no Pix vira uma etapa própria (5), depois dos dados e antes do ticket
-  const etapaSinal = () => !!(D.config.sinal && D.config.sinal.modo !== 'mp' && Number(D.config.sinal.valor) > 0);
+  const etapaSinal = () => !!(D.config.sinal && D.config.sinal.modo !== 'mp' && Number(D.config.sinal.valor) > 0 && (!svc() || total() > 0));   // cupom de 100%: não tem sinal
   const ORDEM = () => etapaSinal() ? [0, 1, 2, 5, 3] : [0, 1, 2, 3];
   const pos = n => ORDEM().indexOf(n);
   const maxStep = () => st.t == null ? 0 : !st.sv ? 1 : etapaSinal() && st.dadosOk ? 5 : 2;
 
   function drawSum() {
-    const s = svc(), tk = st.ticket;
+    const s = svc(), tk = st.ticket || (PIX && PIX.ticket);
     let rows, tot;
     if (st.step === 3 && tk) {
       rows = [['Dia', fmtCurto(tk.data)], ['Horário', tk.hora], ['Serviço', tk.servico], ['Duração', dur(tk.duracao_min)]];
       if (tk.desconto_pct) rows.push(['Desconto', tk.desconto_pct + '%']);
+      if (PIX && tk.sinal) rows.push(['Sinal', brl(tk.sinal)]);
       tot = brl(tk.valor_final);
     } else if (st.modo === 'gerenciar') {
       const a = st.ag;
@@ -232,7 +236,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     else info.innerHTML = `<b>${esc(fmtDM(st.date))} às ${hm(st.t)}</b>` + (st.modo === 'remarcar' ? esc(st.ag.servico) : s ? esc(s.nome) + ' · ' + brl(total()) : 'Escolha o serviço.');
 
     if (st.enviando) { go.disabled = true; return; }
-    if (st.step === 3) { go.textContent = 'Novo agendamento'; go.disabled = false; }
+    if (st.step === 3) { go.textContent = PIX ? 'Já paguei' : 'Novo agendamento'; go.disabled = false; }
     else if (st.modo === 'gerenciar') { go.textContent = 'Voltar para agendar'; go.disabled = false; }
     else if (st.modo === 'remarcar') { go.textContent = 'Confirmar novo horário'; go.disabled = st.t == null; }
     else {
@@ -382,6 +386,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function primeiroDiaLivre() { return dias().find(k => slots(k).some(s => livre(k, s))) || null; }
 
   function reset() {
+    pararPix();
     st.modo = 'agendar'; st.date = primeiroDiaLivre(); st.t = null; st.sv = null; st.desc = 0; st.cupom = ''; st.ag = null; st.ticket = null; st.comprovante = ''; st.comprovanteNome = '';
     st.conhecida = null; st.forcarDados = false; st.dadosOk = false;
     apagarRascunho();
@@ -414,9 +419,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (nome.split(' ').length < 2) { er.textContent = 'Escreva nome e sobrenome.'; return null; }
       if (!nasc) { er.textContent = 'Informe a data de nascimento.'; return null; }
     }
+    let email = '';
+    if (sinalMp() && sinal() && $('sinalEmail')) {
+      email = guardarEmail($('sinalEmail').value);
+      if (!email) { er.textContent = 'Confira o seu e-mail. O Mercado Pago precisa dele para gerar o Pix.'; $('sinalEmail').focus(); return null; }
+    }
     if (!$('lgpd').checked) { er.textContent = 'Marque a concordância para continuar.'; return null; }
     er.textContent = '';
-    return { nome: curto ? '' : nome, whatsapp: fone, nascimento: curto ? '' : nasc };
+    return { nome: curto ? '' : nome, whatsapp: fone, nascimento: curto ? '' : nasc, email: email };
   }
 
   /** Botão principal na etapa 3: com sinal no Pix vai para a etapa do sinal; sem sinal, já confirma. */
@@ -427,6 +437,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     confirmarAgendamento(dados);
   }
 
+  // Número deste pedido: se a internet cair e ela tocar de novo, o sistema devolve o mesmo agendamento (não marca duas vezes)
+  let PEDIDO = { chave: '', id: '' };
+  function idDoPedido(whats) {
+    const chave = [st.date, st.t, st.sv, whats].join('|');
+    if (PEDIDO.chave !== chave) PEDIDO = { chave: chave, id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) };
+    return PEDIDO.id;
+  }
+
   async function confirmarAgendamento(dadosProntos) {
     const dados = dadosProntos || await lerDados();
     if (!dados) { if (st.step === 5) show(2); return; }
@@ -435,11 +453,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     er.textContent = '';
     st.enviando = true; $('go').textContent = 'Confirmando...'; drawSum();
     try {
-      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, cupom: st.cupom, aceite_lgpd: true, comprovante: sinal() && !sinalMp() ? st.comprovante : '' });
+      const r = await api('agendar', { data: st.date, hora: hm(st.t), id_servico: st.sv, nome: dados.nome, whatsapp: dados.whatsapp, nascimento: dados.nascimento, cupom: st.cupom, aceite_lgpd: true, comprovante: sinal() && !sinalMp() ? st.comprovante : '', email: dados.email || '', pedido: idDoPedido(dados.whatsapp) });
+      PEDIDO = { chave: '', id: '' };
       guardarFone(dados.whatsapp);
       apagarRascunho();
       // Sinal pelo Mercado Pago: o horário fica guardado e a cliente vai pagar
-      if (r.pagamento && r.pagamento.url) return irPagar(r.pagamento);
+      if (r.pagamento && (r.pagamento.url || r.pagamento.pix)) return irPagar(Object.assign({ ticket: r.ticket }, r.pagamento));
       st.enviando = false;
       mostrarTicket(r.ticket, 'Agendamento confirmado');
       atualizarDisp();
@@ -450,6 +469,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         st.conhecida = false; st.forcarDados = true; st.dadosOk = false;
         show(2); desenharCadastro(); $('ferr').textContent = e.message; drawSum(); return;
       }
+      if (e.tipo === 'email_da_conta') { if ($('sinalEmail')) $('sinalEmail').focus(); }
       if (e.tipo === 'cliente_bloqueada') { st.pausada = true; show(2); desenharCadastro(); drawSum(); return; }
       if (e.tipo === 'limite_free') { er.innerHTML = esc(e.message) + ` <a href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Abrir o WhatsApp do studio</a>`; drawSum(); return; }
       er.textContent = e.message;
@@ -617,12 +637,24 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     + '.lumi-sinal .passos{margin:0;padding-left:20px;color:var(--mute,#6c6874);font-size:13px;line-height:1.6}'
     + '.lumi-sinal .copiacola{border:0;border-radius:12px;min-height:54px;background:var(--green,#11804f);color:#fff;font-family:inherit;font-weight:700;font-size:16px;padding:12px 14px;cursor:pointer}'
     + '.lumi-sinal .qr{display:grid;justify-items:center;gap:6px;text-align:center}.lumi-sinal .qr>div{width:190px;max-width:70%;background:#fff;border-radius:12px;padding:8px;line-height:0}.lumi-sinal .qr svg{width:100%;height:auto;display:block}'
+    + '.lumi-email{margin-top:2px}.lumi-email input{width:100%;font-size:16px!important}'
+    + '.lumi-pix{border-style:solid}.lumi-espera{display:flex;align-items:center;gap:10px;font-size:14px!important;color:var(--ink,#1d1b22)!important}'
+    + '.lumi-roda{flex:none;width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line,#ddd);border-top-color:var(--green,#11804f);animation:lumiRoda 1s linear infinite}@keyframes lumiRoda{to{transform:rotate(360deg)}}'
     + '.lumi-sinal details.outra summary{cursor:pointer;font-size:13px;color:var(--mute,#6c6874);padding:4px 0}.lumi-sinal details.outra .chave{margin-top:8px}'
     + '.lumi-aviso{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:var(--gbg);color:var(--ink);font-size:14px;line-height:1.5}'
     + '.lumi-cad{margin:-6px 0 0;font-size:13px;line-height:1.45;color:var(--mute,#6c6874)}.lumi-cad.ok{color:var(--green,#11804f);font-weight:600}'
     + '.lumi-pausa{margin:4px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;font-size:14px}'
     + '.lumi-pausa-bt{display:flex;align-items:center;justify-content:center;margin-top:10px;min-height:46px;border-radius:12px;background:#25d366;color:#fff!important;font-weight:600;text-decoration:none}'
     + '.lumi-cad button{background:none;border:0;padding:0;margin-left:6px;color:inherit;font:inherit;font-weight:500;text-decoration:underline;cursor:pointer;min-height:auto}';
+
+  // E-mail do Pix: fica guardado só neste aparelho, para não precisar digitar de novo na próxima vez
+  function emailGuardado() { try { return localStorage.getItem('lumi_email') || ''; } catch (e) { return ''; } }
+  function guardarEmail(v) {
+    const e = String(v || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) return '';
+    try { localStorage.setItem('lumi_email', e); } catch (x) { /* tudo bem */ }
+    return e;
+  }
 
   /** Cria a etapa "4. Sinal" (Pix) ou o aviso do Mercado Pago. Os 7 modelos de site usam a mesma estrutura. */
   function montarSinal() {
@@ -632,10 +664,18 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const div = document.createElement('div');
     div.id = 'sinalBox'; div.className = 'lumi-sinal';
     if (sinalMp()) {
-      // Mercado Pago: nada para anexar. Ao confirmar, ela paga com Pix ou cartão e volta confirmada.
+      // Mercado Pago: nada para anexar. Ao confirmar, ela paga no Pix (v3.4: o sinal é só no Pix).
+      // v3.3e: o Pix aparece aqui mesmo (QR Code e copia e cola) e o ticket abre sozinho quando o Pix cai.
       div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b>'
-        + '<p>Ao tocar em "Pagar sinal e confirmar", você paga pelo Mercado Pago (Pix ou cartão) e volta para cá com o horário confirmado. '
-        + 'Seu horário fica guardado por ' + (D.config.sinal.reserva_min || 30) + ' minutos.</p><p id="sinalResto"></p>';
+        + '<p>Ao tocar em "Pagar sinal e confirmar", o Pix aparece aqui mesmo. Assim que você pagar, seu ticket abre sozinho. '
+        + 'Seu horário fica guardado por ' + (D.config.sinal.reserva_min || 30) + ' minutos.</p>'
+        + '<label class="lumi-email">Seu e-mail<input type="text" id="sinalEmail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="voce@email.com"></label>'
+        + '<p>O Mercado Pago pede um e-mail para gerar o Pix.</p><p id="sinalResto"></p>';
+      setTimeout(() => {
+        const e = $('sinalEmail'); if (!e) return;
+        if (!e.value) e.value = emailGuardado();
+        e.addEventListener('change', () => guardarEmail(e.value));
+      }, 0);
       lgpd.closest('label').before(div);
       desenharSinal();
       return;
@@ -926,6 +966,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     });
     $('go').addEventListener('click', () => {
       if (st.enviando) return;
+      if (st.step === 3 && PIX) return perguntarPix(false, true); // Pix na tela: o botão de baixo vira "Já paguei"
       if (st.step === 3) return reset();
       if (st.modo === 'gerenciar') return reset();
       if (st.modo === 'remarcar') return confirmarRemarcacao();
@@ -946,6 +987,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (b.id === 'bOutro') abrirGerenciar('');
       if (b.id === 'bNovo') reset();
     });
+    // Voltou do Mercado Pago pelo botão "voltar" do celular: a página vem congelada, então abre de novo
+    window.addEventListener('pageshow', e => { if (e.persisted && st.enviando) location.reload(); });
     // Voltou para a aba depois de um tempo? Atualiza os horários.
     document.addEventListener('visibilitychange', () => { if (!document.hidden && D.disp && Date.now() - D.recebidoEm > 120000) atualizarDisp(); });
   }
@@ -1084,9 +1127,75 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function irPagar(pg) {
     apagarRascunho();
     try { localStorage.setItem(CHAVE_PAG(), JSON.stringify({ t: pg.t, em: Date.now() })); } catch (e) { /* tudo bem */ }
+    PAGO_LINK = pg.t || PAGO_LINK;
+    if (pg.pix) { st.enviando = false; return mostrarPix(pg.pix, pg.reserva_ate || horaMais(pg.reserva_min || 30), pg.ticket); }
     $('go').textContent = 'Abrindo o Mercado Pago...';
     location.href = pg.url;
   }
+  const horaMais = min => { const d = new Date(Date.now() + min * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+  // ---------- 11b. Pix na própria página (v3.3e) ----------
+  // A cliente vê o QR Code e o copia e cola aqui. A página pergunta ao sistema a cada 5 segundos
+  // (só olhando a planilha) e, a cada 30 segundos, confere no Mercado Pago. Pagou: o ticket abre sozinho.
+  let PIX = null, pixTimer = 0, pixVoltas = 0, pixVez = 0;
+  function pararPix() { clearTimeout(pixTimer); pixTimer = 0; pixVez++; PIX = null; }
+  function mostrarPix(pix, ate, ticket) {
+    pararPix(); PIX = { ticket: ticket || null }; pixVoltas = 0;
+    st.ticket = null; st.tituloTicket = 'Pague o sinal no Pix'; st.modo = 'agendar';
+    $('ticket').innerHTML = `<div class="tk-top">${TEMA.brilho ? '<span class="glow"></span>' : ''}<small>Sinal · ${esc(brl(pix.valor || sinal()))}</small><${TEMA.tituloTicket}>Pague o sinal no Pix</${TEMA.tituloTicket}></div><div class="tear"></div>`
+      + `<div class="tk-body"><div class="lumi-sinal lumi-pix">`
+      + `<ol class="passos"><li>Toque em <b>Copiar código Pix</b>.</li><li>No app do banco, escolha <b>Pix copia e cola</b>, cole e pague.</li><li>Volte para esta página: o ticket abre sozinho.</li></ol>`
+      + `<button type="button" class="copiacola" id="pixCopiar">Copiar código Pix</button>`
+      + (pix.img ? `<div class="qr"><div><img src="${esc(pix.img)}" alt="QR Code do Pix" style="width:100%;height:auto;display:block"></div><p>Pagando por outro celular? Aponte a câmera do app do banco para o QR Code.</p></div>` : '')
+      + `<p class="lumi-espera" id="pixStatus" role="status"><span class="lumi-roda" aria-hidden="true"></span><span>Esperando o pagamento...${ate ? ' Seu horário fica guardado até <b>' + esc(ate) + '</b>.' : ''}</span></p>`
+      + `</div><p class="err" id="pagErr" role="alert"></p></div>`;
+    show(3);
+    $('pixCopiar').addEventListener('click', async e => {
+      const b = e.currentTarget;
+      let copiou = true;
+      try { await navigator.clipboard.writeText(pix.copia); }
+      catch (x) {
+        const t = document.createElement('textarea'); t.value = pix.copia; document.body.appendChild(t); t.select();
+        try { copiou = document.execCommand('copy'); } catch (y) { copiou = false; }
+        t.remove();
+      }
+      if (!copiou) return mostrarCodigoPix(b, pix.copia);
+      b.textContent = 'Código copiado ✓ Agora cole no app do banco'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar código Pix'; }, 4000);
+    });
+    pixTimer = setTimeout(() => perguntarPix(true), 5000);
+  }
+  /** O navegador não deixou copiar (acontece dentro do Instagram): mostra o código para ela segurar e copiar. */
+  function mostrarCodigoPix(botao, codigo) {
+    if ($('pixCodigo')) return $('pixCodigo').select();
+    const t = document.createElement('textarea');
+    t.id = 'pixCodigo'; t.readOnly = true; t.rows = 4; t.value = codigo;
+    t.setAttribute('aria-label', 'Código Pix');
+    t.style.cssText = 'width:100%;box-sizing:border-box;border:1.5px solid var(--line,#ddd);border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,monospace;background:var(--card,#fff);color:var(--ink,#1d1b22);resize:none';
+    botao.after(t); t.focus(); t.select();
+    botao.textContent = 'Segure no código abaixo e toque em Copiar';
+  }
+  /** Pergunta se o Pix caiu. leve = só olha a planilha; tocou = a cliente apertou "Já paguei". */
+  async function perguntarPix(leve, tocou) {
+    if (!PIX) return;
+    clearTimeout(pixTimer);
+    const vez = ++pixVez, meu = PIX, bt = $('go');
+    if (tocou && bt) { bt.disabled = true; bt.textContent = 'Conferindo...'; }
+    pixVoltas++;
+    let recado = '';
+    try {
+      const r = await api('conferirPagamento', { t: PAGO_LINK, leve: !!leve && pixVoltas % 6 !== 0 });
+      if (PIX !== meu) return;
+      if (r.situacao === 'aprovado') { pararPix(); esquecerPagamento(); mostrarTicket(r.ticket, 'Pix recebido! Agendamento confirmado'); atualizarDisp(); return; }
+      if (r.situacao !== 'nao_pago' && r.situacao !== 'pendente') { pararPix(); return conferirPagamento(false); }
+      if (tocou) recado = 'O Pix ainda não chegou. Às vezes leva alguns segundos: esta página confere sozinha.';
+    } catch (e) { if (tocou) recado = e.message; /* sem internet agora: tenta de novo sozinha */ }
+    if (PIX !== meu || vez !== pixVez) return;   // já tem uma conferência mais nova em andamento
+    if ($('pagErr') && tocou) $('pagErr').textContent = recado;
+    if (bt) { bt.disabled = false; bt.textContent = 'Já paguei'; }
+    pixTimer = setTimeout(() => perguntarPix(true), document.hidden ? 15000 : 5000);
+  }
+  // Voltou do app do banco: confere na hora (no Mercado Pago, não só na planilha)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && PIX) perguntarPix(false); });
   function pagamentoGuardado() {
     try {
       const x = JSON.parse(localStorage.getItem(CHAVE_PAG()) || 'null');
@@ -1114,14 +1223,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function conferirPagamento(novoLink) {
     const B = TEMA.botao;
     if (!novoLink) telaPagamento('Conferindo o pagamento...', 'Só um instante.');
-    else { const b = $('pagDeNovo'); if (b) { b.disabled = true; b.textContent = 'Abrindo o Mercado Pago...'; } }
+    else { const b = $('pagDeNovo'); if (b) { b.disabled = true; b.textContent = 'Abrindo o pagamento...'; } }
     try {
-      const r = await api('conferirPagamento', { t: PAGO_LINK, novo_link: !!novoLink });
-      if (r.pagamento && r.pagamento.url) return irPagar(r.pagamento);
+      const r = await api('conferirPagamento', { t: PAGO_LINK, novo_link: !!novoLink, email: emailGuardado() });
+      if (r.pagamento && (r.pagamento.url || r.pagamento.pix)) return irPagar(Object.assign({ reserva_ate: r.reserva_ate, ticket: r.ticket }, r.pagamento));
+      if (r.situacao === 'nao_pago' && r.pix) return mostrarPix(r.pix, r.reserva_ate, r.ticket);
       const wa = `<a class="${B} wa" href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Falar com o studio no WhatsApp</a>`;
       if (r.situacao === 'aprovado') { esquecerPagamento(); mostrarTicket(r.ticket, 'Agendamento confirmado'); atualizarDisp(); return; }
       if (r.situacao === 'pendente') return telaPagamento('Pagamento em análise', 'O Mercado Pago ainda está confirmando o seu pagamento. Isso costuma levar poucos minutos. Seu horário continua guardado.', `<button type="button" class="${B}" id="pagConferir">Conferir de novo</button>`);
-      if (r.situacao === 'nao_pago') return telaPagamento('Falta pagar o sinal', 'Seu horário (' + fmtDia(r.ticket.data) + ' às ' + r.ticket.hora + ') está guardado por pouco tempo. Pague o sinal para confirmar.', `<button type="button" class="${B}" id="pagDeNovo">Pagar sinal no Mercado Pago</button><button type="button" class="${B}" id="pagConferir">Já paguei, conferir</button>`);
+      if (r.situacao === 'nao_pago') return telaPagamento('Falta pagar o sinal', 'Seu horário (' + fmtDia(r.ticket.data) + ' às ' + r.ticket.hora + ') está guardado por pouco tempo. Pague o sinal para confirmar.', `<button type="button" class="${B}" id="pagDeNovo">Pagar o sinal</button><button type="button" class="${B}" id="pagConferir">Já paguei, conferir</button>`);
       esquecerPagamento();
       if (r.situacao === 'fora_do_prazo') return telaPagamento('Pagamento fora do prazo', 'O seu pagamento chegou depois do prazo e o horário já tinha sido ocupado. O studio vai devolver o seu sinal. Se preferir, fale com o studio.', wa);
       atualizarDisp();

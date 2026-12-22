@@ -1,11 +1,17 @@
 /**
- * LUMI AGENDA – painel.js (versão v3.3c, 21/12/2026)
+ * LUMI AGENDA – painel.js (versão v3.4d, 22/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
  * O visual fica no index.html desta mesma pasta.
  *
  * A linha LUMI_API abaixo precisa ser a MESMA URL que está no agenda.js.
+ *
+ * v3.4d: cadastrar vários serviços pela foto da tabela de preços (perguntas
+ * "svIa" e "svIaConf"; o comando e a leitura ficam no servicos-ia.js).
+ *
+ * v3.4b: os horários livres aparecem na agenda (abas Hoje e Semana). Tocar
+ * num deles abre o agendamento manual com o dia e a hora preenchidos.
  *
  * v3.3 (seção 16, só nos planos pagos): atalhos do dia na aba Hoje
  * (Chamar de volta, Clientes, Bloquear horário, Horários livres), lembrete
@@ -42,7 +48,24 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const pad = n => String(n).padStart(2, '0');
-  const num = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+  // Entende números do sistema (1200.5) e o que a pessoa digita (1.200,50 · 1200,50 · 1.200 · R$ 120)
+  const num = v => {
+    let t = String(v == null ? '' : v).replace(/R\$|\s/g, '');
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    const n = Number(t);
+    return isFinite(n) ? n : 0;
+  };
+  const temNumero = v => /\d/.test(String(v == null ? '' : v));
+  // Celular antigo (iPhone até o iOS 15): ensina o retângulo de cantos redondos, usado nas artes
+  if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const k = Math.max(0, Math.min(Number(Array.isArray(r) ? r[0] : r) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+      this.moveTo(x + k, y); this.arcTo(x + w, y, x + w, y + h, k); this.arcTo(x + w, y + h, x, y + h, k);
+      this.arcTo(x, y + h, x, y, k); this.arcTo(x, y, x + w, y, k); this.closePath();
+      return this;
+    };
+  }
   const sim = v => v === true || ['sim', 'true', '1'].indexOf(String(v).toLowerCase()) >= 0;
   const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min';
@@ -53,6 +76,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const fone = t => { const d = soDig(t); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : d; };
   // api.whatsapp.com (e não wa.me): o wa.me estraga os emojis no caminho e eles chegam como �
   const wa = (tel, msg) => 'https://api.whatsapp.com/send?phone=' + whatsIntl(tel) + '&text=' + encodeURIComponent(msg);
+  const temWhats = t => soDig(t).length >= 10;
   const primeiroNome = n => String(n || '').trim().split(/\s+/)[0] || '';
 
   // Datas sempre como texto "AAAA-MM-DD"
@@ -177,10 +201,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         body: JSON.stringify(Object.assign({ acao: acao, token: TOKEN }, dados || {}))
       });
     } catch (e) {
-      throw new Error('Sem conexão. Confira a internet e tente de novo.');
+      throw Object.assign(new Error('Sem conexão. Confira a internet e tente de novo.'), { semRede: true });
     }
     let j;
-    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
+    try { j = await r.json(); } catch (e) { throw Object.assign(new Error('O sistema não respondeu direito. Tente de novo.'), { semRede: true }); }
     if (!j.ok) {
       const err = new Error(j.erro || 'Algo deu errado. Tente de novo.');
       err.tipo = j.tipo || '';
@@ -217,10 +241,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
 
   function abrirSheet(html) {
+    fecharCartao();
     $('sheetIn').innerHTML = html;
     $('sheet').hidden = false;
   }
-  function fecharSheet() { $('sheet').hidden = true; $('sheetIn').innerHTML = ''; }
+  function fecharSheet() { fecharCartao(); $('sheet').hidden = true; $('sheetIn').innerHTML = ''; }
   $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-fechar]')) fecharSheet(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) fecharSheet(); });
 
@@ -260,6 +285,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     // Tocou no aviso de agendamento: abre o painel no dia do horário
     if (!tentativa && /^\d{4}-\d{2}-\d{2}$/.test(q.get('dia') || '')) { P.dia = q.get('dia'); P.tab = 'hoje'; PU.visto = true; history.replaceState(null, '', location.pathname); }
     if (!tentativa && q.get('mensalidade')) { MENS.voltou = q.get('mensalidade'); history.replaceState(null, '', location.pathname); }
+    if (!tentativa && q.get('pagar')) { MENS.abrir = true; history.replaceState(null, '', location.pathname); }   // v3.4: botão do e-mail de renovação
     if (!tentativa && q.get('vago')) { MK.vago = { id: q.get('vago'), dia: q.get('dia') || '' }; P.tab = 'marketing'; PU.visto = true; history.replaceState(null, '', location.pathname); }
     if (!TOKEN) { mostrar('vEntrar'); return; }
     // Já tem os dados da última vez? Abre na hora e atualiza por trás.
@@ -413,7 +439,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   // 6. Assistente por perguntas (configuração da agenda)
   // ---------------------------------------------------------------
-  const W = { grupo: 'tudo', primeiro: false, hist: [], q: '', d: null, sv: null, svIdx: -1, cupPct: 10, cupCod: '' };
+  const W = { grupo: 'tudo', primeiro: false, hist: [], q: '', d: null, sv: null, svIdx: -1, cupPct: 10, cupCod: '', ia: null };
   const GRUPOS = ['studio', 'horarios', 'servicos', 'agenda', 'sinal', 'cupons', 'avaliacao', 'visual', 'contato'];
 
   function horasOpcoes(sel) {
@@ -580,6 +606,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         b.type = 'button'; b.className = 'btn'; b.style.cssText = 'width:100%;margin-top:12px';
         b.textContent = 'Meu ramo não está aqui: criar meus serviços';
         b.onclick = () => { novoServico(-1); irPara('svNome'); };
+        const ft = document.createElement('button');
+        ft.type = 'button'; ft.className = 'btn'; ft.style.cssText = 'width:100%;margin-top:12px';
+        ft.textContent = '📋 Já tenho uma tabela de preços: cadastrar pela foto';
+        ft.onclick = () => abrirServicosIA();
+        el.appendChild(ft);
         el.appendChild(b);
       },
       erro: d => d.ramos.length ? '' : 'Marque pelo menos um ramo, ou toque em "criar meus serviços".',
@@ -612,7 +643,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         el.querySelectorAll('[data-p]').forEach(x => { d.servicos[+x.dataset.p].preco = lerPreco(x.value); });
         el.querySelectorAll('[data-t]').forEach(x => { d.servicos[+x.dataset.t].duracao_min = x.value; });
       },
-      erro: d => { const f = d.servicos.find(s => s.preco === '' || !(num(s.preco) >= 0)); return f ? 'Falta o preço de ' + f.nome + '.' : ''; },
+      erro: d => { const f = d.servicos.find(s => !temNumero(s.preco) || num(s.preco) < 0); return f ? 'Falta o preço de ' + f.nome + '.' : ''; },
       antes: d => { d.servicos.forEach(s => { s.preco = String(num(s.preco)); }); },
       prox: () => 'svLista'
     },
@@ -657,7 +688,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       g: 'servicos', titulo: () => 'Quanto custa ' + W.sv.nome + '?',
       html: () => '<div class="f"><label>Preço em reais<input class="inp" type="text" inputmode="decimal" data-k="preco" placeholder="Ex.: 45 ou 45,90" value="' + (W.sv.preco !== '' && W.sv.preco != null ? esc(String(W.sv.preco).replace('.', ',')) : '') + '"></label></div>',
       ler: (d, el) => { W.sv.preco = el.querySelector('[data-k=preco]').value.trim().replace(/[^\d,.]/g, ''); },
-      erro: () => W.sv.preco !== '' && num(W.sv.preco) >= 0 ? '' : 'Digite o preço (só números).',
+      erro: () => temNumero(W.sv.preco) && num(W.sv.preco) >= 0 ? '' : 'Digite o preço (só números).',
       antes: () => {
         const s = Object.assign({}, W.sv, { preco: String(num(W.sv.preco)) });
         if (W.svIdx >= 0) W.d.servicos[W.svIdx] = s; else W.d.servicos.push(s);
@@ -676,10 +707,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
           '<button type="button" data-ed="' + i + '">Editar</button><button type="button" data-rm="' + i + '" aria-label="Remover ' + esc(s.nome) + '">Remover</button></div></div>').join('') + '</div>' +
         '<p class="hint" style="margin:0 0 8px">Quer adicionar outro serviço?</p>' +
         '<div class="opts g2">' + opt('sim', 'Criar um serviço meu', false, 'com o nome que quiser') + opt('cat', 'Escolher da lista', false, 'por ramo') + '</div>' +
+        '<div class="opts" style="margin-top:10px">' + opt('foto', '📋 Cadastrar pela foto da tabela', false, 'vários serviços de uma vez') + '</div>' +
         '<button type="button" class="go" data-v="nao" style="width:100%;margin-top:12px">Pronto, continuar</button>' +
         '<input type="file" accept="image/*" data-arq hidden>',
       tocar: (d, v) => {
         if (v === 'sim') { novoServico(-1); return 'ir:svNome'; }
+        if (v === 'foto') { abrirServicosIA(); return ''; }
         if (v === 'cat') return 'ir:' + (d.ramos.length ? 'catalogo' : 'ramos');
         if (!d.servicos.length) return 'erro:Cadastre pelo menos um serviço.';
         return 'avancar';
@@ -687,22 +720,107 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       extra: (d, el) => {
         el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { d.servicos.splice(+b.dataset.rm, 1); if (!d.servicos.length) { novoServico(-1); irPara('svNome', true); } else desenhar(); });
         el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { novoServico(+b.dataset.ed); irPara('svNome'); });
-        const arq = el.querySelector('[data-arq]');
-        el.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { arq.dataset.i = b.dataset.ft; arq.value = ''; arq.click(); });
-        arq.onchange = async () => {
-          const f = arq.files && arq.files[0], s = d.servicos[+arq.dataset.i];
-          if (!f || !s) return;
-          carregando(true, 'Enviando a foto de ' + s.nome + '...');
-          try {
-            const r = await api('enviarFoto', { tipo: 'servico', base64: await reduzirFoto(f, 1200) });
-            s.foto_url = r.url;
-            carregando(false);
-            toast('Foto colocada. Toque em "Pronto, continuar" e confirme para salvar.', 4500);
-            desenhar();
-          } catch (e) { carregando(false); if (e.tipo !== 'sessao') mostrarErro(e.message); }
-        };
+        ligarFotosServico(el, d.servicos, 'Foto colocada. Toque em "Pronto, continuar" e confirme para salvar.');
       },
       prox: () => depoisDe('servicos')
+    },
+    // Vários serviços de uma vez, pela foto da tabela de preços (leitura em servicos-ia.js)
+    svIa: {
+      g: 'servicos', titulo: 'Cadastrar pela foto da tabela', botao: 'Ler minha lista',
+      dica: 'Uma inteligência artificial grátis transcreve a sua tabela. Você copia a resposta, cola aqui e confere tudo antes de salvar.',
+      html: () => {
+        return '<ol class="ia-passos">' +
+          '<li><b>Copie o comando</b><p>Ele explica para a inteligência artificial o que fazer.</p><button type="button" class="btn" data-ia-copiar>Copiar comando</button>' +
+            '<details><summary>Ver o comando</summary><pre>' + esc(LumiServicosIA.comando(RAMOS)) + '</pre></details></li>' +
+          '<li><b>Mande a foto e o comando juntos</b><p>Abra uma destas, anexe a foto da sua tabela, cole o comando e envie. Pode usar outra, se preferir.</p>' +
+            '<div class="ia-links"><a class="btn" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div></li>' +
+          '<li><b>Copie a resposta e cole aqui</b><p>Copie a lista inteira que ela responder.</p>' +
+            '<textarea class="inp" data-ia-txt rows="5" aria-label="Resposta da inteligência artificial" placeholder="Cole aqui a resposta">' + esc(W.ia.texto) + '</textarea>' +
+            '<button type="button" class="btn" data-ia-colar style="margin-top:8px">Colar resposta</button></li></ol>';
+      },
+      extra: (d, el) => {
+        const txt = el.querySelector('[data-ia-txt]');
+        el.querySelector('[data-ia-copiar]').onclick = () => { copiarTexto(LumiServicosIA.comando(RAMOS), 'Comando copiado! Agora mande junto com a foto.'); guardarRascunho(); };
+        txt.addEventListener('paste', () => setTimeout(() => { if (W.q === 'svIa') seguir(); }, 60));
+        el.querySelector('[data-ia-colar]').onclick = async () => {
+          let t = '';
+          try { t = await navigator.clipboard.readText(); } catch (e) { /* o celular não deixou: ela cola com o dedo */ }
+          if (W.q !== 'svIa') return;
+          if (!t) { txt.focus(); toast('Toque e segure no campo e escolha Colar.', 4500); return; }
+          txt.value = t; seguir();
+        };
+      },
+      ler: (d, el) => { W.ia.texto = el.querySelector('[data-ia-txt]').value; },
+      erro: () => usarRespostaIA(W.ia.texto),
+      prox: () => 'svIaConf'
+    },
+    svIaConf: {
+      g: 'servicos', titulo: 'Confira antes de salvar', semEnter: true,
+      dica: () => 'Mude o que quiser. Desmarque o que não quiser cadastrar.' + (planoME().uso ? ' No plano Free são até ' + planoME().uso.limite_servicos + ' serviços ativos.' : ''),
+      html: () => '<div class="ia-soma"><span>Tabela antiga? Some um valor em todos os marcados:</span><div><input class="inp" type="text" inputmode="decimal" data-ia-mais aria-label="Valor para somar em reais" placeholder="Ex.: 10"><button type="button" class="btn" data-ia-somar>Somar</button></div></div>' +
+        W.ia.itens.map((s, i) => '<div class="pr ia-it" data-it="' + i + '"><div class="ia-topo"><label class="ia-ck"><input type="checkbox" data-ck="' + i + '"' + (s.usar ? ' checked' : '') + '> Cadastrar</label>' +
+          (temSite() ? '<span class="ia-ft">' + (s.foto_url ? '<img class="sv-foto" alt="" src="' + esc(s.foto_url) + '" onerror="lumiTrocarFoto(this)">' : '') + '<button type="button" class="btn" data-ft="' + i + '">' + (s.foto_url ? 'Trocar foto' : '📷 Foto') + '</button></span>' : '') + '</div>' +
+          '<label>Nome<input class="inp" type="text" maxlength="60" data-n="' + i + '" value="' + esc(s.nome) + '"></label>' +
+          '<div class="lin"><label>Preço (R$)<input class="inp" type="text" inputmode="decimal" data-p="' + i + '" placeholder="Ex.: 45,00" value="' + esc(precoTexto(s.preco)) + '"></label>' +
+          '<label>Tempo<select class="inp" data-t="' + i + '">' + opcoesDuracao(s.duracao_min) + '</select></label></div>' +
+          '<p class="ia-obs" data-obs="' + i + '"></p></div>').join('') +
+        '<input type="file" accept="image/*" data-arq hidden>',
+      ler: (d, el) => {
+        W.ia.itens.forEach((s, i) => {
+          s.usar = el.querySelector('[data-ck="' + i + '"]').checked;
+          s.nome = el.querySelector('[data-n="' + i + '"]').value.trim();
+          s.preco = lerPreco(el.querySelector('[data-p="' + i + '"]').value);
+          const t = el.querySelector('[data-t="' + i + '"]').value;
+          if (t !== String(s.duracao_min)) { s.duracao_min = t; s.tempoSugerido = false; }
+        });
+      },
+      extra: (d, el) => {
+        const q = Q.svIaConf;
+        const marcar = () => {
+          q.ler(d, el);
+          W.ia.itens.forEach((s, i) => {
+            const ja = W.ia.base.find(x => norm(x.nome) === norm(s.nome)), obs = [];
+            if (ja) obs.push('Você já tem este serviço por ' + brl(ja.preco) + '. Ele será atualizado, não duplicado.');
+            if (!temNumero(s.preco)) obs.push('Falta o preço.');
+            if (s.tempoSugerido) obs.push('O tempo é uma sugestão, confira.');
+            el.querySelector('[data-obs="' + i + '"]').textContent = obs.join(' ');
+            el.querySelector('[data-it="' + i + '"]').classList.toggle('fora', !s.usar);
+          });
+          const n = W.ia.itens.filter(s => s.usar).length;
+          $('wSeguir').textContent = n === 1 ? 'Confirmar 1 serviço' : 'Confirmar ' + n + ' serviços';
+        };
+        marcar();
+        el.addEventListener('change', marcar);
+        el.querySelector('[data-ia-somar]').onclick = () => {
+          const v = num(lerPreco(el.querySelector('[data-ia-mais]').value));
+          if (!v) { mostrarErro('Escreva quanto quer somar.'); return; }
+          q.ler(d, el);
+          const l = W.ia.itens.filter(s => s.usar && temNumero(s.preco));
+          l.forEach(s => { s.preco = String(Math.round((num(s.preco) + v) * 100) / 100); });
+          desenhar();
+          toast(brl(v) + ' a mais em ' + l.length + ' serviço(s).');
+        };
+        ligarFotosServico(el, W.ia.itens, 'Foto colocada.', () => q.ler(d, el));
+      },
+      erro: d => {
+        const l = W.ia.itens.filter(s => s.usar), falha = (s, m) => {
+          const c = document.querySelector('[data-it="' + W.ia.itens.indexOf(s) + '"]');
+          if (c) c.scrollIntoView({ block: 'center' });
+          toast(m, 4500);
+          return m;
+        };
+        if (!l.length) return 'Marque pelo menos um serviço.';
+        for (const s of l) {
+          if (!s.nome) return falha(s, 'Falta o nome de um serviço.');
+          if (!temNumero(s.preco)) return falha(s, 'Falta o preço de ' + s.nome + '.');
+          if (l.some(x => x !== s && norm(x.nome) === norm(s.nome))) return falha(s, 'O nome ' + s.nome + ' aparece duas vezes. Mude um deles ou desmarque.');
+        }
+        const uso = planoME().uso, n = juntarServicosIA().filter(s => s.ativo == null || sim(s.ativo)).length;
+        return uso && n > uso.limite_servicos ? 'No plano Free são até ' + uso.limite_servicos + ' serviços ativos, e assim você ficaria com ' + n + '. Desmarque alguns.' : '';
+      },
+      antes: d => { d.servicos = juntarServicosIA(); ramosDosServicos(d.servicos).forEach(r => { if (d.ramos.indexOf(r) < 0) d.ramos.push(r); }); },
+      limparHistorico: true,
+      prox: () => W.grupo === 'servicos' ? 'salvar' : 'svLista'
     },
     prazo: {
       g: 'agenda', titulo: 'Com quanta antecedência a cliente pode cancelar ou remarcar pelo link?',
@@ -778,7 +896,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     sinalModo: {
       g: 'sinal', titulo: 'Como a cliente paga o sinal?',
       dica: 'Você pode trocar quando quiser.',
-      html: d => '<div class="opts">' + opt('mp', 'Mercado Pago', d.sinalModo === 'mp', 'Pix ou cartão. Confirma sozinho e o dinheiro cai na sua conta do Mercado Pago (tem taxa do Mercado Pago).') +
+      html: d => '<div class="opts">' + opt('mp', 'Mercado Pago', d.sinalModo === 'mp', 'A cliente paga no Pix sem sair do seu site. Confirma sozinho e o dinheiro cai na sua conta do Mercado Pago (tem taxa do Mercado Pago).') +
         opt('pix', 'Pix com comprovante', d.sinalModo === 'pix', 'Na sua chave Pix, sem taxa. A cliente anexa o print do comprovante.') + '</div>' +
         (mpConectado() ? '<p class="hint" style="margin-top:12px">Mercado Pago conectado: ' + esc(ME.mercado_pago.conta) + ' · <button type="button" class="lnk" id="mpSair" style="min-height:auto;padding:0">desconectar</button></p>' : ''),
       tocar: (d, v) => { d.sinalModo = v; return 'avancar'; },
@@ -902,6 +1020,70 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     W.sv = i >= 0 ? Object.assign({}, W.d.servicos[i]) : { nome: '', categoria: '', duracao_min: '', preco: '', foto_url: '' };
   }
 
+  /** Botões de foto dos serviços (lista e conferência). antes: guarda o que ela já digitou. */
+  function ligarFotosServico(el, lista, aviso, antes) {
+    const arq = el.querySelector('[data-arq]');
+    el.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { arq.dataset.i = b.dataset.ft; arq.value = ''; arq.click(); });
+    arq.onchange = async () => {
+      const f = arq.files && arq.files[0], s = lista[+arq.dataset.i];
+      if (!f || !s) return;
+      if (antes) antes();
+      carregando(true, 'Enviando a foto de ' + s.nome + '...');
+      try {
+        const r = await api('enviarFoto', { tipo: 'servico', base64: await reduzirFoto(f, 1200) });
+        s.foto_url = r.url;
+        carregando(false);
+        toast(aviso, 4500);
+        const y = window.scrollY; desenhar(); window.scrollTo(0, y);
+      } catch (e) { carregando(false); if (e.tipo !== 'sessao') { mostrarErro(e.message); toast(e.message, 4500); } }
+    };
+  }
+
+  // ---------- Vários serviços pela foto da tabela ----------
+  function abrirServicosIA() {
+    W.ia = { texto: '', itens: [], base: W.d.servicos.map(s => Object.assign({}, s)) };
+    irPara('svIa');
+  }
+  /** Transforma a resposta da IA na lista para conferir. Devolve a mensagem de erro, ou ''. */
+  function usarRespostaIA(texto) {
+    const r = LumiServicosIA.ler(texto, CATALOGO);
+    if (r.erro) return r.erro;
+    W.ia.itens = r.itens.map(s => {
+      const ja = W.ia.base.find(x => norm(x.nome) === norm(s.nome));
+      if (ja && s.tempoSugerido && num(ja.duracao_min)) Object.assign(s, { duracao_min: String(ja.duracao_min), tempoSugerido: false });
+      return Object.assign(s, { usar: true, foto_url: ja ? ja.foto_url || '' : '' });
+    });
+    return '';
+  }
+  /** Serviços que ela já tinha + os marcados. Mesmo nome: atualiza em vez de duplicar. */
+  function juntarServicosIA() {
+    const r = W.ia.base.map(s => Object.assign({}, s));
+    W.ia.itens.filter(s => s.usar).forEach(s => {
+      const novo = { nome: s.nome, preco: String(num(s.preco)), duracao_min: String(s.duracao_min), foto_url: s.foto_url || '' };
+      const i = r.findIndex(x => norm(x.nome) === norm(s.nome));
+      if (i >= 0) r[i] = Object.assign(r[i], novo, { ativo: 'sim' });
+      else r.push(Object.assign(novo, { categoria: s.categoria }));
+    });
+    return r;
+  }
+
+  // Na primeira configuração, ela sai do app para usar a IA. Se o celular fechar o
+  // painel nesse meio tempo, as respostas dela voltam (guardadas por 3 horas no aparelho).
+  const RASCUNHO = 'lumi_rascunho_agenda';
+  function guardarRascunho() {
+    if (!W.primeiro) return;
+    try { localStorage.setItem(RASCUNHO, JSON.stringify({ tk: TOKEN.slice(-16), em: Date.now(), d: W.d, hist: W.hist, ia: W.ia })); } catch (e) { /* tudo bem */ }
+  }
+  function apagarRascunho() { try { localStorage.removeItem(RASCUNHO); } catch (e) { /* tudo bem */ } }
+  function voltarRascunho() {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); } catch (e) { /* tudo bem */ }
+    apagarRascunho();
+    if (!r || r.tk !== TOKEN.slice(-16) || Date.now() - r.em > 3 * 3600e3 || !r.d || !r.ia) return false;
+    W.d = r.d; W.hist = r.hist || []; W.ia = r.ia;
+    return true;
+  }
+
   // Monta os 7 dias no formato da aba Horarios
   function montarHorarios(d) {
     const r = [];
@@ -963,6 +1145,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     W.grupo = grupo; W.primeiro = !!primeiro; W.hist = []; W.d = montarRascunho(); W.cupPct = 10; W.cupCod = '';
     novoServico(-1);
     mostrar('vAssist');
+    if (primeiro && voltarRascunho()) { irPara('svIa', true); return; }
     irPara(primeiro ? 'intro' : (grupo === 'tudo' ? inicioDo('horarios') : inicioDo(grupo)), true);
   }
 
@@ -1001,7 +1184,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if ($('wVoltar')) $('wVoltar').addEventListener('click', voltar);
     const primeiroCampo = corpo.querySelector('input[type=text]:not([data-k=cod]),input[type=tel]');
     if (primeiroCampo && !primeiroCampo.value && innerWidth > 700) primeiroCampo.focus();
-    corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !i.dataset.k.match(/cod/)) { e.preventDefault(); seguir(); } }));
+    corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !q.semEnter && !/cod/.test(i.dataset.k || '')) { e.preventDefault(); seguir(); } }));
   }
 
   function seguir() {
@@ -1063,6 +1246,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       limparCache();
       carregando(false);
       aplicarEstudio();
+      apagarRascunho();
       if (W.primeiro) telaPronta(); else { toast('Alterações salvas!'); abrirApp(); }
     } catch (err) {
       carregando(false);
@@ -1103,6 +1287,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // 8. Painel: abas Hoje, Semana e Ajustes
   // ---------------------------------------------------------------
   const P = { tab: 'hoje', dia: hoje(), semana: segundaDe(hoje()), pagamento: null };
+  // App aberto de um dia para o outro: quem estava em "hoje" passa para o dia novo
+  let DIA_ABERTO = hoje();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || hoje() === DIA_ABERTO) return;
+    const ontem = DIA_ABERTO; DIA_ABERTO = hoje();
+    if (P.dia !== ontem) return;
+    P.dia = hoje();
+    if (P.semana === segundaDe(ontem)) P.semana = segundaDe(hoje());
+    if (ME && !$('vApp').hidden) { limparCache(); trocarAba(P.tab); }
+  });
 
   function abrirApp() {
     mostrar('vApp');
@@ -1116,6 +1310,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     trocarAba(P.tab);
     renovarAvisos();
     if (MENS.voltou) conferirMensalidade(MENS.voltou);
+    if (MENS.abrir) { MENS.abrir = false; if (podePagarOnline()) abrirConfirmarPagamento(); }
   }
 
   function trocarAba(t) {
@@ -1158,6 +1353,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     let h = '';
     if (p.aviso) h += '<div class="aviso' + (p.situacao === 'bloqueado' || p.situacao === 'atrasado' ? ' r' : '') + '"><div>' + esc(p.aviso) + (p.valor ? ' Valor: ' + brl(p.valor) + '.' : '') +
       (podePagarOnline() ? ' <button type="button" class="lnk" id="avPagar" style="min-height:auto;padding:0;color:inherit;font-weight:700">Pagar agora (Pix ou cartão)</button>' : '') + '</div></div>';
+    else if (planoME().em_teste && p.proximo_vencimento > e.fim_teste) h += '';   // já pagou: não fala mais em teste
     else if (planoME().em_teste) h += '<div class="aviso g">Teste grátis do plano Ultimate até ' + fmtDMA(e.fim_teste) + '.' +
       (planoME().contratado && planoME().contratado !== 'completo' ? ' Depois, seu plano é o ' + nomePlano(planoME().contratado) + '.' : '') + '</div>';
     else if (e.status === 'teste' && e.fim_teste && !ME.plano) h += '<div class="aviso g">Teste grátis até ' + fmtDMA(e.fim_teste) + '.</div>';
@@ -1192,6 +1388,60 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }));
   }
 
+  // ---------- Horários livres dentro da agenda: tocar para encaixar uma cliente ----------
+  /** Minutos do dia agora, no horário de Brasília (igual à função hoje). */
+  function agoraMin() {
+    try { return paraMin(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())); }
+    catch (e) { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  /** Duração do serviço mais curto: espaço menor que isso não vira horário livre. */
+  function menorServico() {
+    const ds = (ME.servicos || []).filter(s => sim(s.ativo) && num(s.duracao_min) > 0).map(s => num(s.duracao_min));
+    return ds.length ? Math.min.apply(null, ds) : 30;
+  }
+  /**
+   * Espaços livres de um dia, em minutos: [{ dia, ini, fim }].
+   * Respeita expediente, almoço, folgas, bloqueios, sinal em espera e o intervalo entre clientes.
+   */
+  function vagasDoDia(dia, doDia) {
+    const h = hoje();
+    if (dia < h) return [];
+    const ex = (ME.horarios || []).filter(x => num(x.dia_semana) === diaSemana(dia))[0];
+    if (!ex || !sim(ex.ativo) || !ex.inicio || !ex.fim) return [];
+    const ini = paraMin(ex.inicio), fim = paraMin(ex.fim), gap = num((ME.config || {}).intervalo_min), menor = menorServico();
+    const blocos = ex.almoco_inicio && ex.almoco_fim ? [[ini, paraMin(ex.almoco_inicio)], [paraMin(ex.almoco_fim), fim]] : [[ini, fim]];
+    const oc = doDia.filter(a => a.status === 'confirmado' || a.status === 'aguardando_pagamento')
+      .map(a => { const t = paraMin(a.hora); return [t - gap, t + num(a.duracao_min) + gap, 'cliente', t]; });
+    (ME.bloqueios || []).filter(b => pegaDia(b, dia)).forEach(b => oc.push(b.inicio && b.fim ? [paraMin(b.inicio), paraMin(b.fim), 'bloqueio', paraMin(b.inicio)] : [0, 1440, 'bloqueio', 0]));
+    oc.sort((a, b) => a[0] - b[0]);
+    const agora = dia === h ? Math.ceil(agoraMin() / 15) * 15 : 0, r = [];
+    // lim e limT: o que vem logo depois do espaço (cliente, bloqueio, almoço ou fim do dia) e a que horas
+    blocos.forEach(([a, z]) => {
+      let t = Math.max(a, agora);
+      const por = (ate, lim, limT) => { if (ate - t >= menor) r.push({ dia: dia, ini: t, fim: ate, lim: lim, limT: limT }); };
+      oc.forEach(([x, y, lim, limT]) => { if (y <= t || x >= z) return; por(x, lim, limT); t = Math.max(t, y); });
+      por(z, z < fim ? 'almoco' : 'fim', z);
+    });
+    return r;
+  }
+  function cartaoVaga(v) {
+    return '<button type="button" class="ag vaga" data-vaga="' + v.dia + '|' + v.ini + '|' + v.fim + '|' + v.lim + '|' + v.limT + '">' +
+      '<div class="h">' + hm(v.ini) + '<small>' + dur(v.fim - v.ini) + '</small></div>' +
+      '<b>Horário livre</b><span>Encaixe alguém até ' + hm(v.fim) + '</span>' +
+      '<em><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></em></button>';
+  }
+  /** Clientes e horários livres do dia, juntos, na ordem do relógio. */
+  function agendaComVagas(dia, doDia) {
+    return doDia.map(a => [paraMin(a.hora), cartaoAg(a)]).concat(vagasDoDia(dia, doDia).map(v => [v.ini, cartaoVaga(v)]))
+      .sort((a, b) => a[0] - b[0]).map(x => x[1]).join('');
+  }
+  function ligarVagas(el) {
+    el.querySelectorAll('[data-vaga]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.vaga.split('|');
+      abrirManual(v[0], { dia: v[0], ini: +v[1], fim: +v[2], lim: v[3], limT: +v[4] });
+    }));
+  }
+
   function erroComBotao(el, msg, fn) {
     el.innerHTML = '<div class="empty">' + esc(msg) + '<br><button class="lnk" type="button">Tentar de novo</button></div>';
     el.querySelector('button').onclick = fn;
@@ -1219,8 +1469,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if ($('btIniciar')) $('btIniciar').onclick = () => abrirAtendimentos(doDia);
     if (dia === h) desenharLembretes();
     desenharAtalhos();
-    $('agDia').innerHTML = doDia.length ? doDia.map(a => cartaoAg(a)).join('') : '<div class="empty">' + fechadoOuLivre(dia) + '</div>';
+    $('agDia').innerHTML = (doDia.length ? '' : '<div class="empty">' + fechadoOuLivre(dia) + '</div>') + agendaComVagas(dia, doDia);
     ligarCartoes($('agDia'), doDia);
+    ligarVagas($('agDia'));
     desenharArtesDoDia(doDia);
     const an = mes.aniversariantes || [];
     if (!pode('aniversariantes')) $('anivs').innerHTML = htmlTrava('aniversariantes', true);
@@ -1281,12 +1532,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="stat"><span>Faltas</span><b>' + lista.filter(a => a.status === 'faltou').length + '</b><small>' + lista.filter(a => a.status === 'cancelado').length + ' cancelado(s)</small></div>';
     let h = '';
     for (let i = 0; i < 7; i++) {
-      const dia = somaDias(seg, i), doDia = lista.filter(a => a.data === dia);
+      const dia = somaDias(seg, i), doDia = lista.filter(a => a.data === dia), cartoes = agendaComVagas(dia, doDia);
       h += '<div class="dia"><h4>' + esc(fmtDia(dia)) + '<span>' + (doDia.length ? brl(soma(doDia)) : '') + '</span></h4>' +
-        (doDia.length ? '<div class="ags">' + doDia.map(a => cartaoAg(a)).join('') + '</div>' : '<div class="livre">' + fechadoOuLivre(dia) + '</div>') + '</div>';
+        (cartoes ? '<div class="ags">' + cartoes + '</div>' : '<div class="livre">' + fechadoOuLivre(dia) + '</div>') + '</div>';
     }
     $('agSem').innerHTML = h;
     ligarCartoes($('agSem'), lista);
+    ligarVagas($('agSem'));
   }
   $('sAnt').onclick = () => { P.semana = somaDias(P.semana, -7); desenharSemana(); };
   $('sProx').onclick = () => { P.semana = somaDias(P.semana, 7); desenharSemana(); };
@@ -1304,19 +1556,19 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       ['Serviço', a.servico_nome + ' · ' + dur(num(a.duracao_min))],
       ['Valor', brl(a.valor_final) + (a.cupom ? ' (cupom ' + a.cupom + ', ' + num(a.desconto_pct) + '%)' : '')],
       ...(num(a.sinal_valor) ? [[a.status === 'aguardando_pagamento' ? 'Sinal (ainda não pago)' : a.mp_pagamento_id ? 'Sinal pago no Mercado Pago' : 'Sinal pago no Pix', brl(a.sinal_valor)], ['Cobrar no dia', brl(num(a.valor_final) - num(a.sinal_valor))]] : []),
-      ['WhatsApp', fone(a.cliente_whatsapp)],
+      ['WhatsApp', temWhats(a.cliente_whatsapp) ? fone(a.cliente_whatsapp) : 'Não informado'],
       ['Código', a.codigo],
       ['Situação', rotuloStatus(a) + (a.presenca_em ? ' pelo lembrete' : '')]
     ];
     if (a.observacao) linhas.push(['Obs.', a.observacao]);
     let acoes = '';
     if (a.status === 'confirmado') {
-      acoes = '<a class="btn wa" href="' + esc(wa(a.cliente_whatsapp, lembrete)) + '" target="_blank" rel="noopener">Enviar lembrete no WhatsApp</a>' +
+      acoes = (temWhats(a.cliente_whatsapp) ? '<a class="btn wa" href="' + esc(wa(a.cliente_whatsapp, lembrete)) + '" target="_blank" rel="noopener">Enviar lembrete no WhatsApp</a>' : '') +
         '<button class="go" data-iniciar>Iniciar atendimento</button>' +
         '<div class="acts g2"><button class="btn" data-finalizar>✓ Finalizar</button><button class="btn" data-st="faltou">Cliente faltou</button></div>' +
         '<button class="btn red" data-cancelar>Cancelar horário</button>';
     } else {
-      acoes = '<a class="btn wa" href="' + esc(wa(a.cliente_whatsapp, 'Oi, ' + primeiroNome(a.cliente_nome) + '!')) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' +
+      acoes = (temWhats(a.cliente_whatsapp) ? '<a class="btn wa" href="' + esc(wa(a.cliente_whatsapp, 'Oi, ' + primeiroNome(a.cliente_nome) + '!')) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a>' : '') +
         (a.status === 'aguardando_pagamento' ? '<p class="hint" style="margin:0">A cliente está pagando o sinal no Mercado Pago. Se não pagar em 30 minutos, o horário volta a ficar livre sozinho.</p><button class="btn" data-st="confirmado">Confirmar sem esperar o sinal</button>'
           : a.status !== 'cancelado' ? '<button class="btn" data-st="confirmado">Desfazer (voltar para confirmado)</button>' : '');
     }
@@ -1324,10 +1576,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     abrirSheet('<h3>' + esc(a.cliente_nome) + '</h3>' + alerta + '<div class="res" style="margin-top:8px">' +
       linhas.map(l => '<div><span>' + l[0] + '</span><b>' + esc(l[1]) + '</b></div>').join('') + '</div>' +
       (a.comprovante_id ? '<button class="btn" data-comp style="width:100%;margin-top:12px">Ver comprovante do sinal</button>' : '') +
-      '<div class="acts">' + acoes + (a.anamnese ? '<button class="btn" data-anamnese>Ficha de anamnese' + tagAnamnese(a) + '</button>' : '') + '<button class="btn" data-ficha>Ficha da cliente</button><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts">' + acoes + (a.anamnese ? '<button class="btn" data-anamnese>Ficha de anamnese' + tagAnamnese(a) + '</button>' : '') + (temWhats(a.cliente_whatsapp) ? '<button class="btn" data-ficha>Ficha da cliente</button>' : '') + '<button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
     if (el.querySelector('[data-comp]')) el.querySelector('[data-comp]').onclick = () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome);
-    el.querySelector('[data-ficha]').onclick = () => abrirFicha(a.cliente_whatsapp);
+    if (el.querySelector('[data-ficha]')) el.querySelector('[data-ficha]').onclick = () => abrirFicha(a.cliente_whatsapp);
     if (el.querySelector('[data-anamnese]')) el.querySelector('[data-anamnese]').onclick = () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a });
     if (el.querySelector('[data-iniciar]')) el.querySelector('[data-iniciar]').onclick = () => { fecharSheet(); abrirAtendimentos([a], true); };
     if (el.querySelector('[data-finalizar]')) el.querySelector('[data-finalizar]').onclick = () => finalizar(a, () => { fecharSheet(); limparCache(); trocarAba(P.tab); });
@@ -1663,7 +1915,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const feitos = lista.filter(a => a.lembrete_em).length;
     $('stats').insertAdjacentHTML('beforeend', '<div class="lemb" id="lembretes"><div class="lh"><b>Lembretes de amanhã</b><span>' + feitos + ' de ' + lista.length + ' enviado(s)</span></div>' +
       lista.map(a => '<div class="li"><div><b>' + esc(a.hora) + ' · ' + esc(a.cliente_nome) + '</b><small>' + esc(a.servico_nome) + (a.anamnese && a.anamnese.link ? tagAnamnese(a) : '') + '</small></div>' +
-        (a.presenca_em ? '<em>Confirmou ✓</em>' : a.lembrete_em ? '<em>Enviado ✓</em>' : '<a href="' + esc(wa(a.cliente_whatsapp, texto(a))) + '" target="_blank" rel="noopener" data-lemb="' + esc(a.id_agendamento) + '">Lembrar</a>') + '</div>').join('') + '</div>');
+        (a.presenca_em ? '<em>Confirmou ✓</em>' : a.lembrete_em ? '<em>Enviado ✓</em>' : !temWhats(a.cliente_whatsapp) ? '<em>Sem WhatsApp</em>' : '<a href="' + esc(wa(a.cliente_whatsapp, texto(a))) + '" target="_blank" rel="noopener" data-lemb="' + esc(a.id_agendamento) + '">Lembrar</a>') + '</div>').join('') + '</div>');
     $('lembretes').querySelectorAll('[data-lemb]').forEach(b => b.addEventListener('click', () => {
       const ag = lista.find(x => x.id_agendamento === b.dataset.lemb);
       if (ag) ag.lembrete_em = 'agora';
@@ -1726,7 +1978,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="at-sec at-val"><div><span>Valor do serviço</span><b>' + brl(a.valor_final) + '</b></div>' +
       (sinal ? '<div><span>Sinal pago</span><b>− ' + brl(sinal) + (a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '') + '</b></div>' : '') +
       '<div class="cobrar"><span>' + (a.status === 'concluido' ? 'Cobrado da cliente' : 'Cobrar da cliente') + '</span><span>' + brl(a.status === 'concluido' && a.valor_recebido !== '' && a.valor_recebido != null ? num(a.valor_recebido) - sinal : cobrar) + '</span></div></div>' +
-      '<div class="at-acts">' + acoes + '<button class="lnk" data-ficha>Ver ficha completa</button></div></div>';
+      '<div class="at-acts">' + acoes + (temWhats(a.cliente_whatsapp) ? '<button class="lnk" data-ficha>Ver ficha completa</button>' : '') + '</div></div>';
     const c = $('atCorpo');
     if (a.status === 'confirmado' && !a.inicio_atendimento) { a.inicio_atendimento = 'agora'; api('iniciarAtendimento', { id_agendamento: a.id_agendamento }).catch(() => {}); }
     carregarFichaAt(a);
@@ -1769,7 +2021,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   async function carregarFichaAt(a) {
     const w = a.cliente_whatsapp;
-    if (!pode('clientes')) return;
+    if (!pode('clientes') || !w) { if ($('atFicha')) $('atFicha').innerHTML = w ? '' : '<span class="hint" style="margin:0;font-size:14px">Cliente sem WhatsApp: não tem ficha.</span>'; return; }
     try {
       const r = AT.fichas[w] || (AT.fichas[w] = await api('fichaCliente', { whatsapp: w }));
       if (!$('atFicha') || AT.lista[AT.i] !== a) return;
@@ -1803,7 +2055,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       a['foto_' + tipo] = r.id_arquivo;
       carregando(false); toast('Foto de ' + tipo + ' salva ✓');
       desenharAt();
-    } catch (e) { carregando(false); delete f[tipo]; desenharAt(); if (e.tipo !== 'sessao') toast(e.message, 5000); }
+    } catch (e) { carregando(false); delete f[tipo]; delete f[tipo + '_or']; desenharAt(); if (e.tipo !== 'sessao') toast(e.message, 5000); }
   }
 
   /** Confirma o valor recebido e finaliza. Depois oferece mandar a avaliação no WhatsApp. */
@@ -1818,7 +2070,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('sheetIn').querySelector('[data-ok]').onclick = async () => {
       const fb = $('sheetIn').querySelector('[data-forma].on'), forma = fb ? fb.dataset.forma : '';
       const v = num(String($('finValor').value).replace(/[^\d,.-]/g, ''));
-      if (!(v >= 0)) { $('finErro').textContent = 'Confira o valor.'; return; }
+      if (!temNumero($('finValor').value) || !(v >= 0)) { $('finErro').textContent = 'Digite o valor (se foi cortesia, digite 0).'; return; }
       carregando(true, 'Finalizando...');
       try {
         const r = await api('finalizarAtendimento', Object.assign({ id_agendamento: a.id_agendamento, valor_recebido: v }, forma ? { forma_pagamento: forma } : {}));
@@ -2533,18 +2785,18 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const escurecer = (h, k) => { const m = String(h).replace('#', ''); return '#' + [0, 2, 4].map(i => Math.round(parseInt(m.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join(''); };
 
   /** Mesmas regras do site da cliente: horários em que o serviço mais curto cabe. */
-  function calcularLivres(d) {
+  function calcularLivres(d, maxDias) {
     const passo = d.passo_min || 30, gap = d.intervalo_min || 0;
     const ativos = (ME.servicos || []).filter(s => sim(s.ativo) && num(s.duracao_min) > 0);
     const menor = ativos.length ? Math.min.apply(null, ativos.map(s => num(s.duracao_min))) : passo;
     const res = [];
-    for (let i = 0; i < d.janela_dias && i < 31; i++) {
+    for (let i = 0; i < d.janela_dias && i < (maxDias || 31); i++) {
       const k = somaDias(d.hoje, i), bl = d.horarios[diaDaSemana(k)] || d.horarios[String(diaDaSemana(k))] || [];
       const oc = new Set(d.ocupados[k] || []);
       const passou = t => i === 0 && t <= d.agora_min + 60;
       const cabe = t => {
         const n = Math.ceil((menor + gap) / passo), b = bl.find(([a, z]) => t >= a && t < z);
-        if (!b || t + n * passo > b[1] + gap) return false;
+        if (!b || t + menor > b[1]) return false;
         for (let j = 0; j < n; j++) { const x = t + j * passo; if (x >= b[1]) break; if (oc.has(x) || passou(x)) return false; }
         return true;
       };
@@ -2595,9 +2847,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     el.querySelector('[data-baixar]').onclick = baixar;
     el.querySelector('[data-share]').onclick = async () => {
       const f = await arquivo();
-      if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        try { await navigator.share({ files: [f], title: 'Horários livres' }); marcarPU('divulgar'); } catch (e) { /* cancelou */ }
-      } else baixar();
+      const r = await compartilharFotos([f], 'Horários livres');
+      if (r === 'ok') marcarPU('divulgar'); else if (!r) baixar();
     };
   }
 
@@ -2726,7 +2977,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     bloquear_cliente: ['Bloquear cliente', 'Com 3 faltas, ou quando você quiser, a cliente não agenda mais pelo link.'],
     avisos: ['O aviso no celular', 'Receba um aviso na hora em que uma cliente agendar, remarcar ou cancelar.'],
     sinal_pix: ['O sinal', 'Peça um sinal no Pix para garantir o horário e diminuir as faltas.'],
-    sinal_mp: ['O sinal pelo Mercado Pago', 'Pix ou cartão, confirma sozinho e o dinheiro cai na sua conta.'],
+    sinal_mp: ['O sinal pelo Mercado Pago', 'Pix que confirma sozinho e cai direto na sua conta.'],
     site: ['Meu site', 'Site próprio com 6 modelos, sua foto e as fotos dos seus trabalhos.'],
     story: ['A arte para o story', 'Uma arte pronta com os seus horários livres para postar no Instagram.'],
     cupom: ['Cupons', 'Cupons de desconto e o cupom de presente no aniversário da cliente.'],
@@ -3057,6 +3308,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       toast(msg);
       desenharBloqueios();
       desenharAjustes();
+      if (P.tab === 'hoje') desenharHoje();   // os horários livres da agenda mudam na hora
       return true;
     } catch (e) {
       carregando(false);
@@ -3080,18 +3332,109 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------- 15.3 Agendar manualmente (modo dona: pode tudo) ----------
   // Qualquer dia e hora (00:00 a 23:59), fora do expediente, em folga ou além da agenda aberta.
   // A cliente não vê essa opção. Sem sinal e sem contar no limite do plano Free.
-  const MN = { data: '', hora: '', sv: '', outro: '', dur: '', preco: '', whats: '', nome: '', nasc: '', obs: '', clientes: null };
+  const MN = { data: '', hora: '', sv: '', outro: '', dur: '', preco: '', whats: '', nome: '', nasc: '', obs: '', vaga: null, clientes: null, ags: null, agsErro: false, ag: null };
   $('dNovo').onclick = () => abrirManual(P.dia);
 
-  async function abrirManual(dia) {
-    Object.assign(MN, { data: dia || hoje(), hora: '', sv: '', outro: '', dur: '', preco: '', whats: '', nome: '', nasc: '', obs: '' });
+  /** vaga (opcional): espaço livre tocado na agenda; já preenche o dia e a hora. */
+  async function abrirManual(dia, vaga) {
+    Object.assign(MN, { vaga: vaga || null, data: dia || hoje(), hora: vaga ? hm(vaga.ini) : '', sv: '', outro: '', dur: '', preco: '', whats: '', nome: '', nasc: '', obs: '', ags: null, agsErro: false, ag: null });
     desenharManual();
+    if (vaga) carregarAgendadas();
     if (MN.clientes === null && pode('clientes')) {
       MN.clientes = [];
       try { MN.clientes = (await api('clientes')).clientes || []; preencherListaManual(); } catch (e) { MN.clientes = null; }
     } else preencherListaManual();
   }
 
+  // ---------- Encaixe: puxar uma cliente que já está agendada (v3.4c) ----------
+  const DIAS_AGENDADAS = 365;
+  const quandoAg = a => fmtDia(a.data) + ' às ' + a.hora;
+  async function carregarAgendadas() {
+    const vg = MN.vaga;
+    MN.agsErro = false;
+    try {
+      const r = await api('agenda', { inicio: hoje(), fim: somaDias(hoje(), DIAS_AGENDADAS) });
+      if (MN.vaga !== vg) return;
+      MN.ags = r.agendamentos || [];
+    } catch (e) { if (MN.vaga !== vg) return; MN.agsErro = true; }
+    listarAgendadas();
+  }
+  /** Só quem ainda vai ser atendida, em ordem alfabética (dois horários = duas linhas). */
+  function agendadas() {
+    const h = hoje(), agora = agoraMin();
+    return (MN.ags || []).filter(a => a.status === 'confirmado' && !a.inicio_atendimento && (a.data > h || paraMin(a.hora) > agora))
+      .sort((a, b) => String(a.cliente_nome).localeCompare(String(b.cliente_nome), 'pt-BR', { sensitivity: 'base' }) || (a.data + a.hora < b.data + b.hora ? -1 : 1));
+  }
+  function listarAgendadas() {
+    const el = $('puxLista'); if (!el) return;
+    if (MN.agsErro) {
+      el.innerHTML = '<p class="hint">Não consegui carregar a lista.</p><button type="button" class="btn" data-denovo>Tentar de novo</button>';
+      el.querySelector('[data-denovo]').onclick = () => { el.innerHTML = '<p class="hint">Carregando...</p>'; carregarAgendadas(); };
+      return;
+    }
+    if (!MN.ags) { el.innerHTML = '<p class="hint">Carregando...</p>'; return; }
+    const todas = agendadas(), q = norm($('puxBusca').value);
+    const l = todas.filter(a => !q || norm(a.cliente_nome + ' ' + a.servico_nome).includes(q));
+    el.innerHTML = l.map(a => '<button type="button" class="pux-it" data-pux="' + esc(a.id_agendamento) + '"><b>' + esc(a.cliente_nome) + '</b><span>' +
+      esc(quandoAg(a)) + '</span><small>' + esc(a.servico_nome) + ' · ' + dur(num(a.duracao_min)) + '</small></button>').join('') ||
+      '<p class="hint">' + (todas.length ? 'Nenhuma cliente encontrada.' : 'Nenhuma cliente agendada para os próximos dias.') + '</p>';
+    el.querySelectorAll('[data-pux]').forEach(b => b.onclick = () => {
+      lerManual(); MN.ag = todas.filter(a => a.id_agendamento === b.dataset.pux)[0]; desenharManual();
+    });
+  }
+  /** Texto do aviso quando o serviço passa do espaço livre. Vazio = cabe, segue sem perguntar nada. */
+  function passaDoEspaco() {
+    let v = MN.vaga;
+    const ini = paraMin(MN.hora), termina = ini + num(MN.ag ? MN.ag.duracao_min : MN.dur);
+    // Puxando alguém do mesmo dia, o horário antigo dela também fica livre
+    if (MN.ag && MN.ag.data === v.dia) {
+      v = vagasDoDia(v.dia, MN.ags.filter(a => a.data === v.dia && a.id_agendamento !== MN.ag.id_agendamento))
+        .filter(x => x.ini <= ini && x.fim > ini)[0] || v;
+    }
+    if (termina <= v.fim) return '';
+    const t = 'Começando às ' + hm(ini) + ', o serviço termina às ' + (termina >= 1440 ? hm(termina - 1440) + ' do dia seguinte' : hm(termina)) + ' e ', as = ', às ' + hm(v.limT) + '.';
+    if (v.lim === 'cliente') return t + (termina > v.limT ? 'extrapola o limite do próximo atendimento' : 'entra no intervalo antes do próximo atendimento') + as;
+    return t + (v.lim === 'almoco' ? 'passa do início do seu almoço' : v.lim === 'bloqueio' ? 'entra num horário que você bloqueou' : 'passa do fim do seu expediente') + as;
+  }
+  function confirmarEncaixe() {
+    lerManual();
+    const falta = faltaNoManual();
+    if (falta) { $('mnErro').textContent = falta; return; }
+    const envia = MN.ag ? enviarRemarcacao : enviarManual, aviso = passaDoEspaco();
+    if (!aviso) return envia(false);
+    abrirSheet('<h3>Passa do horário livre</h3><p class="hint">' + esc(aviso) + ' Tem certeza que quer continuar?</p>' +
+      '<div class="acts"><button class="go" data-sim>Sim, continuar</button><button class="btn" data-nao>Voltar e mudar</button></div>');
+    // Bateu com a próxima cliente e ela já confirmou: não pergunta de novo
+    $('sheetIn').querySelector('[data-sim]').onclick = () => envia(MN.vaga.lim === 'cliente');
+    $('sheetIn').querySelector('[data-nao]').onclick = () => desenharManual();
+  }
+  async function enviarRemarcacao(forcar) {
+    const a = MN.ag;
+    carregando(true, 'Remarcando...');
+    try {
+      const r = await api('remarcarManual', { id_agendamento: a.id_agendamento, data: MN.data, hora: MN.hora, forcar: !!forcar });
+      carregando(false); limparCache(); CL.lista = null;
+      const n = r.agendamento;
+      abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Cliente encaixada</h3><p class="hint">' + esc(n.cliente_nome) + ' · ' + esc(n.servico_nome) + '<br>' + esc(quandoAg(n)) +
+        '</p><p class="hint">O horário antigo (' + esc(quandoAg(r.antes)) + ') ficou livre.</p></div>' +
+        '<div class="acts">' + (r.whatsapp_cliente ? '<a class="btn wa" href="' + esc('https://api.whatsapp.com/send?phone=' + r.whatsapp_cliente + '&text=' + encodeURIComponent(r.mensagem)) + '" target="_blank" rel="noopener">Avisar no WhatsApp</a>' : '') +
+        '<button class="go" data-ver>Ver na agenda</button></div>');
+      $('sheetIn').querySelector('[data-ver]').onclick = () => { fecharSheet(); P.dia = n.data; trocarAba('hoje'); };
+    } catch (e) {
+      carregando(false);
+      if (e.tipo === 'sessao') return;
+      if (e.tipo === 'conflito') return perguntarConflito(e.message, enviarRemarcacao);
+      desenharManual();
+      $('mnErro').textContent = e.message;
+      carregarAgendadas();   // a lista pode ter mudado em outro aparelho
+    }
+  }
+  function perguntarConflito(msg, envia) {
+    abrirSheet('<h3>Esse horário já tem cliente</h3><p class="hint">' + esc(msg) + ' Quer marcar mesmo assim (encaixe)?</p>' +
+      '<div class="acts"><button class="go" data-sim>Marcar mesmo assim</button><button class="btn" data-nao>Voltar e mudar</button></div>');
+    $('sheetIn').querySelector('[data-sim]').onclick = () => envia(true);
+    $('sheetIn').querySelector('[data-nao]').onclick = () => desenharManual();
+  }
   function preencherListaManual() {
     const dl = $('mnNomes'); if (!dl || !MN.clientes) return;
     dl.innerHTML = MN.clientes.map(c => '<option value="' + esc(c.nome) + '">' + esc(fone(c.whatsapp)) + '</option>').join('');
@@ -3106,30 +3449,71 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function desenharManual() {
     const servs = (ME.servicos || []).filter(s => sim(s.ativo));
-    abrirSheet('<h3>Agendar manualmente</h3>' +
-      '<p class="hint">Modo dona: aqui você pode tudo. Qualquer dia e horário, de 00:00 a 23:59, mesmo fora do expediente, numa folga ou além da agenda aberta. A cliente não vê essa opção.</p>' +
+    const vg = MN.vaga, pux = vg && MN.ag, hs = [];
+    if (vg) {
+      const passo = num((ME.config || {}).passo_min) || 30, menor = menorServico();
+      for (let t = vg.ini; t + menor <= vg.fim; t = (Math.floor(t / passo) + 1) * passo) hs.push(hm(t));
+    }
+    abrirSheet((vg ? '<h3>Encaixar cliente</h3><p class="hint">' + esc(fmtDia(vg.dia).replace(/^./, c => c.toUpperCase())) + ', livre das ' + hm(vg.ini) + ' às ' + hm(vg.fim) + '.</p>' :
+      '<h3>Agendar manualmente</h3>' +
+      '<p class="hint">Modo dona: aqui você pode tudo. Qualquer dia e horário, de 00:00 a 23:59, mesmo fora do expediente, numa folga ou além da agenda aberta. A cliente não vê essa opção.</p>') +
       '<div class="f">' +
+      // Encaixe: dia e hora vêm do espaço tocado (só os botões de horário aparecem)
+      (vg ? '<input type="hidden" id="mnData" value="' + esc(MN.data) + '"><input type="hidden" id="mnHora" value="' + esc(MN.hora) + '">' +
+        '<div class="pux"><b class="pux-t">Cliente agendada</b>' + (pux ?
+          '<div class="pux-ok"><div><b>' + esc(pux.cliente_nome) + '</b><span>Marcada para ' + esc(quandoAg(pux)) + '</span></div><button type="button" class="lnk" data-puxfora>Trocar</button></div>' :
+          '<button type="button" class="inp pux-abre" id="puxAbre" aria-expanded="false" aria-controls="puxCaixa">Escolher quem já tem horário<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
+          '<div id="puxCaixa" class="pux-cx" hidden><input class="inp" id="puxBusca" type="search" placeholder="Pesquisar cliente" aria-label="Pesquisar cliente agendada" autocomplete="off"><div id="puxLista" class="pux-l"></div></div>') + '</div>' +
+        '<div class="pux"><b class="pux-t">Horário</b><div class="chips hs-vaga" role="group" aria-label="Horários deste espaço livre">' + hs.map(h => '<button type="button" class="opt" data-hv="' + h + '">' + h + '</button>').join('') + '</div></div>' :
       '<label>Dia<input class="inp" type="date" id="mnData" value="' + esc(MN.data) + '"></label>' +
-      '<label>Horário (qualquer um, de 00:00 a 23:59)<input class="inp" type="time" id="mnHora" step="300" value="' + esc(MN.hora) + '"></label>' +
+      '<label>Horário (qualquer um, de 00:00 a 23:59)<input class="inp" type="time" id="mnHora" step="300" value="' + esc(MN.hora) + '"></label>') +
+      (pux ? '<div class="res"><div><span>Serviço</span><b>' + esc(pux.servico_nome) + '</b></div><div><span>Tempo do serviço</span><b>' + dur(num(pux.duracao_min)) + '</b></div><div><span>Valor</span><b>' + brl(pux.valor_final) + '</b></div>' +
+        (num(pux.sinal_valor) ? '<div><span>Sinal já pago</span><b>' + brl(pux.sinal_valor) + '</b></div>' : '') + '</div><div hidden>' : '<div class="f">') +
+      (vg && !pux ? '<p class="hint" style="margin:0">Ou marque uma cliente nova neste horário:</p>' : '') +
       '<label>Serviço<select class="inp" id="mnServ"><option value="">Escolha o serviço</option>' +
       servs.map(s => '<option value="' + esc(s.id_servico) + '"' + (MN.sv === s.id_servico ? ' selected' : '') + '>' + esc(s.nome) + ' · ' + dur(num(s.duracao_min)) + ' · ' + brl(s.preco) + '</option>').join('') +
       '<option value="__outro"' + (MN.sv === '__outro' ? ' selected' : '') + '>Outro (escrever o nome)</option></select></label>' +
       '<label id="mnOutroL"' + (MN.sv === '__outro' ? '' : ' hidden') + '>Nome do serviço<input class="inp" id="mnOutro" maxlength="80" value="' + esc(MN.outro) + '" placeholder="Ex.: Manutenção extra"></label>' +
-      '<label>Duração (minutos)<input class="inp" id="mnDur" type="number" inputmode="numeric" min="5" max="720" step="5" value="' + esc(MN.dur) + '"></label>' +
+      '<label id="mnDurL"' + (vg && MN.sv !== '__outro' ? ' hidden' : '') + '>Duração (minutos)<input class="inp" id="mnDur" type="number" inputmode="numeric" min="5" max="720" step="5" value="' + esc(MN.dur) + '"></label>' +
+      (vg ? '<p class="hint" id="mnTempo" role="status" style="margin:-6px 0 0" hidden></p>' : '') +
       '<label>Valor (R$)<input class="inp" id="mnPreco" type="text" inputmode="decimal" value="' + esc(MN.preco) + '"></label>' +
       '<label>WhatsApp da cliente<input class="inp" id="mnWhats" type="tel" inputmode="numeric" placeholder="(21) 98888-7777" value="' + esc(MN.whats) + '"></label>' +
       '<p class="hint" id="mnAchou" style="margin:-6px 0 0"></p>' +
       '<label>Nome da cliente<input class="inp" id="mnNome" maxlength="80" autocomplete="off" list="mnNomes" value="' + esc(MN.nome) + '" placeholder="Nome e sobrenome"></label><datalist id="mnNomes"></datalist>' +
       '<label>Data de nascimento (opcional)<input class="inp" id="mnNasc" type="date" value="' + esc(MN.nasc) + '"></label>' +
-      '<label>Observação (só você vê)<input class="inp" id="mnObs" maxlength="300" value="' + esc(MN.obs) + '" placeholder="Ex.: encaixe depois do expediente"></label>' +
-      '<p class="err" id="mnErro"></p><button class="go" data-ok>Marcar horário</button></div>' +
+      '<label>Observação (só você vê)<input class="inp" id="mnObs" maxlength="300" value="' + esc(MN.obs) + '" placeholder="Ex.: encaixe depois do expediente"></label></div>' +
+      '<p class="err" id="mnErro"></p><button class="go" data-ok>' + (pux ? 'Encaixar neste horário' : 'Marcar horário') + '</button></div>' +
       '<div class="acts"><a class="btn" href="' + esc(ME.link_agendamento) + '" target="_blank" rel="noopener">Abrir minha página de agendamento</a><button class="lnk" data-fechar>Fechar</button></div>');
     preencherListaManual();
+    // Encaixe: marca o horário escolhido e mostra o tempo do serviço
+    const conferirVaga = () => {
+      if (!vg) return;
+      const h = $('mnHora').value, d = num($('mnDur').value), p = $('mnTempo');
+      $('sheetIn').querySelectorAll('[data-hv]').forEach(b => { const on = b.dataset.hv === h; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      p.hidden = !$('mnServ').value || !(d > 0);
+      p.textContent = 'Tempo do serviço: ' + dur(d) + '.';
+    };
+    if (vg) {
+      $('sheetIn').querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { $('mnHora').value = b.dataset.hv; conferirVaga(); });
+      $('mnDur').addEventListener('input', conferirVaga);
+      if (pux) $('sheetIn').querySelector('[data-puxfora]').onclick = () => { lerManual(); MN.ag = null; desenharManual(); $('puxAbre').click(); };
+      else {
+        $('puxAbre').onclick = () => {
+          const abre = $('puxCaixa').hidden;
+          $('puxCaixa').hidden = !abre; $('puxAbre').setAttribute('aria-expanded', abre);
+          if (abre) listarAgendadas();
+        };
+        $('puxBusca').oninput = listarAgendadas;
+      }
+    }
     $('mnServ').onchange = () => {
       const s = (ME.servicos || []).filter(x => x.id_servico === $('mnServ').value)[0];
       $('mnOutroL').hidden = $('mnServ').value !== '__outro';
+      $('mnDurL').hidden = !!vg && $('mnServ').value !== '__outro';
       if (s) { $('mnDur').value = num(s.duracao_min); $('mnPreco').value = String(num(s.preco).toFixed(2)).replace('.', ','); }
+      conferirVaga();
     };
+    conferirVaga();
     const achar = () => {
       const w = soDig($('mnWhats').value), p = $('mnAchou');
       const c = w.length >= 10 && MN.clientes ? MN.clientes.filter(x => soDig(x.whatsapp).slice(-8) === w.slice(-8))[0] : null;
@@ -3145,19 +3529,26 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (c && !soDig($('mnWhats').value)) { $('mnWhats').value = fone(c.whatsapp); achar(); }
     };
     achar();
-    $('sheetIn').querySelector('[data-ok]').onclick = () => enviarManual(false);
+    $('sheetIn').querySelector('[data-ok]').onclick = () => vg ? confirmarEncaixe() : enviarManual(false);
+  }
+
+  function faltaNoManual() {
+    if (!MN.data) return 'Escolha o dia.';
+    if (!/^\d{2}:\d{2}$/.test(MN.hora)) return 'Escolha o horário.';
+    if (MN.vaga && MN.ag) return '';
+    if (!MN.sv) return 'Escolha o serviço.';
+    if (MN.sv === '__outro' && !MN.outro.trim()) return 'Escreva o nome do serviço.';
+    if (!(num(MN.dur) >= 5)) return 'Confira a duração.';
+    if (soDig(MN.whats) && soDig(MN.whats).length < 10) return 'Confira o WhatsApp com DDD.';
+    if (!MN.nome.trim()) return 'Escreva o nome da cliente.';
+    return '';
   }
 
   async function enviarManual(forcar) {
     lerManual();
     const er = $('mnErro'), erro = t => { if (er) er.textContent = t; };
-    if (!MN.data) return erro('Escolha o dia.');
-    if (!/^\d{2}:\d{2}$/.test(MN.hora)) return erro('Escolha o horário.');
-    if (!MN.sv) return erro('Escolha o serviço.');
-    if (MN.sv === '__outro' && !MN.outro.trim()) return erro('Escreva o nome do serviço.');
-    if (!(num(MN.dur) >= 5)) return erro('Confira a duração.');
-    if (soDig(MN.whats) && soDig(MN.whats).length < 10) return erro('Confira o WhatsApp com DDD.');
-    if (!MN.nome.trim()) return erro('Escreva o nome da cliente.');
+    const falta = faltaNoManual();
+    if (falta) return erro(falta);
     carregando(true, 'Marcando...');
     try {
       const r = await api('agendarManual', {
@@ -3174,14 +3565,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } catch (e) {
       carregando(false);
       if (e.tipo === 'sessao') return;
-      if (e.tipo === 'conflito') {
-        abrirSheet('<h3>Esse horário já tem cliente</h3><p class="hint">' + esc(e.message) + ' Quer marcar mesmo assim (encaixe)?</p>' +
-          '<div class="acts"><button class="go" data-sim>Marcar mesmo assim</button><button class="btn" data-nao>Voltar e mudar</button></div>');
-        $('sheetIn').querySelector('[data-sim]').onclick = () => enviarManual(true);
-        $('sheetIn').querySelector('[data-nao]').onclick = () => desenharManual();
-        return;
-      }
-      erro(e.message);
+      if (e.tipo === 'conflito') return perguntarConflito(e.message, enviarManual);
+      if (!$('mnErro')) desenharManual();   // veio do aviso de passar do horário: volta para o formulário
+      $('mnErro').textContent = e.message;
     }
   }
 
@@ -3239,9 +3625,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       carregando(false);
       // No celular: abre o "Salvar imagens" com todas de uma vez. No computador: baixa uma por uma.
       const celular = matchMedia('(pointer:coarse)').matches;
-      if (celular && navigator.canShare && navigator.canShare({ files: arquivos })) {
-        try { await navigator.share({ files: arquivos, title: 'Artes do dia' }); } catch (e) { /* cancelou */ }
-      } else {
+      if (!celular || !await compartilharFotos(arquivos, 'Artes do dia')) {
         for (const f of arquivos) { baixarArquivo(f); await new Promise(ok => setTimeout(ok, 700)); }
         toast(arquivos.length + ' artes baixadas ✓');
       }
@@ -3274,7 +3658,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const NT_TIPO = {
     novo: { q: 'a', ic: '📅', nome: 'Agendou' }, sinal: { q: 'a', ic: '💸', nome: 'Agendou e pagou o sinal' },
     cancelou: { q: 'c', ic: '✖️', nome: 'Cancelou' }, remarcou: { q: 'r', ic: '🔁', nome: 'Remarcou' },
-    confirmou: { q: 'a', ic: '✅', nome: 'Confirmou presença' }
+    confirmou: { q: 'a', ic: '✅', nome: 'Confirmou presença' },
+    devolver: { q: 'c', ic: '↩️', nome: 'Pagou depois do prazo: devolva o sinal' }
   };
   function quandoNotif(t) {
     const d = String(t).slice(0, 10), h = String(t).slice(11, 16);
@@ -3364,9 +3749,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     el.querySelector('[data-baixar]').onclick = baixar;
     el.querySelector('[data-share]').onclick = async () => {
       const f = await arquivo();
-      if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        try { await navigator.share({ files: [f], title: ME.estabelecimento.nome_studio }); } catch (e) { /* cancelou */ }
-      } else baixar();
+      if (!await compartilharFotos([f], ME.estabelecimento.nome_studio)) baixar();
     };
   }
 
@@ -3558,10 +3941,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     importar: ['Importar do sistema antigo', 'Traga suas clientes e agendamentos de uma planilha ou dos contatos do celular.'],
     moldura: ['A moldura do antes e depois', 'Arte no estilo do seu site, pronta para o story e o feed.'],
     marketing: ['Marketing', 'Datas e campanhas do ano, estratégias para lotar a agenda e bio pronta para o Instagram.'],
-    marketing_artes: ['As artes do marketing', 'Artes prontas no tema do seu site: semana, horários livres, horário vago, promoção e aniversariante.']
+    marketing_artes: ['As artes do marketing', 'Mais de 30 artes no estilo do seu site, com os seus textos, serviços e fotos. É escolher, ajustar e postar.']
   });
   if (RECURSOS_COMPLETO.indexOf('marketing_artes') < 0) RECURSOS_COMPLETO.push('marketing_artes');
-  const MENS = { voltou: '' };
+  const MENS = { voltou: '', pix: null, timer: 0, vez: 0 };
   const MK = { vago: null, livres: null, disp: null, formato: 'story', arte: null, dados: null, canvas: null };
   const sheetBotoes = (q, fn) => $('sheetIn').querySelectorAll(q).forEach(b => b.onclick = () => fn(b));
   /** Compartilha (celular) ou baixa (computador) uma imagem de canvas. */
@@ -3576,10 +3959,17 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (el.querySelector('[data-baixar]')) el.querySelector('[data-baixar]').onclick = baixar;
     if (el.querySelector('[data-share]')) el.querySelector('[data-share]').onclick = async () => {
       const f = await arquivo();
-      if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        try { await navigator.share({ files: [f], title: ME.estabelecimento.nome_studio }); } catch (e) { /* cancelou */ }
-      } else baixar();
+      if (!await compartilharFotos([f], ME.estabelecimento.nome_studio)) baixar();
     };
+  }
+  /**
+   * Abre o "Compartilhar" do celular com as imagens. Devolve 'ok' (compartilhou), 'cancelou' (a dona fechou)
+   * ou '' quando o aparelho não aceita ou recusou: aí quem chamou baixa a imagem, em vez de não acontecer nada.
+   */
+  async function compartilharFotos(arquivos, titulo) {
+    if (!navigator.canShare || !navigator.canShare({ files: arquivos })) return '';
+    try { await navigator.share({ files: arquivos, title: titulo }); return 'ok'; }
+    catch (e) { return e && e.name === 'AbortError' ? 'cancelou' : ''; }
   }
   async function copiarTexto(t, msg) {
     try { await navigator.clipboard.writeText(t); toast(msg || 'Copiado ✓'); }
@@ -3709,7 +4099,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const ab = m.em_aberto;
     const abertas = '<div class="sec"><h3>Contas em aberto</h3>' + (ab.lista.length ? '<b>' + brl(ab.total) + '</b>' : '') + '</div>' +
       (ab.lista.length ? '<div class="lemb aberto">' + ab.lista.map(a => '<div class="li"><div><b>' + esc(a.cliente_nome) + ' · ' + brl(a.valor) + '</b><small>' + esc(a.servico_nome) + ' · ' + esc(fmtDM(a.data)) + ' · ' + haDias(a.data) + '</small></div>' +
-        '<a href="' + esc(wa(a.whatsapp, 'Oi, ' + primeiroNome(a.cliente_nome) + '! Tudo bem? 💛 Passando para lembrar do valor de ' + brl(a.valor) + ' do seu ' + a.servico_nome.toLowerCase() + ' do dia ' + fmtDM(a.data) + '. Se preferir, pode mandar no Pix. Obrigada!')) + '" target="_blank" rel="noopener">Cobrar</a>' +
+        (!temWhats(a.whatsapp) ? '' : '<a href="' + esc(wa(a.whatsapp, 'Oi, ' + primeiroNome(a.cliente_nome) + '! Tudo bem? 💛 Passando para lembrar do valor de ' + brl(a.valor) + ' do seu ' + a.servico_nome.toLowerCase() + ' do dia ' + fmtDM(a.data) + '. Se preferir, pode mandar no Pix. Obrigada!')) + '" target="_blank" rel="noopener">Cobrar</a>') +
         '<button type="button" data-quitar="' + esc(a.id_agendamento) + '">Recebi</button></div>').join('') + '</div>'
         : '<div class="empty">Ninguém devendo. Quando finalizar com "Pago depois", a conta aparece aqui.</div>');
     const top = m.melhores.length ? '<div class="sec"><h3>Melhores clientes do mês</h3></div><div class="panel hist top10">' + m.melhores.map((c, i) => '<div><div><b>' + (i + 1) + '. ' + esc(c.nome) + '</b><br><span>' + c.visitas + ' visita(s)</span></div><b>' + brl(c.total) + '</b></div>').join('') + '</div>' : '';
@@ -3828,13 +4218,142 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const p = (ME && ME.pagamento) || {}, e = ME && ME.estabelecimento;
     return !!(ME && ME.mensalidade_online && p.id_pagamento && num(p.valor) > 0 && e && e.status !== 'vitalicio' && (planoME().contratado || e.plano) !== 'free');
   }
-  async function pagarMensalidade() {
-    carregando(true, 'Abrindo o Mercado Pago...');
+  /**
+   * v3.3e: a mensalidade é paga aqui mesmo. forma 'pix' mostra o QR Code e o copia e cola no painel;
+   * v3.4: 'cartao' abre o formulário do cartão aqui dentro (à vista). Sem a chave pública configurada,
+   * ou se o formulário não abrir ('cartao_link'), vai para a página do Mercado Pago.
+   */
+  async function pagarMensalidade(forma, email) {
+    if (forma === 'cartao' && ME.cartao_chave && window.LumiCartao) return abrirCartaoMensal(email);
+    if (forma === 'cartao_link') forma = 'cartao';
+    const id = (ME.pagamento || {}).id_pagamento;
+    pararPixMensal();
+    carregando(true, forma === 'cartao' ? 'Abrindo o Mercado Pago...' : 'Gerando o seu Pix...');
     try {
-      const r = await api('pagarMensalidade', { id_pagamento: (ME.pagamento || {}).id_pagamento });
-      gravarLocal('lumi_mens', r.id_pagamento);
-      location.href = r.url;
-    } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 6000); }
+      const r = await api('pagarMensalidade', { id_pagamento: id, forma: forma || 'pix', email: email || '' });
+      if (r.pago) { carregando(false); return mensalidadePaga(r.pagamento); }
+      if (r.url) {
+        // Voltou do Mercado Pago pelo botão "voltar": a página vem congelada com o aviso na tela
+        window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); }, { once: true });
+        location.href = r.url; return;
+      }
+      carregando(false);
+      mostrarPixMensal(r);
+    } catch (e) {
+      carregando(false);
+      if (e.tipo === 'sessao') return;
+      if (e.tipo === 'precisa_email') return pedirEmailPix(email ? e.message : '');
+      if (e.tipo === 'pix_falhou') return pixMensalFalhou(e.message);
+      toast(e.message, 6000);
+    }
+  }
+  // v3.4: cartão digitado dentro do painel, sempre à vista (arquivo ../cartao-mp.js)
+  let CARTAO = null;
+  function fecharCartao() { if (CARTAO) { const c = CARTAO; CARTAO = null; c.desmontar(); } }
+  function abrirCartaoMensal(email) {
+    const pg = ME.pagamento || {}, id = pg.id_pagamento, para = email || ME.estabelecimento.email || '';
+    if (!para) return pedirEmailPix('', 'cartao');
+    pararPixMensal();
+    abrirSheet('<h3>Pague com cartão</h3><p class="hint">Plano ' + esc(nomePlano(planoME().contratado || ME.estabelecimento.plano)) + ' · <b>' + esc(brl(pg.valor)) + '</b> à vista, uma cobrança só. Nada é renovado sozinho.</p>' +
+      '<div id="pmCartao" style="margin-top:14px"></div>' +
+      '<div class="acts"><button class="btn" data-pix>Pagar no Pix</button><button class="lnk" data-fechar>Fechar</button></div>');
+    $('sheetIn').querySelector('[data-pix]').onclick = () => pagarMensalidade('pix', email);
+    const t = document.documentElement.dataset.theme, escuro = t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
+    CARTAO = window.LumiCartao.montar({
+      el: $('pmCartao'), chave: ME.cartao_chave, valor: num(pg.valor), email: para, escuro: escuro,
+      enviar: async cartao => {
+        const r = await api('pagarMensalidade', { id_pagamento: id, email: email || '', cartao: cartao });
+        return r.pago ? { situacao: 'paga', pagamento: r.pagamento } : r;
+      },
+      conferir: () => api('conferirMensalidade', { id_pagamento: id, cartao: true }),
+      ocupado: sim => { const b = $('sheetIn').querySelector('[data-pix]'); if (b) b.hidden = sim; },   // cobrança em andamento: sem Pix ao lado, para não pagar duas vezes
+      aoPagar: r => { CARTAO = null; mensalidadePaga(r.pagamento); },
+      semCartao: msg => {
+        CARTAO = null;
+        if (!$('pmCartao')) return;
+        $('pmCartao').innerHTML = '<p class="hint">' + esc(msg) + ' Você pode pagar no Pix ou abrir a página do Mercado Pago.</p><button type="button" class="go" data-link>Abrir no Mercado Pago</button>';
+        $('pmCartao').querySelector('[data-link]').onclick = () => pagarMensalidade('cartao_link', email);
+      }
+    });
+  }
+  /** A dona está sem e-mail na conta (ou ele não serve): pede um só para gerar o Pix (ou o recibo do cartão). */
+  function pedirEmailPix(erro, forma) {
+    const cartao = forma === 'cartao';
+    abrirSheet('<h3>Só falta um e-mail</h3><p class="hint">O Mercado Pago pede um e-mail para ' + (cartao ? 'pagar no cartão' : 'gerar o Pix') + '. Pode ser o seu e-mail de sempre.</p>' +
+      '<label class="cpx-mail">Seu e-mail<input class="inp" id="pmEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="voce@email.com"></label>' +
+      '<p class="err" id="pmErro" role="alert">' + esc(erro || '') + '</p>' +
+      '<div class="acts"><button class="go" data-ok>' + (cartao ? 'Continuar' : 'Gerar o Pix') + '</button><button class="lnk" data-voltar>Voltar</button></div>');
+    const el = $('sheetIn'), ir = () => {
+      const v = $('pmEmail').value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(v)) { $('pmErro').textContent = 'Confira o e-mail.'; return; }
+      pagarMensalidade(cartao ? 'cartao' : 'pix', v);
+    };
+    el.querySelector('[data-ok]').onclick = ir;
+    el.querySelector('[data-voltar]').onclick = () => abrirConfirmarPagamento();
+    $('pmEmail').onkeydown = e => { if (e.key === 'Enter') ir(); };
+    $('pmEmail').focus();
+  }
+  function pixMensalFalhou(msg) {
+    abrirSheet('<h3>O Pix não saiu agora</h3><p class="hint">' + esc(msg) + '</p><div class="acts"><button class="go" data-cartao>Pagar com cartão</button><button class="btn" data-email>Tentar o Pix com outro e-mail</button><button class="lnk" data-fechar>Fechar</button></div>');
+    $('sheetIn').querySelector('[data-cartao]').onclick = () => pagarMensalidade('cartao');
+    $('sheetIn').querySelector('[data-email]').onclick = () => pedirEmailPix('');
+  }
+  // O painel pergunta de poucos em poucos segundos se o Pix caiu (só olhando a planilha) e,
+  // de vez em quando, confere direto no Mercado Pago. Caiu: aparece "Mensalidade paga" sozinho.
+  function pararPixMensal() { clearTimeout(MENS.timer); MENS.timer = 0; MENS.vez = (MENS.vez || 0) + 1; MENS.pix = null; }
+  function mostrarPixMensal(r) {
+    pararPixMensal();
+    MENS.pix = { id: r.id_pagamento, voltas: 0 };
+    abrirSheet('<h3>Pague com Pix</h3><p class="hint">Mensalidade do plano ' + esc(nomePlano(planoME().contratado || ME.estabelecimento.plano)) + ' · <b>' + esc(brl(r.pix.valor || r.valor)) + '</b></p>' +
+      '<div class="cpx"><ol><li>Toque em <b>Copiar código Pix</b>.</li><li>No app do banco, escolha <b>Pix copia e cola</b>, cole e pague.</li><li>Volte para cá: a baixa aparece sozinha.</li></ol>' +
+      '<button type="button" class="cpx-copiar" data-copiar>Copiar código Pix</button>' +
+      (r.pix.img ? '<div class="cpx-qr"><div><img src="' + esc(r.pix.img) + '" alt="QR Code do Pix"></div><p>Pagando por outro celular? Aponte a câmera do app do banco para o QR Code.</p></div>' : '') +
+      '<p class="cpx-espera" id="pmStatus" role="status"><span class="cpx-roda" aria-hidden="true"></span><span>Esperando o pagamento...</span></p></div>' +
+      '<p class="err" id="pmErro" role="alert"></p>' +
+      '<div class="acts"><button class="btn" data-paguei>Já paguei</button><button class="lnk" data-cartao>Prefiro pagar com cartão</button><button class="lnk" data-fechar>Fechar</button></div>');
+    const el = $('sheetIn');
+    el.querySelector('[data-copiar]').onclick = async e => {
+      const b = e.currentTarget;
+      await copiarTexto(r.pix.copia, 'Código Pix copiado ✓');
+      b.textContent = 'Código copiado ✓ Agora cole no app do banco'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar código Pix'; }, 4000);
+    };
+    el.querySelector('[data-paguei]').onclick = () => perguntarPixMensal(false, true);
+    el.querySelector('[data-cartao]').onclick = () => pagarMensalidade('cartao');
+    MENS.timer = setTimeout(() => perguntarPixMensal(true), 5000);
+  }
+  async function perguntarPixMensal(leve, tocou) {
+    const meu = MENS.pix;
+    if (!meu) return;
+    clearTimeout(MENS.timer);
+    // Fechou a janelinha do Pix: para de perguntar (a baixa continua automática pelo Mercado Pago)
+    if (!$('pmStatus') && !tocou) return pararPixMensal();
+    const vez = MENS.vez = (MENS.vez || 0) + 1, bt = $('sheetIn').querySelector('[data-paguei]');
+    if (tocou && bt) { bt.disabled = true; bt.textContent = 'Conferindo...'; }
+    meu.voltas++;
+    let recado = '';
+    try {
+      const r = await api('conferirMensalidade', { id_pagamento: meu.id, leve: !!leve && meu.voltas % 6 !== 0 });
+      if (MENS.pix !== meu) return;
+      if (r.situacao === 'pago') { pararPixMensal(); return mensalidadePaga(r.pagamento); }
+      if (tocou) recado = r.situacao === 'processando' ? 'O Mercado Pago está confirmando. Só mais um instante.' : 'O Pix ainda não chegou. Às vezes leva alguns segundos: esta tela confere sozinha.';
+    } catch (e) {
+      if (e.tipo === 'sessao') return pararPixMensal();
+      if (tocou) recado = e.message;
+    }
+    if (MENS.pix !== meu || vez !== MENS.vez) return;
+    if (tocou && $('pmErro')) $('pmErro').textContent = recado;
+    if (bt && bt.isConnected) { bt.disabled = false; bt.textContent = 'Já paguei'; }
+    // Começa perguntando a cada 5 segundos e vai espaçando se demorar
+    const espera = document.hidden ? 20000 : meu.voltas < 40 ? 5000 : meu.voltas < 100 ? 10000 : 30000;
+    MENS.timer = setTimeout(() => perguntarPixMensal(true), espera);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && MENS.pix) perguntarPixMensal(false); });
+  async function mensalidadePaga(pg) {
+    pararPixMensal();
+    if (pg) { ME.pagamento = pg; P.pagamento = pg; }
+    limparCache(); try { await buscarTudo(); } catch (e) { /* mostra o que tem */ }
+    abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Mensalidade paga!</h3><p class="hint">Obrigada! 💛 O pagamento foi confirmado' + (ME.pagamento && ME.pagamento.proximo_vencimento ? ' e o próximo vencimento é ' + esc(fmtDMA(ME.pagamento.proximo_vencimento)) : '') + '. Sua agenda continua no ar.</p></div><div class="acts"><button class="go" data-fechar>Continuar</button></div>');
+    desenharAvisos(); desenharAjustes();
   }
   // v3.3b: "Confirmar pagamento" antes do Mercado Pago. No Ultimate, a dona troca
   // o período (1 ano, 6 meses, 3 meses ou mensal) e o valor muda na hora.
@@ -3849,7 +4368,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const ind = pl.indicacao && pl.indicacao.entrou_com;
     const seg = ehU ? '<div class="cpg-seg" role="radiogroup" aria-label="Período do plano">' + PER_ORDEM.filter(k => pers[k]).map(k =>
       '<button type="button" role="radio" aria-checked="' + (k === per) + '" data-per="' + k + '"' + (k === per ? ' class="on"' : '') + (trocando ? ' disabled' : '') + '><i>★</i>' + esc(PER_CURTO[k]) + '</button>').join('') + '</div>' : '';
-    abrirSheet('<h3>Confirmar pagamento</h3><p class="hint">Confira o plano antes de ir para o Mercado Pago.' + (ehU ? ' Se quiser, troque o período aqui.' : '') + '</p>' +
+    abrirSheet('<h3>Confirmar pagamento</h3><p class="hint">Confira o plano antes de pagar.' + (ehU ? ' Se quiser, troque o período aqui.' : '') + '</p>' +
       '<div class="cpg' + (trocando ? ' carregando' : '') + '">' + seg +
         '<div class="cpg-nm">Plano ' + esc(nomePlano(contratado)) + (ehU ? ' <span>' + esc(String((pers[per] || {}).nome || 'Mensal').toLowerCase()) + '</span>' : '') + '</div>' +
         '<div class="cpg-pr"><s>R$</s><b>' + esc(brl(valor).replace(/^R\$\s?/, '')) + '</b>' + (meses > 1 ? '<i>' + (meses === 12 ? 'por 1 ano' : 'por ' + meses + ' meses') + '</i>' : '<i>por mês</i>') + '</div>' +
@@ -3858,10 +4377,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         (pg.proximo_vencimento ? '<div class="cpg-sub">Vencimento: ' + esc(fmtDMA(pg.proximo_vencimento)) + '</div>' : '') +
         (ehU && ind && ind.cupom && ind.desconto_agora > 0 && per === 'mensal' ? '<div class="cpg-av">O desconto do cupom ' + esc(ind.cupom) + ' vale só no mensal.</div>' : '') +
       '</div>' +
-      '<div class="acts"><button class="go" data-ir' + (trocando ? ' disabled' : '') + '>Confirmar e pagar ' + esc(brl(valor)) + '</button><button class="lnk" data-fechar>Voltar</button></div>' +
-      '<p class="hint" style="text-align:center;margin-top:8px">Pix ou cartão, no Mercado Pago. A baixa é automática.</p>');
+      '<div class="acts"><button class="go" data-ir' + (trocando ? ' disabled' : '') + '>Pagar ' + esc(brl(valor)) + ' no Pix</button><button class="btn" data-cartao' + (trocando ? ' disabled' : '') + '>Pagar no cartão, à vista</button><button class="lnk" data-fechar>Voltar</button></div>' +
+      '<p class="hint" style="text-align:center;margin-top:8px">Tudo aqui mesmo. A baixa é automática e nada é cobrado sozinho depois.</p>');
     const box = $('sheetIn');
-    box.querySelector('[data-ir]').onclick = pagarMensalidade;
+    box.querySelector('[data-ir]').onclick = () => pagarMensalidade('pix');
+    box.querySelector('[data-cartao]').onclick = () => pagarMensalidade('cartao');
     box.querySelectorAll('[data-per]').forEach(b => b.onclick = () => trocarPeriodo(b.dataset.per));
   }
   async function trocarPeriodo(per) {
@@ -3872,7 +4392,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       limparCache(); await buscarTudo();
       desenharAvisos(); desenharAjustes();
       abrirConfirmarPagamento();
-    } catch (e) { abrirConfirmarPagamento(); if (e.tipo !== 'sessao') toast(e.message, 5000); }
+    } catch (e) {
+      if (e.tipo === 'ja_pago') return mensalidadePaga();
+      abrirConfirmarPagamento(); if (e.tipo !== 'sessao') toast(e.message, 5000);
+    }
   }
   async function conferirMensalidade(id) {
     MENS.voltou = '';
@@ -3882,9 +4405,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       carregando(false);
       if (r.pagamento) { ME.pagamento = r.pagamento; P.pagamento = r.pagamento; }
       if (r.situacao === 'pago') {
-        gravarLocal('lumi_mens', '');
-        limparCache(); try { await buscarTudo(); } catch (e) { /* mostra o que tem */ }
-        abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Mensalidade paga!</h3><p class="hint">Obrigada! 💛 O pagamento foi confirmado' + (ME.pagamento && ME.pagamento.proximo_vencimento ? ' e o próximo vencimento é ' + esc(fmtDMA(ME.pagamento.proximo_vencimento)) : '') + '. Sua agenda continua no ar.</p></div><div class="acts"><button class="go" data-fechar>Continuar</button></div>');
+        return mensalidadePaga(r.pagamento);
       } else if (r.situacao === 'processando') {
         abrirSheet('<h3>Pagamento em análise</h3><p class="hint">O Mercado Pago ainda está confirmando. Assim que aprovar, a baixa é automática. Você não precisa fazer mais nada.</p><div class="acts"><button class="btn" data-de-novo>Conferir de novo</button><button class="lnk" data-fechar>Fechar</button></div>');
         $('sheetIn').querySelector('[data-de-novo]').onclick = () => conferirMensalidade(id);
@@ -3930,7 +4451,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return datasDoAno(ano).concat(datasDoAno(ano + 1)).filter(d => d.data >= somaDias(h, -3)).slice(0, 13);
   }
   const ESTRATEGIAS = [
-    ['Lote os buracos da semana', ['Toda segunda, poste a arte "Semana iniciada" com os horários livres.', 'Quando alguém cancelar, poste a arte de horário vago na hora: quem está esperando agenda rápido.', 'Mande a lista de horários livres para a sua lista de transmissão no WhatsApp.', 'Deixe o link de agendamento na bio do Instagram e no status.']],
+    ['Lote os buracos da semana', ['Toda segunda, poste a arte "Horários da semana".', 'Quando alguém cancelar, poste a arte de horário vago na hora: quem está esperando agenda rápido.', 'Mande a lista de horários livres para a sua lista de transmissão no WhatsApp.', 'Deixe o link de agendamento na bio do Instagram e no status.']],
     ['Faça as clientes voltarem', ['Use o "Chamar de volta" toda semana: quem passou do tempo de manutenção recebe uma mensagem carinhosa.', 'Ajuste os dias de retorno de cada serviço (ex.: manutenção de cílios a cada 20 dias).', 'Ao finalizar, já sugira a data da próxima visita.', 'Lembrete com botões: a cliente confirma, remarca ou cancela sozinha e você não perde o horário.']],
     ['Indicação premiada', ['Ofereça um desconto para quem indicar uma amiga e para a amiga também.', 'Peça a indicação logo depois do atendimento, com a cliente feliz com o resultado.', 'Poste o antes e depois (com autorização) e marque a cliente.']],
     ['Antes e depois que vende', ['Foto com a mesma luz, do mesmo ângulo, antes e depois.', 'Use a moldura do Lumi: fica com a cara do seu site.', 'Na legenda, conte o serviço, o tempo de atendimento e quanto tempo dura.', 'Poste no story e guarde nos destaques "Resultados".']],
@@ -3940,28 +4461,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function desenharMarketing() {
     if (abaTrancada('marketing', 'tMarketing', 'tvMarketing')) return;
-        const cartao = (id, ico, tit, txt, r) => '<button type="button" class="mk-card" data-mk="' + id + '" data-r="' + r + '"><i class="ic">' + ico + '</i><div><b>' + tit + '</b><span>' + txt + '</span></div></button>';
-    const IC = k => '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ({
-      semana: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4M8 14h3M13 14h3M8 17h3"/>',
-      livres: ICO_AT.livres, vago: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/><path d="M4 4l3 3M20 4l-3 3"/>',
-      promo: '<path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.4"/>',
-      aniv: '<path d="M4 20.5h16M5.5 20.5v-7h13v7M12 13.5V10M12 7.5c-1-1-1-2.5 0-3.5 1 1 1 2.5 0 3.5z"/><path d="M5.5 16.5c2 1 4.3 1 6.5 0s4.5-1 6.5 0"/>',
-      ad: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/>',
-      bio: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r=".8"/>',
-      guia: '<path d="M5 4.5h10.5L19 8v11.5H5z"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/>'
-    })[k] + '</svg>';
     $('mkCorpo').innerHTML =
-      '<div class="sec" style="margin-top:4px"><h3>Artes prontas no tema do seu site</h3></div>' +
-      '<div class="mk-grid">' +
-      cartao('semana', IC('semana'), 'Semana iniciada', 'Horários livres da semana para postar na segunda', 'marketing_artes') +
-      cartao('livres', IC('livres'), 'Horários livres', 'Os horários de um dia', 'marketing_artes') +
-      cartao('promo', IC('promo'), 'Promoção da data', 'Desconto com a data do mês', 'marketing_artes') +
-      cartao('aniv', IC('aniv'), 'Aniversariante', 'Parabéns para a cliente', 'marketing_artes') +
-      cartao('ad', IC('ad'), 'Antes e depois', 'Moldura no estilo do seu site', 'moldura') +
-      '</div>' +
+      '<div class="sec" style="margin-top:4px"><h3>Artes prontas no tema do seu site</h3></div><div id="mkMidias"></div>' +
       '<div class="sec"><h3>Datas e campanhas</h3><span class="hint" style="margin:0">próximos 12 meses</span></div><div class="panel datas" id="mkDatas"></div>' +
       '<div class="sec"><h3>Estratégias para lotar a agenda</h3><button class="lnk" id="mkPdf">' + icone('baixar') + 'Baixar PDF</button></div><div class="mk-guias" id="mkGuias"></div>' +
       '<div class="sec"><h3>Bio do Instagram</h3></div><div class="panel" id="mkBio"></div>';
+    mdDesenharMenu();
     // Datas
     $('mkDatas').innerHTML = proximasDatas().map((d, i) => '<details' + (i ? '' : ' open') + '><summary><span class="dt">' + esc(d.data.slice(8, 10) + '/' + d.data.slice(5, 7)) + '</span><b>' + esc(d.nome) + '</b><em>' + esc(diasAte(d.data)) + '</em></summary>' +
       '<p>' + esc(d.ideia) + '</p>' + (d.pct ? '<button class="btn" data-promo="' + i + '">Criar arte da promoção</button>' : '') + '</details>').join('');
@@ -3971,14 +4476,6 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('mkGuias').innerHTML = ESTRATEGIAS.map(g => '<details class="panel"><summary><b>' + esc(g[0]) + '</b></summary><ol>' + g[1].map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>').join('');
     $('mkPdf').onclick = imprimirEstrategias;
     desenharBio();
-    $('mkCorpo').querySelectorAll('[data-mk]').forEach(b => {
-      travarItem(b, b.dataset.r);
-      b.onclick = () => {
-      const t = b.dataset.mk;
-      if (t === 'ad') return abrirAntesDepoisAvulso();
-      abrirArte(t);
-      };
-    });
     // Veio do aviso "Horário vago"
     if (MK.vago) { const v = MK.vago; MK.vago = null; abrirVagoDoAviso(v); }
   }
@@ -4023,65 +4520,32 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('mkBio').querySelectorAll('[data-bio]').forEach(b => b.onclick = () => copiarTexto(b.dataset.bio === 'link' ? ME.link_agendamento : ops[+b.dataset.bio], b.dataset.bio === 'link' ? 'Link copiado ✓' : 'Bio copiada ✓'));
   }
 
-  // Abre cada arte: busca o que precisa e mostra a prévia
+  // "Horários livres" (um dia só) continua com a arte de sempre. As outras 30 ficam na seção 16.9.
   async function abrirArte(tipo, dados) {
     if (!pode('marketing_artes')) return mostrarTrava('marketing_artes');
-    MK.arte = tipo; MK.dados = Object.assign({}, dados || {});
-    abrirSheet('<h3>' + esc(TITULO_ARTE[tipo]) + '</h3><div class="empty" style="margin-top:12px">Preparando a arte...</div>');
+    if (tipo !== 'livres') return abrirMidia(tipo, dados);
+    MK.dados = Object.assign({}, dados || {});
+    abrirSheet('<h3>Horários livres</h3><div class="empty" style="margin-top:12px">Preparando a arte...</div>');
     try {
       await carregarFontesArte();
-      if (tipo === 'semana' || tipo === 'livres' || (tipo === 'vago' && !MK.dados.fixo)) {
-        const lv = await buscarLivres(tipo !== 'semana');
-        MK.dados.livres = lv;
-        if (!lv.length && tipo !== 'vago') { abrirSheet('<h3>' + esc(TITULO_ARTE[tipo]) + '</h3><p class="hint">Sua agenda não tem horários livres nos próximos dias. 🎉</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
-        if (tipo === 'livres' && !lv.some(x => x.data === MK.dados.dia)) MK.dados.dia = lv[0].data;
-        if (tipo === 'vago' && !MK.dados.hora) {
-          const d0 = lv.find(x => x.data === MK.dados.dia) || lv[0];
-          if (!d0) { abrirSheet('<h3>Horário vago</h3><p class="hint">Nenhum horário livre nos próximos dias.</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
-          MK.dados.dia = d0.data; MK.dados.hora = hmS(d0.livres[0]);
-        }
-      }
-      if (tipo === 'aniv' && !MK.dados.nome) {
-        const mes = await mesDe(hoje());
-        MK.dados.lista = (mes.aniversariantes || []).slice().sort((a, b) => Math.abs(num(a.dia) - +hoje().slice(8)) - Math.abs(num(b.dia) - +hoje().slice(8)));
-        MK.dados.nome = MK.dados.lista.length ? primeiroNome(MK.dados.lista[0].nome) : 'Cliente';
-        MK.dados.whats = MK.dados.lista.length ? MK.dados.lista[0].whatsapp : '';
-      }
-      if (tipo === 'promo') {
-        if (!MK.dados.titulo) { const d = proximasDatas().find(x => x.pct) || { nome: 'Promoção', pct: 10, data: somaDias(hoje(), 7) }; MK.dados.titulo = d.nome; MK.dados.pct = d.pct; MK.dados.ate = d.data; }
-        if (MK.dados.servico == null) MK.dados.servico = '';
-      }
-    } catch (e) { abrirSheet('<h3>' + esc(TITULO_ARTE[tipo]) + '</h3><p class="err">' + esc(e.message || 'Sem conexão.') + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
+      const lv = MK.dados.livres = await buscarLivres(true);
+      if (!lv.length) { abrirSheet('<h3>Horários livres</h3><p class="hint">Sua agenda não tem horários livres nos próximos dias. 🎉</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
+      if (!lv.some(x => x.data === MK.dados.dia)) MK.dados.dia = lv[0].data;
+    } catch (e) { abrirSheet('<h3>Horários livres</h3><p class="err">' + esc(e.message || 'Sem conexão.') + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
     desenharArte();
   }
-  const TITULO_ARTE = { semana: 'Semana iniciada', livres: 'Horários livres', vago: 'Horário vago', promo: 'Promoção da data', aniv: 'Aniversariante' };
   function desenharArte() {
-    const t = MK.arte, d = MK.dados;
-    MK.canvas = pintarArte(t, d, MK.formato);
+    const d = MK.dados;
+    MK.canvas = pintarArte('livres', d, MK.formato);
     const chip = (attr, v, txt, on) => '<button type="button" class="opt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(v) + '">' + txt + '</button>';
-    let extra = '';
-    if (t === 'vago' && d.fixo) extra += '<p class="hint" style="margin:0 0 10px">Horário que vagou: <b>' + esc(nomeDiaCurto(d.dia)) + ' às ' + esc(d.hora) + '</b>' + (d.servico ? ' · ' + esc(d.servico) : '') + '</p>';
-    else if (t === 'livres' || t === 'vago') extra += '<div class="chips" style="margin:0 0 10px">' + d.livres.slice(0, 10).map(x => chip('data-dia', x.data, nomeDiaCurto(x.data), d.dia === x.data)).join('') + '</div>';
-    if (t === 'vago' && !d.fixo) { const dd = d.livres.find(x => x.data === d.dia); extra += '<div class="f" style="margin-bottom:10px"><label>Horário<select class="inp" id="arHora">' + (dd ? dd.livres : []).map(m => '<option' + (hmS(m) === d.hora ? ' selected' : '') + '>' + hmS(m) + '</option>').join('') + (dd && dd.livres.some(m => hmS(m) === d.hora) ? '' : '<option selected>' + esc(d.hora) + '</option>') + '</select></label></div>'; }
-    if (t === 'promo') extra += '<div class="f" style="margin-bottom:10px"><label>Título<input class="inp" id="arTit" maxlength="28" value="' + esc(d.titulo) + '"></label>' +
-      '<div class="f g2"><label>Desconto (%)<input class="inp" id="arPct" type="number" min="0" max="90" value="' + esc(d.pct) + '"></label><label>Válido até<input class="inp" id="arAte" type="date" value="' + esc(d.ate) + '"></label></div>' +
-      '<label>Serviço (opcional)<select class="inp" id="arSv"><option value="">Todos os serviços</option>' + (ME.servicos || []).filter(s => sim(s.ativo)).map(s => '<option' + (s.nome === d.servico ? ' selected' : '') + '>' + esc(s.nome) + '</option>').join('') + '</select></label></div>';
-    if (t === 'aniv') extra += '<div class="f" style="margin-bottom:10px"><label>Nome da cliente<input class="inp" id="arNome" maxlength="20" value="' + esc(d.nome) + '"></label></div>' +
-      (d.lista && d.lista.length ? '<div class="chips" style="margin:0 0 10px">' + d.lista.slice(0, 8).map((c, i) => chip('data-an', i, esc(primeiroNome(c.nome)) + ' · ' + pad(c.dia), primeiroNome(c.nome) === d.nome)).join('') + '</div>' : '');
-    abrirSheet('<h3>' + esc(TITULO_ARTE[t]) + '</h3><p class="hint">No estilo do seu ' + (temModelo() ? 'site (' + esc(NOMES_MODELOS[ME.estabelecimento.modelo]) + ')' : 'link') + '. Escolha o formato e compartilhe.</p>' +
-      '<div class="chips" style="margin:10px 0">' + chip('data-fmt', 'story', 'Story', MK.formato === 'story') + chip('data-fmt', 'feed', 'Feed', MK.formato === 'feed') + '</div>' + extra +
+    abrirSheet('<h3>Horários livres</h3><p class="hint">No estilo do seu ' + (temModelo() ? 'site (' + esc(NOMES_MODELOS[ME.estabelecimento.modelo]) + ')' : 'link') + '. Escolha o formato e compartilhe.</p>' +
+      '<div class="chips" style="margin:10px 0">' + chip('data-fmt', 'story', 'Story', MK.formato === 'story') + chip('data-fmt', 'feed', 'Feed', MK.formato === 'feed') + '</div>' +
+      '<div class="chips" style="margin:0 0 10px">' + d.livres.slice(0, 10).map(x => chip('data-dia', x.data, nomeDiaCurto(x.data), d.dia === x.data)).join('') + '</div>' +
       '<div class="story-prev"><img alt="Prévia da arte" style="aspect-ratio:' + (MK.formato === 'story' ? '9/16' : '4/5') + '" src="' + MK.canvas.toDataURL('image/jpeg', .85) + '"></div>' +
-      '<div class="acts"><button class="go" data-share>Compartilhar</button><button class="btn" data-baixar>Baixar imagem</button>' +
-      (t === 'aniv' && d.whats ? '<a class="btn wa" href="' + esc(wa(d.whats, 'Feliz aniversário, ' + d.nome + '! 🎂💛 Que seu novo ano seja lindo. Tem um presentinho te esperando aqui no ' + ME.estabelecimento.nome_studio + '!')) + '" target="_blank" rel="noopener">Mandar parabéns no WhatsApp</a>' : '') +
-      '<button class="lnk" data-fechar>Fechar</button></div>');
-    const el = $('sheetIn');
+      '<div class="acts"><button class="go" data-share>Compartilhar</button><button class="btn" data-baixar>Baixar imagem</button><button class="lnk" data-fechar>Fechar</button></div>');
     sheetBotoes('[data-fmt]', b => { MK.formato = b.dataset.fmt; desenharArte(); });
-    sheetBotoes('[data-dia]', b => { d.dia = b.dataset.dia; if (t === 'vago') { const dd = d.livres.find(x => x.data === d.dia); d.hora = dd ? hmS(dd.livres[0]) : d.hora; } desenharArte(); });
-    sheetBotoes('[data-an]', b => { const c = d.lista[+b.dataset.an]; d.nome = primeiroNome(c.nome); d.whats = c.whatsapp; desenharArte(); });
-    const ch = (id, fn) => { const x = el.querySelector(id); if (x) x.onchange = () => { fn(x.value); desenharArte(); }; };
-    ch('#arHora', v => d.hora = v); ch('#arTit', v => d.titulo = v.trim() || 'Promoção'); ch('#arPct', v => d.pct = Math.max(0, Math.min(90, num(v))));
-    ch('#arAte', v => d.ate = v); ch('#arSv', v => d.servico = v); ch('#arNome', v => d.nome = v.trim() || 'Cliente');
-    ligarCompartilhar(MK.canvas, t + '-' + MK.formato + '.jpg');
+    sheetBotoes('[data-dia]', b => { d.dia = b.dataset.dia; desenharArte(); });
+    ligarCompartilhar(MK.canvas, 'livres-' + MK.formato + '.jpg');
   }
   /** Tocou no aviso "Horário vago": abre a arte já com o dia e a hora que vagou. */
   async function abrirVagoDoAviso(v) {
@@ -4191,10 +4655,6 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function pintarArte(tipo, d, formato) {
     const story = formato !== 'feed', W = 1080, H = story ? 1920 : 1350;
     const A = telaArte(W, H), { T, F, txt, caber, ajustar, caixa } = A;
-    if (tipo === 'vago') return arteVago(A, d, W, H, story);
-    if (tipo === 'promo') return artePromo(A, d, W, H, story);
-    if (tipo === 'aniv') return arteAniv(A, d, W, H, story);
-    if (tipo === 'semana') return arteSemana(A, d, W, H, story);
     const nome = ME.estabelecimento.nome_studio;
     const k = story ? 1 : .78;   // no feed tudo fica um pouco menor
     let y = story ? 190 : 150;
@@ -4204,18 +4664,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       txt(l1, W / 2, y, ajustar(l1, 'tit', Math.round(112 * k), 900), T.tinta); y += Math.round(118 * k);
       if (l2) { txt(l2, W / 2, y, ajustar(l2, 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 120 : 96) * k), 900), T.modelo === 'aurora' ? T.destaque : T.claro ? T.destaque : T.destaque); y += Math.round(70 * k); }
     };
-    if (tipo === 'semana') {
-      titulo('Semana iniciada', 'horários abertos');
-      if (d.livres.length) { const ini = d.livres[0].data, fimS = d.livres[Math.min(d.livres.length, story ? 6 : 4) - 1].data;
-        A.g.save(); espacado(A, (fmtDM(ini) + '  a  ' + fmtDM(fimS)).toUpperCase(), W / 2, y + 26, F('caps', 28), T.suave, 6); A.g.restore(); y += 50; }
-      y += 30;
-      const lista = d.livres.slice(0, story ? 6 : 4), maxPorDia = lista.length <= 3 ? 10 : 5, fim = H - (story ? 340 : 230);
-      lista.forEach(dd => {
-        if (y > fim - 140) return;
-        txt(nomeDiaCurto(dd.data), 110, y + 44, F('forte', 42), T.tinta, 'left'); y += 66;
-        y += chipsArte(A, dd.livres, 110, y, W - 220, maxPorDia, 158, 66, 34) + 16;
-      });
-    } else if (tipo === 'livres') {
+    {
       const dd = d.livres.find(x => x.data === d.dia) || d.livres[0];
       titulo('Horários livres', dd.data === hoje() ? 'hoje' : dd.data === somaDias(hoje(), 1) ? 'amanhã' : NOMES_DIAS[diaDaSemana(dd.data)] + ' ' + dd.data.slice(8, 10) + '/' + dd.data.slice(5, 7));
       y += 50;
@@ -4226,178 +4675,282 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return A.cv;
   }
 
-  // ---------- 16.8b v3.3c: artes refeitas (horário vago, promoção e aniversariante) ----------
-  // Mesma regra de todas: letras e cores do modelo do site da dona, margens largas,
-  // um título forte, um detalhe em letra cursiva e enfeites finos (nada de bolinhas).
-  function espacado(A, t, x, y, font, cor, sp, alinhar) {
-    const g = A.g; g.font = font; g.fillStyle = cor; g.textAlign = 'left';
-    const letras = [...String(t)], larg = letras.reduce((s, c) => s + g.measureText(c).width, 0) + sp * (letras.length - 1);
-    let cx = alinhar === 'left' ? x : x - larg / 2;
-    letras.forEach(c => { g.fillText(c, cx, y); cx += g.measureText(c).width + sp; });
-    return larg;
-  }
-  function brilho(A, x, y, r, cor, alfa) {
-    const g = A.g; g.save(); g.globalAlpha = alfa == null ? 1 : alfa; g.fillStyle = cor; g.beginPath();
-    g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r);
-    g.fill(); g.restore();
-  }
-  function ornamento(A, cx, y, larg, cor) {
-    const g = A.g; g.save(); g.strokeStyle = cor; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(cx - larg / 2, y); g.lineTo(cx - 22, y); g.moveTo(cx + 22, y); g.lineTo(cx + larg / 2, y); g.stroke();
-    g.restore(); brilho(A, cx, y, 13, cor);
-  }
-  function brilhoSuave(A, x, y, r, cor, alfa) {
-    const g = A.g, rg = g.createRadialGradient(x, y, 0, x, y, r);
-    const hex = Math.round((alfa || .25) * 255).toString(16).padStart(2, '0');
-    rg.addColorStop(0, (/^#[0-9a-f]{6}$/i.test(cor) ? cor : '#ffffff') + hex); rg.addColorStop(1, (/^#[0-9a-f]{6}$/i.test(cor) ? cor : '#ffffff') + '00');
-    g.fillStyle = rg; g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  function linhasDe(A, t, font, max) {
-    const g = A.g; g.font = font; const out = []; let l = '';
-    String(t).split(/\s+/).forEach(p => { const tt = l ? l + ' ' + p : p; if (g.measureText(tt).width > max && l) { out.push(l); l = p; } else l = tt; });
-    if (l) out.push(l); return out;
-  }
-  /** Cartão central com borda dupla na cor de destaque (o "ingresso" das artes). */
-  function cartaoArte(A, x, y, w, h) {
-    const { g, T, caixa } = A, r = T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' ? 6 : Math.min(48, T.canto + 12);
-    g.save(); g.shadowColor = 'rgba(0,0,0,' + (T.claro ? .10 : .35) + ')'; g.shadowBlur = 50; g.shadowOffsetY = 18;
-    caixa(x, y, w, h, r, T.claro ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.055)'); g.restore();
-    caixa(x, y, w, h, r, null, T.destaque, 2.5);
-    g.save(); g.globalAlpha = .45; caixa(x + 16, y + 16, w - 32, h - 32, Math.max(0, r - 12), null, T.destaque, 1.5); g.restore();
-  }
-  const corSobre = c => luz(c) > .55 ? '#1d1b22' : '#ffffff';
-  function topoArte(A, W, y) {
-    const nome = ME.estabelecimento.nome_studio, { T, F } = A;
-    let nm = nome.toUpperCase(), px = 30; A.g.font = F('caps', px);
-    while (A.g.measureText(nm).width + nm.length * 7 > 860 && px > 20) { px -= 2; A.g.font = F('caps', px); }
-    espacado(A, nm, W / 2, y, F('caps', px), T.claro ? T.tinta : T.tinta, 7);
-  }
+  /** "Hoje", "Amanhã" ou o dia da semana. */
   function quandoArte(dia) {
     if (dia === hoje()) return 'Hoje';
     if (dia === somaDias(hoje(), 1)) return 'Amanhã';
     const n = NOMES_DIAS[diaDaSemana(dia)]; return n.charAt(0).toUpperCase() + n.slice(1);
   }
 
-  // Posição vertical: tudo é pensado no story (1920 de altura) e encolhe para o feed (1350)
-  const Yp = (story, v) => story ? v : Math.round(130 + (v - 200) * .7);
-
-  function arteVago(A, d, W, H, story) {
-    const { T, F, txt, caber, ajustar, caixa } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
-    brilhoSuave(A, W * .5, Y(900), story ? 700 : 520, T.destaque, T.claro ? .18 : .22);
-    topoArte(A, W, Y(205));
-    const et = 'HORÁRIO VAGO', lw = espacadoLarg(A, et, F('caps', 30), 8) + 84;
-    caixa(W / 2 - lw / 2, Y(330) - 50, lw, 74, T.modelo === 'editorial' ? 0 : 37, T.destaque);
-    espacado(A, et, W / 2, Y(330), F('caps', 30), corSobre(T.destaque), 8);
-    txt('acabou de abrir', W / 2, Y(470), ajustar('acabou de abrir', 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 140 : 112) * k), 900), T.destaque);
-    const cx = 100, cw = W - 200, cy = Y(560), ch = Y(1400) - cy;
-    cartaoArte(A, cx, cy, cw, ch);
-    espacado(A, (quandoArte(d.dia) + '  ·  ' + fmtDM(d.dia)).toUpperCase(), W / 2, cy + Y(360) - Y(200), F('caps', Math.round(40 * k)), T.suave, 7);
-    const hora = d.hora || '';
-    txt(hora, W / 2, cy + Y(700) - Y(200), ajustar(hora, 'tit', Math.round(320 * k), cw - 140), T.tinta);
-    ornamento(A, W / 2, cy + Y(830) - Y(200), 360, T.destaque);
-    const sv = d.servico ? 'Perfeito para ' + d.servico : 'Um horário especial para você';
-    txt(sv, W / 2, cy + Y(935) - Y(200), ajustar(sv, 'forte', Math.round(44 * k), cw - 120), T.tinta);
-    [[cx + 40, cy - 30, 24], [cx + cw - 34, cy + ch + 34, 20], [W - 110, Y(420), 14], [120, Y(500), 11], [W - 80, cy + ch * .5, 9]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
-    const ch2 = 'Mande uma mensagem e garanta o seu horário';
-    txt(ch2, W / 2, Y(1500), ajustar(ch2, 'txt', Math.round(38 * k), 880), T.suave);
-    rodapeArte(A, W, H, story);
-    return A.cv;
+  // ---------- 16.9 v3.4: portfólio de mídias ----------
+  // artes.js e artes-midias.js só desenham. Aqui ficam o menu, os dados verdadeiros do studio,
+  // a tela em que a dona escreve e as fotos. Nome do studio, @, link, modelo e cor nunca viram
+  // campo: vêm do cadastro. O que é travado em cada mídia está em LumiArtes.campos.
+  const MD = { grupo: 'agenda', mini: {}, fotos: {}, fila: 0, id: '', ed: {}, sis: {}, travar: [], pag: 0, formato: 'story', fts: [], novas: [], canvas: null, timer: 0, dados: null };
+  /** Textos que ela costuma usar de novo: ficam guardados neste aparelho. */
+  const MD_GUARDA = ['cuidados', 'preparo', 'regras', 'tipos', 'mito', 'carrossel', 'manutencao', 'sobre', 'frase', 'vale', 'amiga', 'endereco', 'placa', 'mosaico', 'enquete'];
+  const MD_ORIGEM = {
+    mes: 'Os dias com vaga vêm da sua agenda.', semana: 'Os dias e horários vêm da sua agenda.', cardapio: 'Serviços, tempos e preços vêm de Ajustes > Serviços.',
+    servico: 'Tempo e preço vêm de Ajustes > Serviços.', depoimento: 'O texto é o que a cliente escreveu. Só aparecem as que autorizaram publicar.', sobre: 'O seu nome vem do cadastro.',
+    endereco: 'Endereço e funcionamento vêm do seu cadastro.', como: 'O exemplo usa um serviço seu.', cartao: 'O prazo para remarcar vem dos seus Ajustes.', capas: 'São 8 capas com as cores do seu site.'
+  };
+  const mdChave = id => 'lumi_arte_' + ME.estabelecimento.id_estabelecimento + '_' + id;
+  const mdMidia = id => LumiArtes.lista.find(m => m.id === id);
+  function mdEstilo() {
+    if (temModelo()) return { modelo: ME.estabelecimento.modelo, paleta: corDoSite().slice(2).filter(Boolean) };
+    return { modelo: 'basico', paleta: [coresStory().base] };
   }
-  function espacadoLarg(A, t, font, sp) { const g = A.g; g.font = font; const l = [...String(t)]; return l.reduce((s, c) => s + g.measureText(c).width, 0) + sp * (l.length - 1); }
+  /** O link sem o https:// (só o QR Code da plaquinha usa o endereço inteiro). */
+  const mdStudio = id => ({ nome: ME.estabelecimento.nome_studio, arroba: String((ME.config || {}).instagram || '').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, ''), link: id === 'placa' ? ME.link_agendamento : String(ME.link_agendamento || '').replace(/^https?:\/\//, '') });
+  const mdServicos = () => (ME.servicos || []).filter(s => sim(s.ativo));
+  const mdCfg = () => { const c = ME.config || {}; return { cancela: sim(c.cancelamento_ligado), prazo: num(c.prazo_cancelar_horas) || 24, sinal: sim(c.sinal_ligado) && pode('sinal_pix') }; };
+  /** "Terça a sábado, das 9h às 19h" (ou só os dias, quando cada um tem um horário). */
+  function mdFuncionamento() {
+    const hs = (ME.horarios || []).filter(h => sim(h.ativo)), dias = ORDEM_DIAS.filter(d => hs.some(h => num(h.dia_semana) === d));
+    if (!dias.length) return '';
+    const pos = dias.map(d => ORDEM_DIAS.indexOf(d)), seguidos = pos.every((p, i) => !i || p === pos[i - 1] + 1);
+    const nomes = dias.map(d => NOMES_DIAS[d]);
+    let t = dias.length > 2 && seguidos ? nomes[0] + ' a ' + nomes[nomes.length - 1] : nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0];
+    const h = x => { const m = paraMin(x); return Math.floor(m / 60) + 'h' + (m % 60 ? pad(m % 60) : ''); };
+    if (hs.every(x => x.inicio === hs[0].inicio && x.fim === hs[0].fim)) t += ', das ' + h(hs[0].inicio) + ' às ' + h(hs[0].fim);
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  const mdDetalhe = s => { const m = num(s.duracao_min); return [m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? pad(m % 60) : '') : m ? m + ' min' : '', num(s.preco) ? brl(s.preco) : ''].filter(Boolean).join(' · '); };
+  const mdMeses = livres => [...new Set(livres.map(x => x.data.slice(0, 7)))];
+  const mdDiasDoMes = (livres, mes) => livres.filter(x => x.data.slice(0, 7) === mes).map(x => +x.data.slice(8)).join(',');
+  const mdSemana = livres => livres.filter(x => x.data <= somaDias(hoje(), 7)).slice(0, 6).map(x => x.data + ' ' + x.livres.map(hmS).join(' ')).join('\n');
 
-  function artePromo(A, d, W, H, story) {
-    const { T, F, txt, caber, ajustar } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
-    brilhoSuave(A, W * .5, Y(950), story ? 720 : 540, T.destaque, T.claro ? .16 : .22);
-    topoArte(A, W, Y(205));
-    const tit = String(d.titulo || 'Promoção');
-    txt(tit, W / 2, Y(400), ajustar(tit, 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 160 : 132) * k), 920), T.destaque);
-    espacado(A, (d.pct ? 'PRESENTE ESPECIAL' : 'AGENDA ESPECIAL'), W / 2, Y(475), F('caps', Math.round(30 * k)), T.suave, 9);
-    const cx = 100, cw = W - 200, cy = Y(545), ch = Y(1400) - cy, Z = v => cy + Y(v) - Y(200);
-    cartaoArte(A, cx, cy, cw, ch);
-    if (d.ate) espacado(A, 'VÁLIDO ATÉ ' + fmtDM(d.ate), W / 2, Z(340), F('caps', Math.round(30 * k)), T.destaque, 8);
-    if (d.pct) {
-      const pctTxt = d.pct + '%';
-      txt(pctTxt, W / 2, Z(690), ajustar(pctTxt, 'tit', Math.round(340 * k), cw - 140), T.tinta);
-      espacado(A, 'DE DESCONTO', W / 2, Z(790), F('caps', Math.round(42 * k)), T.destaque, 12);
-    } else {
-      txt('Horários', W / 2, Z(560), ajustar('Horários', 'tit', Math.round(180 * k), cw - 140), T.tinta);
-      txt('especiais', W / 2, Z(740), ajustar('especiais', 'tit', Math.round(180 * k), cw - 140), T.tinta);
+  /** Dados verdadeiros que já estão no aparelho (os da agenda e das avaliações chegam em mdBuscar). */
+  function mdSistema(id) {
+    const e = ME.estabelecimento, c = ME.config || {}, sv = mdServicos(), s = sv[0] || {};
+    if (id === 'cardapio') return { itens: sv.filter(x => num(x.preco) > 0).map(x => x.nome + '; ' + num(x.duracao_min) + '; ' + num(x.preco)).join('\n') };
+    if (id === 'servico') return s.nome ? { nome: s.nome, min: num(s.duracao_min) || '', preco: num(s.preco) || '' } : {};
+    if (id === 'promo') { const d = proximasDatas().find(x => x.pct) || { nome: 'Promoção', pct: 10, data: somaDias(hoje(), 7) }; return { titulo: d.nome, pct: d.pct, ate: d.data, servico: 'em todos os serviços' }; }
+    if (id === 'vale') return { valor: s.nome || '' };
+    if (id === 'amiga') return { pct: 10 };
+    if (id === 'foto') return { servico: s.nome || '' };
+    if (id === 'sobre') return { nome: e.nome_pessoa || '', texto: String(c.sobre || '').slice(0, 260) };
+    if (id === 'como') return { servico: s.nome || '', detalhe: mdDetalhe(s) };
+    if (id === 'endereco') return { rua: e.endereco || '', bairro: e.cidade || '', horario: mdFuncionamento() };
+    if (id === 'reajuste') { const p = sv.find(x => x.preco_novo_em && x.preco_novo_em > hoje()); return { data: p ? p.preco_novo_em : '' }; }
+    return {};
+  }
+  /** Completa com o que precisa vir do servidor: horários livres, aniversariantes e avaliações. */
+  async function mdBuscar(id, dados) {
+    const s = MD.sis;
+    if (id === 'mes' || id === 'semana' || (id === 'vago' && !dados.fixo)) {
+      await buscarLivres(true);
+      const lv = MD.livres = id === 'mes' ? calcularLivres(MK.disp, 100) : MK.livres;   // no mês, conta toda a agenda aberta
+      if (!lv.length) throw new Error('Sua agenda não tem horários livres nos próximos dias. 🎉');
+      if (id === 'semana') { s.dias = mdSemana(lv); if (!s.dias) throw new Error('Os próximos 7 dias já estão cheios. 🎉'); }
+      if (id === 'mes') { const ms = mdMeses(lv), prox = ms[1] && +hoje().slice(8) > 20 ? ms[1] : ms[0]; s.mes = prox; s.dias = mdDiasDoMes(lv, prox); }
+      if (id === 'vago') { const d0 = lv.find(x => x.data === dados.dia) || lv[0]; MD.dia = d0.data; s.quando = mdQuando(d0.data); s.hora = hmS(d0.livres[0]); }
     }
-    ornamento(A, W / 2, Z(880), 380, T.destaque);
-    const sv = d.servico ? 'em ' + d.servico : 'em todos os serviços';
-    txt(sv, W / 2, Z(980), ajustar(sv, 'forte', Math.round(46 * k), cw - 120), T.tinta);
-    [[cx + 36, cy - 34, 26], [cx + cw - 40, cy + ch + 32, 20], [W - 120, Y(320), 14], [110, Y(560), 11], [W - 80, cy + ch * .45, 9]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
-    const ch2 = 'Vagas limitadas. Garanta o seu horário!';
-    txt(ch2, W / 2, Y(1500), ajustar(ch2, 'txt', Math.round(38 * k), 880), T.suave);
-    rodapeArte(A, W, H, story);
-    return A.cv;
+    if (id === 'aniv' && !s.nome) {
+      const mes = await mesDe(hoje()), perto = c => Math.abs(num(c.dia) - +hoje().slice(8));
+      MD.anivs = (mes.aniversariantes || []).slice().sort((a, b) => perto(a) - perto(b)).slice(0, 8);
+      if (MD.anivs[0]) { s.nome = primeiroNome(MD.anivs[0].nome); MD.whats = MD.anivs[0].whatsapp; }
+    }
+    if (id === 'depoimento') {
+      const r = await api('avaliacoes');
+      MD.avals = r.avaliacoes.filter(v => v.autoriza_publicar && v.media >= 4 && String(v.comentario || '').trim()).slice(0, 12);
+      if (!MD.avals.length) throw new Error('Ainda não há avaliação com comentário e com autorização da cliente para publicar. Ao finalizar um atendimento, mande o link de avaliação.');
+      mdAval(0);
+    }
+  }
+  const mdAval = i => { const v = MD.avals[i]; MD.aval = i; Object.assign(MD.sis, { texto: String(v.comentario).trim(), nome: primeiroNome(v.cliente_nome), servico: v.servico_nome, nota: Math.round(num(v.media)) }); };
+  const mdQuando = d => d === hoje() ? 'Hoje' : d === somaDias(hoje(), 1) ? 'Amanhã' : quandoArte(d) + ', ' + fmtDM(d);
+
+  /** Fotos que ela já tem no sistema: a dela, os trabalhos do site e as dos serviços. */
+  function mdAcervo() {
+    const c = ME.config || {}, l = (ME.galeria || []).map(g => g.url).concat(c.foto_profissional || [], (ME.servicos || []).map(s => s.foto_url));
+    return MD.novas.concat([...new Set(l.filter(Boolean))]);
+  }
+  /** Carrega a foto de um jeito que o navegador deixa salvar a arte depois. Se o Google recusar, busca pelo servidor. */
+  function mdFoto(src) {
+    if (MD.fotos[src]) return MD.fotos[src];
+    const abrir = (u, fora) => new Promise((ok, erro) => { const i = new Image(); if (fora) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => erro(new Error('foto')); i.src = u; });
+    const drive = String(src).match(/\/d\/([\w-]+)/);
+    const p = /^data:/.test(src) ? abrir(src) : abrir(src, true).catch(e => { if (!drive) throw e; return api('verFoto', { id_arquivo: drive[1] }).then(r => abrir(r.foto)); });
+    MD.fotos[src] = p.catch(() => { delete MD.fotos[src]; return null; });
+    return MD.fotos[src];
+  }
+  function mdFotosPadrao(m) {
+    if (!m.foto) return [];
+    const perfil = (ME.config || {}).foto_profissional;
+    if (m.perfil) return perfil ? [perfil] : [];
+    return (ME.galeria || []).map(g => g.url).filter(Boolean).slice(0, m.foto);
   }
 
-  function arteAniv(A, d, W, H, story) {
-    const { g, T, F, txt, caber, ajustar } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
-    brilhoSuave(A, W * .5, Y(950), story ? 740 : 540, T.destaque, T.claro ? .18 : .24);
-    topoArte(A, W, Y(205));
-    const ax = 110, aw = W - 220, ay = Y(290), ah = Y(1700) - ay, rr = aw / 2;
-    const arco = (inset) => { const x0 = ax + inset, w = aw - 2 * inset, y0 = ay + inset, h = ah - 2 * inset, r = w / 2, rb = T.modelo === 'editorial' ? 0 : 28;
-      g.beginPath(); g.moveTo(x0, y0 + h - rb); g.lineTo(x0, y0 + r); g.arc(x0 + r, y0 + r, r, Math.PI, 0); g.lineTo(x0 + w, y0 + h - rb);
-      g.quadraticCurveTo(x0 + w, y0 + h, x0 + w - rb, y0 + h); g.lineTo(x0 + rb, y0 + h); g.quadraticCurveTo(x0, y0 + h, x0, y0 + h - rb); g.closePath(); };
-    g.save(); g.shadowColor = 'rgba(0,0,0,' + (T.claro ? .10 : .35) + ')'; g.shadowBlur = 50; g.shadowOffsetY = 18; arco(0); g.fillStyle = T.claro ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.055)'; g.fill(); g.restore();
-    arco(0); g.strokeStyle = T.destaque; g.lineWidth = 2.5; g.stroke();
-    g.save(); g.globalAlpha = .45; arco(16); g.lineWidth = 1.5; g.stroke(); g.restore();
-    const grande = T.modelo === 'luxo' || T.modelo === 'requinte';
-    espacado(A, 'HOJE É DIA DE', W / 2, Y(600), F('caps', Math.round(30 * k)), T.suave, 9);
-    txt('Feliz', W / 2, Y(760), ajustar('Feliz', 'scr', Math.round((grande ? 170 : 140) * k), aw - 140), T.destaque);
-    txt('aniversário', W / 2, Y(900), ajustar('aniversário', 'tit', Math.round(132 * k), aw - 120), T.tinta);
-    const nome = String(d.nome || 'Cliente');
-    txt(nome, W / 2, Y(1080), ajustar(nome, 'scr', Math.round((grande ? 190 : 160) * k), aw - 140), T.destaque);
-    ornamento(A, W / 2, Y(1160), 360, T.destaque);
-    const msg = 'Que o seu novo ano seja leve, lindo e cheio de motivos para sorrir. Obrigada por fazer parte da nossa história.';
-    let yy = Y(1250);
-    linhasDe(A, msg, F('txt', Math.round(38 * k)), aw - 180).slice(0, 4).forEach(l => { txt(l, W / 2, yy, F('txt', Math.round(38 * k)), T.suave); yy += Math.round(58 * k); });
-    txt('com carinho,', W / 2, Y(1560), F('scr', Math.round(64 * k)), T.destaque);
-    txt(caber(ME.estabelecimento.nome_studio, F('forte', 42), aw - 160), W / 2, Y(1630), F('forte', Math.round(42 * k)), T.tinta);
-    [[ax + 34, ay + rr * .35, 28], [ax + aw - 44, ay + rr * .28, 22], [ax + aw - 8, ay + ah * .6, 15], [ax - 6, ay + ah * .7, 19], [W / 2, ay - 4, 17], [ax + aw - 80, ay + ah + 36, 12]]
-      .forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .95));
-    const insta = String((ME.config || {}).instagram || '').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, '');
-    if (insta) espacado(A, '@' + insta.toUpperCase(), W / 2, H - (story ? 110 : 60), F('caps', 28), T.suave, 5);
-    return A.cv;
+  // Menu da aba Marketing: um assunto por vez, com a miniatura de cada arte já no estilo do site
+  function mdDesenharMenu() {
+    const box = $('mkMidias'); if (!box) return;
+    const extra = { agenda: [['livres', 'Horários livres', 'Os horários de um dia só.']], trabalho: [['ad', 'Antes e depois', 'Logo depois do atendimento, com a foto autorizada.']] };
+    const ms = LumiArtes.lista.filter(m => m.grupo === MD.grupo), ex = extra[MD.grupo] || [];
+    const cartao = (id, nome, dica, r, img) => '<button type="button" class="mk-card mk-arte" data-mk="' + id + '" data-r="' + r + '"><i class="mini">' + (img || '') + '</i><div><b>' + esc(nome) + '</b><span>' + esc(dica) + '</span></div></button>';
+    box.innerHTML = '<div class="mk-grupos" role="group" aria-label="Assunto das artes">' + LumiArtes.grupos.map(g => '<button type="button" class="opt' + (g[0] === MD.grupo ? ' on' : '') + '" data-gr="' + g[0] + '">' + esc(g[1]) + '</button>').join('') + '</div>' +
+      '<div class="mk-grid">' + ex.filter(x => x[0] === 'ad').map(x => cartao(x[0], x[1], x[2], 'moldura', '<em>antes</em><em>depois</em>')).join('') +
+      ms.map(m => cartao(m.id, m.nome, m.dica, 'marketing_artes')).join('') + ex.filter(x => x[0] !== 'ad').map(x => cartao(x[0], x[1], x[2], 'marketing_artes')).join('') + '</div>';
+    box.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { MD.grupo = b.dataset.gr; const x = box.querySelector('.mk-grupos').scrollLeft; mdDesenharMenu(); $('mkMidias').querySelector('.mk-grupos').scrollLeft = x; });
+    box.querySelectorAll('[data-mk]').forEach(b => { travarItem(b, b.dataset.r); b.onclick = () => b.dataset.mk === 'ad' ? abrirAntesDepoisAvulso() : abrirArte(b.dataset.mk); });
+    mdMiniaturas();
+  }
+  /** Desenha as miniaturas uma de cada vez, para a tela não travar em celular simples. */
+  async function mdMiniaturas() {
+    const vez = ++MD.fila, st = mdEstilo(), base = [st.modelo].concat(st.paleta).join('|');
+    try { await LumiArtes.fontes(st.modelo); } catch (e) { /* usa a letra padrão */ }
+    for (const b of [...$('mkMidias').querySelectorAll('.mk-arte')]) {
+      if (vez !== MD.fila || !b.isConnected) return;
+      const id = b.dataset.mk, k = id + '|' + base; if (id === 'ad') continue;
+      if (!MD.mini[k]) {
+        await new Promise(ok => setTimeout(ok, 16));
+        try {
+          let cv;
+          if (id === 'livres') { await carregarFontesArte(); cv = pintarArte('livres', { dia: hoje(), livres: [{ data: hoje(), livres: [540, 630, 780, 840, 930, 1020] }] }, 'story'); }
+          else {
+            const m = mdMidia(id), fts = (await Promise.all(mdFotosPadrao(m).map(mdFoto))).filter(Boolean);
+            const dados = mdSistema(id); if (id === 'depoimento' || id === 'aniv') delete dados.nome;
+            cv = LumiArtes.pintar(id, { modelo: st.modelo, paleta: st.paleta, formato: m.so || 'story', studio: mdStudio(id), dados: dados, fotos: fts });
+          }
+          const p = document.createElement('canvas'); p.width = 300; p.height = Math.round(300 * cv.height / cv.width);
+          p.getContext('2d').drawImage(cv, 0, 0, p.width, p.height); MD.mini[k] = p.toDataURL('image/jpeg', .82);
+          cv.width = p.width = 0;   // devolve a memória (o iPhone tem limite)
+        } catch (e) { console.warn('Miniatura ' + id, e); continue; }
+      }
+      if (vez !== MD.fila) return;
+      b.querySelector('.mini').innerHTML = '<img alt="" src="' + MD.mini[k] + '">';
+    }
   }
 
-  /** Semana iniciada: os dias da semana num cartão, cada um com os horários livres. */
-  function arteSemana(A, d, W, H, story) {
-    const { g, T, F, txt, caber, ajustar, caixa } = A, k = story ? 1 : .8, Y = v => Yp(story, v);
-    brilhoSuave(A, W * .5, Y(900), story ? 720 : 520, T.destaque, T.claro ? .14 : .2);
-    topoArte(A, W, Y(205));
-    txt('Semana iniciada', W / 2, Y(350), ajustar('Semana iniciada', 'tit', Math.round(110 * k), 900), T.tinta);
-    txt('horários abertos', W / 2, Y(450), ajustar('horários abertos', 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 120 : 96) * k), 900), T.destaque);
-    const dias = d.livres.slice(0, story ? 6 : 5);
-    if (dias.length) espacado(A, (fmtDM(dias[0].data) + '  A  ' + fmtDM(dias[dias.length - 1].data)), W / 2, Y(520), F('caps', Math.round(28 * k)), T.suave, 7);
-    const cx = 90, cw = W - 180, cy = Y(570), ch = Y(1520) - cy;
-    cartaoArte(A, cx, cy, cw, ch);
-    const linha = (ch - 60) / Math.max(dias.length, 1), x0 = cx + 46, xc = cx + 262, wc = cw - 262 - 36;
-    const r = T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' || T.modelo === 'requinte' ? 6 : 30;
-    dias.forEach((dd, i) => {
-      const y0 = cy + 30 + i * linha, meio = y0 + linha / 2;
-      if (i) { g.save(); g.globalAlpha = .3; g.fillStyle = T.destaque; g.fillRect(cx + 40, y0, cw - 80, 1.5); g.restore(); }
-      const [d1, d2] = [nomeDiaCurto(dd.data).split(' ')[0], dd.data.slice(8, 10) + '/' + dd.data.slice(5, 7)];
-      txt(d1, x0, meio - 4, ajustar(d1, 'forte', Math.round(42 * k), 200), T.tinta, 'left');
-      txt(d2, x0, meio + Math.round(40 * k), F('txt', Math.round(30 * k)), T.suave, 'left');
-      // horários (até 2 linhas)
-      const wch = Math.round(128 * k), hch = Math.round(58 * k), gap = 12, porL = Math.max(1, Math.floor((wc + gap) / (wch + gap)));
-      const max = porL * (linha > 2 * hch + 30 ? 2 : 1), lista = dd.livres.length > max ? dd.livres.slice(0, max - 1) : dd.livres;
-      const linhas = Math.ceil((lista.length + (dd.livres.length > max ? 1 : 0)) / porL), alto = linhas * hch + (linhas - 1) * gap, ytop = meio - alto / 2;
-      lista.forEach((t, j) => { const xx = xc + (j % porL) * (wch + gap), yy = ytop + Math.floor(j / porL) * (hch + gap);
-        caixa(xx, yy, wch, hch, Math.min(r, hch / 2), T.claro ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.04)', T.destaque, 2);
-        txt(hmS(t), xx + wch / 2, yy + hch * .68, ajustar(hmS(t), 'forte', Math.round(32 * k), wch - 18), T.tinta); });
-      if (dd.livres.length > max) { const j = lista.length, xx = xc + (j % porL) * (wch + gap), yy = ytop + Math.floor(j / porL) * (hch + gap); txt('+' + (dd.livres.length - lista.length), xx + wch / 2, yy + hch * .68, F('forte', Math.round(32 * k)), T.suave); }
+  /** Abre uma mídia. dados: { titulo, pct, ate } da promoção ou { dia, hora, servico, fixo } do horário que vagou. */
+  async function abrirMidia(id, dados) {
+    dados = dados || {};
+    const m = mdMidia(id); if (!m) return;
+    Object.assign(MD, { id: id, ed: {}, sis: mdSistema(id), travar: [], pag: 0, fts: [], livres: null, anivs: null, avals: null, whats: '', dia: '', formato: MK.formato });
+    if (id === 'promo' && dados.titulo) Object.assign(MD.sis, { titulo: dados.titulo, pct: dados.pct || 10, ate: dados.ate });
+    if (id === 'vago') { MD.sis.servico = dados.servico || ''; if (dados.fixo) { MD.travar = ['quando', 'hora', 'servico']; Object.assign(MD.sis, { quando: mdQuando(dados.dia), hora: dados.hora }); } }
+    if (MD_GUARDA.indexOf(id) >= 0) { try { MD.ed = JSON.parse(localStorage.getItem(mdChave(id)) || '{}') || {}; } catch (e) { MD.ed = {}; } }
+    abrirSheet('<h3>' + esc(m.nome) + '</h3><div class="empty" style="margin-top:12px">Preparando a arte...</div>');
+    try { await Promise.all([LumiArtes.fontes(mdEstilo().modelo).catch(() => {}), mdBuscar(id, dados)]); }
+    catch (e) { if (MD.id === id && e.tipo !== 'sessao') abrirSheet('<h3>' + esc(m.nome) + '</h3><p class="hint">' + esc(e.message || 'Sem conexão.') + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
+    if (MD.id !== id) return;
+    MD.fts = mdFotosPadrao(m);
+    mdTela();
+  }
+  const mdMontar = () => LumiArtes.montar(MD.id, { sistema: MD.sis, edicao: MD.ed, cfg: mdCfg(), travarMais: MD.travar });
+
+  function mdTela() {
+    const id = MD.id, m = mdMidia(id), r = mdMontar(), d = r.dados, campos = LumiArtes.campos(id, MD.travar).filter(c => !c.travado);
+    const chip = (attr, v, txt, on) => '<button type="button" class="opt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(v) + '">' + txt + '</button>';
+    const lista = (cid, rot, ops, val) => '<label>' + rot + '<select class="inp" data-md="' + cid + '">' + (ops.some(o => o[0] === val) || val == null ? '' : '<option value="' + esc(val) + '" selected>' + esc(val) + '</option>') + ops.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+    const nomesSv = mdServicos().map(s => [s.nome, s.nome]);
+    const campo = c => {
+      const v = d[c.id] == null ? '' : d[c.id];
+      if (id === 'vago' && c.id === 'quando') return '';
+      if (id === 'vago' && c.id === 'hora') { const dd = (MD.livres || []).find(x => x.data === MD.dia); return lista('hora', 'Horário', (dd ? dd.livres : []).map(t => [hmS(t), hmS(t)]), v); }
+      if (id === 'mes' && c.id === 'mes') return lista('mes', 'Mês', mdMeses(MD.livres).map(x => [x, new Date(+x.slice(0, 4), +x.slice(5) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })]), v);
+      if (c.id === 'servico') return lista('servico', esc(c.rotulo), (id === 'promo' ? [['em todos os serviços', 'Todos os serviços']] : id === 'vago' ? [['', 'Sem dizer o serviço']] : []).concat(nomesSv.map(x => id === 'promo' ? ['em ' + x[0], x[1]] : x)), v);
+      if (id === 'mito' && c.id === 'tipo') return lista('tipo', esc(c.rotulo), [['Mito', 'Mito'], ['Verdade', 'Verdade']], v);
+      if (c.tipo === 'lista') return lista(c.id, esc(c.rotulo), c.opcoes, v);
+      if (c.tipo === 'area') return '<label>' + esc(c.rotulo) + '<textarea class="inp" data-md="' + c.id + '" maxlength="600" rows="' + Math.min(7, Math.max(2, String(v).split('\n').length)) + '">' + esc(v) + '</textarea></label>';
+      return '<label>' + esc(c.rotulo) + '<input class="inp" data-md="' + c.id + '" type="' + (c.tipo === 'number' || c.tipo === 'date' ? c.tipo : 'text') + '"' + (c.id === 'pct' ? ' min="1" max="90" inputmode="numeric"' : ' maxlength="90"') + ' value="' + esc(v) + '"></label>';
+    };
+    let topo = '';
+    if (id === 'vago' && MD.livres) topo += '<div class="chips">' + MD.livres.slice(0, 10).map(x => chip('data-dia', x.data, nomeDiaCurto(x.data), x.data === MD.dia)).join('') + '</div>';
+    if (id === 'vago' && !MD.livres) topo += '<p class="hint" style="margin:0">Horário que vagou: <b>' + esc(d.quando + ' às ' + d.hora) + '</b>' + (d.servico ? ' · ' + esc(d.servico) : '') + '</p>';
+    if (id === 'aniv' && MD.anivs && MD.anivs.length) topo += '<div class="chips">' + MD.anivs.map((c, i) => chip('data-an', i, esc(primeiroNome(c.nome)) + ' · ' + pad(c.dia), primeiroNome(c.nome) === d.nome)).join('') + '</div>';
+    if (id === 'depoimento') topo += lista('_aval', 'Qual avaliação?', MD.avals.map((v, i) => [String(i), primeiroNome(v.cliente_nome) + ' · ' + String(v.comentario).slice(0, 44)]), String(MD.aval));
+    if (id === 'servico') topo += lista('_serv', 'Qual serviço?', nomesSv, MD.sis.nome);
+    if (id === 'como') topo += lista('_como', 'Serviço do exemplo', nomesSv, MD.sis.servico);
+    const fotos = !m.foto ? '' : '<p class="mini-h">' + (m.foto > 1 ? 'Fotos (até ' + m.foto + ', na ordem em que você tocar)' : 'Foto') + '</p><div class="md-fts">' +
+      '<label class="md-nova">+ Foto<input type="file" accept="image/*"' + (m.foto > 1 ? ' multiple' : '') + '></label>' +
+      mdAcervo().slice(0, 24).map(u => { const n = MD.fts.indexOf(u); return '<button type="button" data-ft="' + esc(u) + '" aria-pressed="' + (n >= 0) + '"' + (n >= 0 ? ' class="on"' : '') + '><img alt="Foto do studio" loading="lazy" src="' + esc(u) + '" onerror="lumiTrocarFoto(this)">' + (n >= 0 ? '<i>' + (m.foto > 1 ? n + 1 : '✓') + '</i>' : '') + '</button>'; }).join('') + '</div>';
+    const fixo = m.so || m.tam;
+    abrirSheet('<h3>' + esc(m.nome) + '</h3><p class="hint">' + esc(m.dica) + '</p>' +
+      (fixo ? '' : '<div class="chips" style="margin:10px 0">' + chip('data-fmt', 'story', 'Story', MD.formato === 'story') + chip('data-fmt', 'feed', 'Feed', MD.formato === 'feed') + '</div>') +
+      '<div class="story-prev md-prev" id="mdPrev"></div><div class="md-pags" id="mdPags" hidden></div>' +
+      '<div class="acts"><button class="go" data-share>Compartilhar</button><button class="btn" data-baixar>Baixar imagem</button></div>' +
+      (topo || campos.length ? '<div class="f" style="margin-top:18px">' + topo + campos.map(campo).join('') + '</div>' : '') +
+      '<p class="hint md-origem">' + (MD_ORIGEM[id] ? MD_ORIGEM[id] + ' ' : '') + 'O nome do studio, o @ e as cores vêm do seu cadastro.</p>' + fotos +
+      '<div class="acts">' + (id === 'aniv' ? '<a class="btn wa" id="mdWhats" target="_blank" rel="noopener" hidden>Mandar parabéns no WhatsApp</a>' : '') +
+      '<button class="lnk" id="mdVoltar" type="button" hidden>Voltar ao texto original</button><button class="lnk" data-fechar>Fechar</button></div>');
+    const el = $('sheetIn'), refazer = () => { const y = el.scrollTop; mdTela(); $('sheetIn').scrollTop = y; };
+    sheetBotoes('[data-fmt]', b => { MD.formato = MK.formato = b.dataset.fmt; refazer(); });
+    sheetBotoes('[data-dia]', b => { const dd = MD.livres.find(x => x.data === b.dataset.dia); MD.dia = dd.data; delete MD.ed.hora; Object.assign(MD.sis, { quando: mdQuando(dd.data), hora: hmS(dd.livres[0]) }); refazer(); });
+    sheetBotoes('[data-an]', b => { const c = MD.anivs[+b.dataset.an]; delete MD.ed.nome; MD.sis.nome = primeiroNome(c.nome); MD.whats = c.whatsapp; refazer(); });
+    sheetBotoes('[data-ft]', b => { const u = b.dataset.ft, i = MD.fts.indexOf(u); if (i >= 0) MD.fts.splice(i, 1); else { MD.fts.push(u); if (MD.fts.length > m.foto) MD.fts.shift(); } refazer(); });
+    const nova = el.querySelector('.md-nova input');
+    if (nova) nova.onchange = async () => {
+      const fs = [...nova.files].slice(0, m.foto);
+      try { for (const f of fs) { const u = await reduzirFoto(f, 1400); MD.novas.unshift(u); MD.fts.push(u); if (MD.fts.length > m.foto) MD.fts.shift(); } MD.novas = MD.novas.slice(0, 8); refazer(); }
+      catch (e) { toast('Não consegui abrir essa foto. Tente outra.'); }
+    };
+    el.querySelectorAll('[data-md]').forEach(x => {
+      const k = x.dataset.md;
+      x.oninput = () => {
+        if (k === '_aval') mdAval(+x.value);
+        else if (k === '_serv' || k === '_como') { const s = mdServicos().find(y => y.nome === x.value); Object.assign(MD.sis, k === '_serv' ? { nome: s.nome, min: num(s.duracao_min) || '', preco: num(s.preco) || '' } : { servico: s.nome, detalhe: mdDetalhe(s) }); }
+        else if (id === 'data' && k === 'desenho') { MD.ed = { desenho: x.value }; return refazer(); }
+        else {
+          MD.ed[k] = k === 'pct' && x.value !== '' ? Math.max(1, Math.min(90, num(x.value))) : x.value;
+          if (id === 'mes') MD.sis.dias = mdDiasDoMes(MD.livres, x.value);
+          if (id === 'aniv' && k === 'nome') MD.whats = '';
+          if (MD_GUARDA.indexOf(id) >= 0) { try { localStorage.setItem(mdChave(id), JSON.stringify(MD.ed)); } catch (e) { /* navegador sem armazenamento */ } }
+        }
+        clearTimeout(MD.timer); MD.timer = setTimeout(mdPrevia, 260);
+      };
     });
-    [[cx + 30, cy - 30, 24], [cx + cw - 30, cy + ch + 30, 18], [W - 110, Y(330), 13]].forEach(b => brilho(A, b[0], b[1], b[2], T.destaque, .9));
-    rodapeArte(A, W, H, story);
-    return A.cv;
+    if ($('mdVoltar')) $('mdVoltar').onclick = () => { MD.ed = {}; try { localStorage.removeItem(mdChave(id)); } catch (e) { /* tudo bem */ } refazer(); };
+    el.querySelector('[data-baixar]').onclick = () => mdEntregar(false);
+    el.querySelector('[data-share]').onclick = () => mdEntregar(true);
+    mdPrevia();
+  }
+  const mdOpcoes = async (r, pagina) => { const st = mdEstilo(); return { modelo: st.modelo, paleta: st.paleta, formato: MD.formato, pagina: pagina, studio: mdStudio(MD.id), dados: r.dados, completo: true, fotos: (await Promise.all(MD.fts.map(mdFoto))).filter(Boolean) }; };
+  /** Redesenha só a prévia (os campos ficam como estão, para o teclado não fechar). */
+  async function mdPrevia() {
+    const id = MD.id, r = mdMontar(), box = $('mdPrev'); if (!box) return;
+    const vez = MD.vezPrev = (MD.vezPrev || 0) + 1, el = $('sheetIn'), n = r.faltam.length ? 1 : LumiArtes.paginas(id, r.dados), m = mdMidia(id);
+    MD.pag = Math.min(MD.pag, n - 1);
+    el.querySelector('[data-share]').disabled = el.querySelector('[data-baixar]').disabled = !!r.faltam.length;
+    $('mdVoltar').hidden = !Object.keys(MD.ed).length || MD.travar.length > 0;
+    if (r.faltam.length) { box.innerHTML = '<p class="md-falta">Para criar a arte, falta: <b>' + esc(r.faltam.join(', ')) + '</b>.' + (MD_ORIGEM[id] ? '<br>' + esc(MD_ORIGEM[id]) : '') + '</p>'; $('mdPags').hidden = true; return; }
+    let cv;
+    try { cv = LumiArtes.pintar(id, await mdOpcoes(r, MD.pag)); } catch (e) { console.error(e); box.innerHTML = '<p class="md-falta">Não consegui montar esta arte. Tente outro texto ou outra foto.</p>'; return; }
+    if (vez !== MD.vezPrev || MD.id !== id || !box.isConnected) return;
+    const src = cv.toDataURL('image/jpeg', .85), img = box.querySelector('img');
+    if (img) { img.style.aspectRatio = cv.width + '/' + cv.height; img.src = src; }
+    else box.innerHTML = '<img alt="Prévia da arte" class="' + (cv.width > cv.height ? 'larga' : '') + '" style="aspect-ratio:' + cv.width + '/' + cv.height + '" src="' + src + '">';
+    cv.width = 0;
+    const pg = $('mdPags'); pg.hidden = n < 2;
+    if (n > 1) {
+      pg.innerHTML = '<button type="button" class="btn" data-pg="-1" aria-label="Imagem anterior"' + (MD.pag ? '' : ' disabled') + '>‹</button><span>' + (MD.pag + 1) + ' de ' + n + (m.nomes ? ' · ' + esc(m.nomes[MD.pag]) : '') + '</span><button type="button" class="btn" data-pg="1" aria-label="Próxima imagem"' + (MD.pag < n - 1 ? '' : ' disabled') + '>›</button>';
+      pg.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { MD.pag += +b.dataset.pg; mdPrevia(); });
+      el.querySelector('[data-baixar]').textContent = 'Baixar as ' + n + ' imagens';
+    }
+    const w = $('mdWhats');
+    if (w) { w.hidden = !MD.whats; if (MD.whats) w.href = wa(MD.whats, 'Feliz aniversário, ' + r.dados.nome + '! 🎂💛 Que seu novo ano seja lindo. Um beijo do ' + ME.estabelecimento.nome_studio + '!'); }
+  }
+  /** Compartilha (celular) ou baixa. Mídia com várias imagens vai inteira, na ordem. */
+  async function mdEntregar(compartilhar) {
+    const id = MD.id, r = mdMontar(); if (r.faltam.length) return;
+    const n = LumiArtes.paginas(id, r.dados), fs = [];
+    if (n > 1) carregando(true, 'Gerando as imagens...');
+    try {
+      for (let i = 0; i < n; i++) {
+        const cv = LumiArtes.pintar(id, await mdOpcoes(r, i));
+        const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .93)); cv.width = 0;
+        if (!b) throw new Error('imagem');
+        fs.push(new File([b], 'lumi-' + id + (n > 1 ? '-' + (i + 1) : '') + '.jpg', { type: 'image/jpeg' }));
+      }
+    } catch (e) { carregando(false); return toast('Não consegui gerar a imagem. Tente com outra foto.', 5000); }
+    carregando(false);
+    if (compartilhar && await compartilharFotos(fs, ME.estabelecimento.nome_studio)) return;
+    for (const f of fs) { baixarArquivo(f); if (n > 1) await new Promise(ok => setTimeout(ok, 500)); }
+    toast(n > 1 ? n + ' imagens baixadas ✓' : 'Imagem baixada ✓');
   }
 
   // Só no computador de testes (localhost): deixa gerar as artes direto, para conferir os modelos
-  if (location.hostname === 'localhost') window.__lumiArte = async (t, d, f) => { await carregarFontesArte(); return pintarArte(t, d, f).toDataURL('image/jpeg', .9); };
+  if (location.hostname === 'localhost') window.__lumiArte = async (t, d, f, op) => { if (t !== 'livres') { const st = Object.assign(mdEstilo(), op); await LumiArtes.fontes(st.modelo); return LumiArtes.pintar(t, { modelo: st.modelo, paleta: st.paleta, formato: f, studio: mdStudio(t), dados: d, pagina: st.pagina || 0, fotos: (await Promise.all((st.fotos || []).map(mdFoto))).filter(Boolean) }).toDataURL('image/jpeg', .9); } await carregarFontesArte(); return pintarArte(t, d, f).toDataURL('image/jpeg', .9); };
   function g0(A, x, y, r) { const g = A.g; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = A.T.destaque; g.fill(); }
 
   /** Moldura do antes e depois no estilo do site (planos pagos): "Antes & Depois" e "Resultados reais". */
@@ -4572,10 +5125,26 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** Lê .xlsx, .csv ou .vcf e devolve as linhas (a primeira é o cabeçalho). */
   async function lerArquivoImp(f) {
     const nome = f.name.toLowerCase();
-    if (nome.endsWith('.vcf') || /vcard/.test(f.type)) { IMP.tipo = 'clientes'; return lerVcf(await f.text()); }
+    if (nome.endsWith('.vcf') || /vcard/.test(f.type)) { IMP.tipo = 'clientes'; return lerVcf(await textoDoArquivo(f)); }
     if (nome.endsWith('.xlsx')) return lerXlsx(await f.arrayBuffer());
     if (nome.endsWith('.xls')) throw new Error('Esse é o Excel antigo (.xls). Abra no Excel ou no Google Planilhas e salve como .xlsx ou .csv.');
-    return lerCsv(await f.text());
+    return lerCsv(await textoDoArquivo(f));
+  }
+  /** Lê o texto do arquivo. O CSV do Excel no Windows não é UTF-8: sem isto, "Júlia" vira "J�lia". */
+  async function textoDoArquivo(f) {
+    const b = await f.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
+  }
+  /** Contatos do Android antigo: acentos escritos como =C3=BA (quoted-printable). */
+  function abrirQuoted(t) {
+    return t.replace(/=\r?\n/g, '').replace(/^([^:\n]*ENCODING=QUOTED-PRINTABLE[^:\n]*):(.*)$/gim, (m, cab, v) => {
+      const bytes = []; v = v.replace(/\r$/, '');
+      for (let i = 0; i < v.length; i++) {
+        if (v[i] === '=' && /^[0-9A-F]{2}$/i.test(v.substr(i + 1, 2))) { bytes.push(parseInt(v.substr(i + 1, 2), 16)); i += 2; }
+        else new TextEncoder().encode(v[i]).forEach(x => bytes.push(x));
+      }
+      return cab + ':' + new TextDecoder().decode(new Uint8Array(bytes)).replace(/[\r\n]+/g, ' ');
+    });
   }
   function lerCsv(t) {
     t = t.replace(/^\uFEFF/, '');
@@ -4595,12 +5164,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   function lerVcf(t) {
     const linhas = [['Nome', 'Telefone', 'Nascimento', 'Observações']];
-    t.replace(/\r?\n[ \t]/g, '').split(/BEGIN:VCARD/i).slice(1).forEach(card => {
+    abrirQuoted(t).replace(/\r?\n[ \t]/g, '').split(/BEGIN:VCARD/i).slice(1).forEach(card => {
       const pega = re => { const m = card.match(re); return m ? m[1].trim() : ''; };
       const nome = pega(/\nFN[^:\n]*:(.*)/i) || pega(/\nN[^:\n]*:(.*)/i).split(';').filter(Boolean).reverse().join(' ');
       const tels = [...card.matchAll(/\nTEL[^:\n]*:(.*)/gi)].map(m => m[1].trim());
       const tel = tels.find(x => soDig(x).replace(/^55/, '').length === 11) || tels[0] || '';
-      const bday = pega(/\nBDAY[^:\n]*:(.*)/i).replace(/^--/, '1900-').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+      const bday = pega(/\nBDAY[^:\n]*:(.*)/i).replace(/^--(\d{2})-?(\d{2}).*$/, '1900-$1-$2').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
       if (nome || tel) linhas.push([nome.replace(/\\,/g, ','), tel, bday, pega(/\nNOTE[^:\n]*:(.*)/i).replace(/\\n/g, ' ')]);
     });
     return linhas;

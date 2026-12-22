@@ -204,7 +204,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   };
 
   async function apiGet(params) {
-    const r = await fetch(LUMI_API + '?' + new URLSearchParams(params)).then(x => x.json());
+    let r;
+    try { r = await fetch(LUMI_API + '?' + new URLSearchParams(params)).then(x => x.json()); }
+    catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
     if (!r.ok) throw new Error(r.erro || 'Algo deu errado.');
     return r;
   }
@@ -322,7 +324,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       : w.length < 10 ? ['whats', 'Confira o WhatsApp com DDD.'] : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? ['email', 'Confira o e-mail.']
       : senha.length < 6 ? ['senha', 'A senha precisa ter pelo menos 6 letras ou números.'] : !$('aceite').checked ? ['aceite', 'Marque que você leu e aceita os termos.'] : null;
     if (falta) { er.textContent = falta[1]; $(falta[0]).focus(); return; }
-    if ($('cupom').value.trim() && (!D.cupom || D.cupom.codigo !== $('cupom').value.trim().toUpperCase())) await aplicarCupom(false);
+    const cup = $('cupom').value.trim().toUpperCase();
+    if (cup !== (D.cupom ? D.cupom.codigo : '')) {
+      // Digitou o cupom e não tocou em Aplicar (ou apagou): confere antes de criar a conta
+      const antes = D.plano + '|' + D.periodo;
+      await aplicarCupom(false);
+      if (cup && !D.cupom) { er.textContent = 'O cupom ' + cup + ' não foi aceito. Confira as letras ou apague o campo para continuar sem cupom.'; $('cupom').focus(); return; }
+      if (antes !== D.plano + '|' + D.periodo) { er.textContent = 'O cupom ' + D.cupom.codigo + ' mudou o plano para Ultimate mensal. Confira o resumo e toque de novo para criar a conta.'; return; }
+    }
     const bt = $('enviar'); bt.disabled = true; bt.textContent = 'Criando sua conta...';
     try {
       const r = await apiPost({ acao: 'cadastroPublico', nome_pessoa: nome, nome_studio: studio, whatsapp: w, email: email, cidade: $('cidade').value.trim(), senha: senha,

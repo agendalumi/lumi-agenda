@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – master.js                                   Beta · v3.1
+ * LUMI AGENDA – master.js                                   v3.4
  * Motor do painel master (só para você): entrar com a senha master,
  * ver números e alertas, cadastrar studios, dar baixa no Pix, cobrar
  * pelo WhatsApp, mudar plano/modelo/cor/status, gerar senha nova e
@@ -13,6 +13,8 @@
  * no mês seguinte do Ultimate mensal), com liga e desliga. Embaixo, todos
  * os studios em ordem alfabética: "Habilitar master" faz o próprio cupom
  * do studio (ex.: BELLA) valer como master, e "Fixar" deixa no alto.
+ * v3.4: Página de vendas. O link (com ou sem cupom) para divulgar, a
+ * mensagem pronta para o WhatsApp e quem começou a assinar por ela.
  * O visual fica no index.html desta mesma pasta.
  *
  * A linha LUMI_API precisa ser a MESMA URL que está no agenda.js e no painel.js.
@@ -30,7 +32,23 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   // ---------------------------------------------------------------
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const num = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+  // Entende números do sistema (1200.5) e o que a pessoa digita (1.200,50 · 1200,50 · 1.200 · R$ 120)
+  const num = v => {
+    let t = String(v == null ? '' : v).replace(/R\$|\s/g, '');
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    const n = Number(t);
+    return isFinite(n) ? n : 0;
+  };
+  // Celular antigo (iPhone até o iOS 15): ensina o retângulo de cantos redondos, usado nas artes
+  if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const k = Math.max(0, Math.min(Number(Array.isArray(r) ? r[0] : r) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+      this.moveTo(x + k, y); this.arcTo(x + w, y, x + w, y + h, k); this.arcTo(x + w, y + h, x, y + h, k);
+      this.arcTo(x, y + h, x, y, k); this.arcTo(x, y, x + w, y, k); this.closePath();
+      return this;
+    };
+  }
   const sim = v => v === true || ['sim', 'true', '1'].indexOf(String(v).toLowerCase()) >= 0;
   const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const soDig = v => String(v || '').replace(/\D/g, '');
@@ -126,7 +144,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   let TOKEN = guardaToken.ler('lumi_master_token');
   let LISTA = [];          // estabelecimentos vindos de masterListar
   let FILTRO = 'todos';
-  let MODO = localStorage.getItem('lumi_master_modo') === 'lista' ? 'lista' : 'blocos';   // ver os studios em blocos ou em lista
+  let MODO = 'blocos';     // ver os studios em blocos ou em lista
+  try { if (localStorage.getItem('lumi_master_modo') === 'lista') MODO = 'lista'; } catch (e) { /* navegador sem armazenamento */ }
   let ATUAL = null;        // studio aberto no detalhe
   let EDIT = {};           // campos em edição no detalhe
   let REGRAS_IND = { normal: { desconto: 0, texto: 'Sem desconto' }, especial: { desconto: 50, dias_teste: 30, texto: '30 dias grátis + 50% de desconto no mês seguinte, assinando o Ultimate mensal', sufixo: '' } };
@@ -199,7 +218,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   // ---------------------------------------------------------------
   // 4. Telas
   // ---------------------------------------------------------------
-  const TELAS = ['telaEntrar', 'telaInicio', 'telaNovo', 'telaCadastrado', 'telaStudio', 'telaIndicacoes', 'telaIndicador', 'telaCupons'];
+  const TELAS = ['telaEntrar', 'telaInicio', 'telaNovo', 'telaCadastrado', 'telaStudio', 'telaIndicacoes', 'telaIndicador', 'telaCupons', 'telaVendas'];
   function mostrar(id) {
     TELAS.forEach(t => { $(t).hidden = t !== id; });
     const logado = id !== 'telaEntrar';
@@ -209,6 +228,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     $('sNovo').classList.toggle('on', id === 'telaNovo' || id === 'telaCadastrado');
     $('sIndic').classList.toggle('on', id === 'telaIndicacoes' || id === 'telaIndicador');
     $('sCupons').classList.toggle('on', id === 'telaCupons');
+    $('sVendas').classList.toggle('on', id === 'telaVendas');
     window.scrollTo(0, 0);
   }
 
@@ -251,6 +271,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   $('btnIndicM').addEventListener('click', () => abrirIndicacoes());
   $('sCupons').addEventListener('click', () => abrirCupons());
   $('btnCuponsM').addEventListener('click', () => abrirCupons());
+  $('sVendas').addEventListener('click', () => abrirVendas());
+  $('btnVendasM').addEventListener('click', () => abrirVendas());
   document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => { mostrar('telaInicio'); desenharInicio(); }));
 
   // ---------------------------------------------------------------
@@ -391,7 +413,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
   $('modoVer').addEventListener('click', ev => {
     const b = ev.target.closest('[data-modo]'); if (!b) return;
-    MODO = b.dataset.modo; localStorage.setItem('lumi_master_modo', MODO); desenharLista();
+    MODO = b.dataset.modo; try { localStorage.setItem('lumi_master_modo', MODO); } catch (e) { /* tudo bem */ } desenharLista();
   });
 
   /** Os dois links do studio: o da dona (painel) e o das clientes (agendamento). */
@@ -415,8 +437,10 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     const p = e.pagamento || {};
     const oQue = nomePeriodo(e) ? 'do seu plano ' + nomePeriodo(e).toLowerCase() : 'da mensalidade';
     const msg = 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Tudo bem? Passando para lembrar ' + oQue + ' do Lumi Agenda (' + e.nome_studio + '): ' +
-      brl(p.valor) + ', com vencimento em ' + fmtDMA(p.proximo_vencimento) + '.\n\nChave Pix: ' + CHAVE_PIX +
-      '\n\nAssim que pagar, me manda o comprovante por aqui que eu já dou baixa.' +
+      brl(p.valor) + ', com vencimento em ' + fmtDMA(p.proximo_vencimento) + '.' +
+      // Enquanto você não colocar a sua chave lá no alto (CHAVE_PIX), a mensagem manda pagar pelo painel
+      (/^SUA-CHAVE/.test(CHAVE_PIX) || !CHAVE_PIX ? '\n\nVocê paga em 1 minuto pelo seu painel, no botão "Pagar agora": ' + String(e.link).split('/?')[0] + '/painel/'
+        : '\n\nChave Pix: ' + CHAVE_PIX + '\n\nAssim que pagar, me manda o comprovante por aqui que eu já dou baixa.') +
       (p.situacao === 'bloqueado' ? '\n\nSeu link de agendamento está pausado e volta na hora depois da baixa.' : '');
     return wa(e.telefone, msg);
   }
@@ -674,6 +698,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     carregando(true, 'Gerando senha…');
     try {
       const j = await api('masterResetarSenha', { id_estabelecimento: e.id_estabelecimento });
+      carregando(false);   // senão o aviso de "Gerando" fica por cima da senha nova
       const painel = String(e.link).split('/?')[0] + '/painel/';
       const msg = 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Sua senha nova do Lumi Agenda:\n\nUsuário: ' + j.usuario + '\nSenha provisória: ' + j.senha_provisoria + '\nPainel: ' + painel + '\n\nNo primeiro acesso, crie uma senha sua.';
       await perguntar('Senha nova: ' + j.senha_provisoria, 'Usuário: <b>' + esc(fone(j.usuario)) + '</b>. Envie para ela pelo WhatsApp.', 'Fechar',
@@ -1161,4 +1186,71 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     finally { carregando(false); }
   });
   $('cupBusca').addEventListener('input', () => { CUP_BUSCA = $('cupBusca').value; if (CUP) desenharStudiosCupom(); });
+
+  // ---------------------------------------------------------------
+  // 13. v3.4: Página de vendas
+  //  O link (com ou sem cupom) para divulgar, a mensagem pronta e quem
+  //  começou a assinar por ela: quem pagou e quem parou no meio.
+  // ---------------------------------------------------------------
+  let VD = null, VD_CUPOM = '', VD_FILTRO = 'todas', VD_TESTE = null;
+  async function abrirVendas(silencioso) {
+    mostrar('telaVendas');
+    if (!VD) $('vdLink').innerHTML = '<div class="empty">Carregando…</div>';
+    try { VD = await api('masterAssinaturas'); desenharVendas(); }
+    catch (e) { if (e.tipo !== 'sessao' && !silencioso) toast(e.message, 5000); }
+  }
+  const linkVd = () => VD.link + (VD_CUPOM ? '?c=' + encodeURIComponent(VD_CUPOM) : '');
+  function textoVd() {
+    const c = (VD.cupons || []).find(x => x.codigo === VD_CUPOM);
+    return 'Oi! Conheça o Lumi Agenda, a agenda online para studios de cílios e sobrancelha. 💛\n\nSuas clientes marcam sozinhas pelo link, o sinal cai no Pix e a confirmação é automática.' +
+      (c ? '\n\nCom o cupom ' + c.codigo + ': ' + c.texto + '.' : '') + '\n\nVeja tudo e assine por aqui:\n' + linkVd();
+  }
+  function desenharVendas() {
+    const linha = (ok, t) => '<div class="' + (ok ? '' : 'nao') + '"><i>' + (ok ? '✓' : '!') + '</i><span>' + t + '</span></div>';
+    $('vdLink').innerHTML = '<h3 style="font-size:18px">Seu link para divulgar</h3><p class="hint" style="margin:4px 0 0">Coloque na bio do Instagram, nos stories e nas mensagens. A pessoa conhece o sistema, escolhe o plano, paga e já recebe o login.</p>' +
+      '<div class="vd-link">' + esc(linkVd().replace(/^https:\/\//, '')) + '</div>' +
+      ((VD.cupons || []).length ? '<div class="campo" style="margin-bottom:14px"><span>Link já com cupom?</span><div class="opts">' + [{ codigo: '', texto: '' }].concat(VD.cupons).map(c =>
+        '<button type="button" class="opt' + (c.codigo === VD_CUPOM ? ' on' : '') + '" data-vcupom="' + esc(c.codigo) + '">' + (c.codigo ? esc(c.codigo) + '<small>' + esc(c.curto) + '</small>' : 'Sem cupom<small>preço normal</small>') + '</button>').join('') + '</div></div>' : '') +
+      '<div class="vd-acts"><button class="go" type="button" data-vcopiar>Copiar link</button><button class="btn wa" type="button" data-vwhats>Enviar no WhatsApp</button><a class="btn" href="' + esc(linkVd()) + '" target="_blank" rel="noopener">Ver a página</a></div>' +
+      '<div class="vd-st">' + linha(VD.pagamento_ligado, VD.pagamento_ligado ? 'Pix ligado: o pagamento cai na sua conta e o login sai na hora.' : 'Pagamento desligado. Na planilha: menu Lumi Agenda &gt; Mercado Pago: receber assinaturas e mensalidades (chaves).') +
+        (VD.pagamento_ligado ? linha(VD.cartao_ligado, VD.cartao_ligado ? 'Cartão ligado: digitado dentro do Lumi, sempre à vista.' : 'Cartão abre na página do Mercado Pago. Para ser dentro do Lumi, cole também a Public Key no mesmo menu da planilha.') : '') + '</div>' +
+      // Teste de verdade: cupom sorteado que vence hoje e deixa o Standard em R$ 1
+      (!VD.pagamento_ligado ? '' : '<div class="vd-teste">' + (VD_TESTE ?
+        '<b>Link de teste pronto. Vale só hoje.</b><p>Abra numa janela anônima e assine o ' + esc(VD_TESTE.plano) + ' por ' + brl(VD_TESTE.valor) + '. Pague com o app de outro banco e use um e-mail diferente do da sua conta do Mercado Pago.</p>' +
+        '<div class="vd-link">' + esc(VD_TESTE.link.replace(/^https:\/\//, '')) + '</div><button class="btn" type="button" data-vcopiarteste>Copiar link de teste</button>'
+        : '<b>Antes de divulgar, faça uma assinatura de verdade</b><p>O link de teste deixa o plano em R$ 1,00 e para de funcionar hoje à meia-noite.</p><button class="btn" type="button" data-vteste>Testar com R$ 1</button>') + '</div>');
+    const l = VD.assinaturas || [], pagas = l.filter(a => a.situacao === 'paga'), abertas = l.filter(a => a.situacao !== 'paga');
+    $('vdFiltros').innerHTML = [['todas', 'Todas', l.length], ['paga', 'Pagaram', pagas.length], ['aberta', 'Não terminaram', abertas.length]].map(f =>
+      '<button type="button" class="chip' + (VD_FILTRO === f[0] ? ' on' : '') + '" data-vfiltro="' + f[0] + '">' + f[1] + ' (' + f[2] + ')</button>').join('');
+    const ver = VD_FILTRO === 'paga' ? pagas : VD_FILTRO === 'aberta' ? abertas : l;
+    $('vdLista').innerHTML = ver.length ? ver.map(a => {
+      const paga = a.situacao === 'paga', quando = String(paga ? a.pago_em : a.criado_em), per = PERIODOS[a.periodo];
+      const msg = paga ? 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Seja bem-vinda! 💛 Conseguiu entrar no painel?'
+        : 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Vi que você começou a assinar e não terminou. Posso te ajudar? 💛';
+      return '<div class="cup-st"><div class="grow"><b>' + esc(a.nome_studio) + '</b><small>' + esc(a.nome_pessoa) + ' · ' + esc(NOMES_PLANOS[a.plano] || a.plano) + (per && a.periodo !== 'mensal' ? ' ' + esc(per.nome.toLowerCase()) : '') + ' · ' + brl(a.valor) + (a.cupom ? ' · ' + esc(a.cupom) : '') + '</small>' +
+        '<small>' + (paga ? '<span class="tag g">Pagou' + (a.forma ? ' · ' + esc(a.forma) : '') + '</span> ' : '<span class="tag y">Não terminou</span> ') + esc(fmtDMA(quando.slice(0, 10))) + ' às ' + esc(quando.slice(11, 16)) + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</small></div>' +
+        '<div class="cup-acts"><a class="btn" href="' + esc(wa(a.whatsapp, msg)) + '" target="_blank" rel="noopener">WhatsApp</a>' + (paga ? '<button class="btn" type="button" data-reenviar="' + esc(a.id_assinatura) + '">Reenviar acesso</button>' : '') + '</div></div>';
+    }).join('') : '<div class="empty">' + (l.length ? 'Ninguém neste filtro.' : 'Ninguém ainda. Divulgue o link acima e quem começar a assinar aparece aqui.') + '</div>';
+  }
+  $('telaVendas').addEventListener('click', async ev => {
+    const b = ev.target.closest('button'); if (!b || !VD) return;
+    if ('vcupom' in b.dataset) { VD_CUPOM = b.dataset.vcupom; return desenharVendas(); }
+    if (b.dataset.vfiltro) { VD_FILTRO = b.dataset.vfiltro; return desenharVendas(); }
+    if ('vcopiar' in b.dataset) return copiar(linkVd());
+    if ('vcopiarteste' in b.dataset) return copiar(VD_TESTE.link);
+    if ('vteste' in b.dataset) {
+      carregando(true, 'Preparando…');
+      try { VD_TESTE = await api('masterTestarAssinatura'); desenharVendas(); }
+      catch (e) { if (e.tipo !== 'sessao') toast(e.message, 5000); }
+      finally { carregando(false); }
+      return;
+    }
+    if ('vwhats' in b.dataset) return void window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(textoVd()), '_blank', 'noopener');
+    if (b.dataset.reenviar) {
+      carregando(true, 'Enviando…');
+      try { const r = await api('masterReenviarAcesso', { id_assinatura: b.dataset.reenviar }); toast(r.mensagem, 4000); }
+      catch (e) { if (e.tipo !== 'sessao') toast(e.message, 5000); }
+      finally { carregando(false); }
+    }
+  });
 })();
