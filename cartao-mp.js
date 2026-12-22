@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – cartao-mp.js                                   v3.4
+ * LUMI AGENDA – cartao-mp.js                                   v3.5
  * Cartão de crédito digitado DENTRO do Lumi, sempre à vista (1x).
  * Usado pela página de vendas (assinar/) e pelo painel (mensalidade).
  *
@@ -33,6 +33,7 @@ window.LumiCartao = (function () {
     + '.lc-espera{text-align:center;padding:26px 10px}.lc-espera b{display:block;font-size:17px;margin:14px 0 6px}.lc-espera p{margin:0;font-size:14px;line-height:1.5;opacity:.8}.lc-espera .lc-roda{width:34px;height:34px;border-width:3px;display:inline-block}'
     + '.lc-banco{margin:0 0 10px;font-size:14px;line-height:1.5}.lc iframe.lc-3ds{display:block;width:100%;height:440px;border:0;border-radius:14px;background:#fff}'
     + '.lc-so{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12.5px;opacity:.7;text-align:center}'
+    + '.lc-tipo{margin:0 0 14px;padding:11px 14px;border-radius:12px;font-size:14px;line-height:1.45;background:light-dark(#f4efe6,#2a2632)}.lc-tipo b{font-weight:700}'
     + '@media (prefers-reduced-motion:reduce){.lc-roda{animation-duration:2.4s}}';
 
   function carregarSdk() {
@@ -55,7 +56,7 @@ window.LumiCartao = (function () {
     if (!document.getElementById('lcCss')) { const c = document.createElement('style'); c.id = 'lcCss'; c.textContent = CSS; document.head.appendChild(c); }
     const id = 'lcForm' + (++n);
     let brick = null, vivo = true, timer = 0, ouvindo = null;
-    op.el.innerHTML = '<div class="lc"><div class="lc-carga" role="status"><span class="lc-roda" aria-hidden="true"></span>Abrindo o formulário do cartão...</div><div id="' + id + '"></div><p class="lc-msg" role="alert"></p>'
+    op.el.innerHTML = '<div class="lc"><p class="lc-tipo"><b>Só cartão de crédito, à vista.</b> Débito não passa aqui. Para pagar com o saldo da conta, use o Pix.</p><div class="lc-carga" role="status"><span class="lc-roda" aria-hidden="true"></span>Abrindo o formulário do cartão de crédito...</div><div id="' + id + '"></div><p class="lc-msg" role="alert"></p>'
       + '<p class="lc-so">Dados protegidos pelo Mercado Pago. O Lumi não guarda o seu cartão.</p></div>';
     const caixa = op.el.querySelector('.lc'), carga = caixa.querySelector('.lc-carga'), msg = caixa.querySelector('.lc-msg'), form = document.getElementById(id);
     const ocupado = sim => { if (vivo && op.ocupado) op.ocupado(sim); };

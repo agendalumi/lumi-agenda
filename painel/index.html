@@ -62,6 +62,20 @@ ol.inst{margin:12px 0 4px;padding:0;list-style:none;counter-reset:p;display:grid
 ol.inst li{counter-increment:p;display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;font-size:15.5px;line-height:1.45}
 ol.inst li::before{content:counter(p);width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;font-weight:600;font-size:14px}
 .ii{width:20px;height:20px;vertical-align:-4px;color:#0a84ff}
+/* v3.5: tutorial do iPhone com fotos que passam para o lado */
+.tut{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:12px 0 0;border-radius:20px;outline-offset:2px}
+.tut::-webkit-scrollbar{display:none}
+.tut figure{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;margin:0;display:grid;gap:12px;align-content:start}
+.tut img{display:block;width:auto;height:auto;max-width:100%;max-height:clamp(170px,calc(92vh - 390px),400px);max-height:clamp(170px,calc(92dvh - 390px),400px);margin:0 auto;border-radius:20px}
+.tut figcaption{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;font-size:16px;line-height:1.4;min-height:68px;padding:0 2px}
+.tut figcaption b{font-weight:600}.tut small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
+.tut-n{width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--onbrand);display:grid;place-items:center;font-weight:600;font-size:14px}
+.tut-pts{display:flex;justify-content:center;gap:7px;margin:9px 0 0}
+.tut-pts i{width:7px;height:7px;border-radius:9px;background:var(--line);transition:width .2s,background .2s}.tut-pts i.on{width:20px;background:var(--brand)}
+.tut-troca{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;font-size:13.5px;color:var(--mute)}
+.tut-troca button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0}
+.tut-troca button.on{border-color:var(--brand);background:var(--soft)}.tut-troca .ii{vertical-align:0}
+.tut-nav{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:4px;padding:8px 0 4px;position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));background:var(--card)}
 .story-prev{display:grid;place-items:center;background:var(--off);border-radius:18px;padding:14px;margin-top:4px}
 .story-prev img{width:min(240px,62vw);aspect-ratio:9/16;border-radius:14px;box-shadow:0 10px 30px #0003}
 #btStory{width:100%;margin-top:10px}
@@ -204,6 +218,7 @@ textarea.inp{height:auto;min-height:120px;padding:12px 14px;line-height:1.5;resi
 .res div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;font-size:15px}
 .res span{color:var(--mute)}
 .res b{text-align:right;font-weight:600}
+.res.tp b{flex:none;max-width:62%}
 
 
 /* ---------- Estrutura do painel ---------- */
@@ -663,6 +678,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .cpg-seg button i{display:none;font-style:normal;font-size:11px}
 .cpg-seg button.on{background:linear-gradient(180deg,#f6d57a,#e9b949);color:#1d1b22;font-weight:700;box-shadow:0 3px 10px #0007,0 0 0 1px #fff1c955 inset}
 .cpg-seg button.on i{display:inline}
+@media(max-width:350px){.cpg-seg button.on i{display:none}}
 .cpg-nm{font:700 22px Outfit,sans-serif;background:linear-gradient(90deg,#fff1c9,#f1c75e);-webkit-background-clip:text;background-clip:text;color:transparent}
 .cpg-nm span{font:500 14px Inter,sans-serif;color:#cfc7b6;-webkit-text-fill-color:#cfc7b6}
 .cpg-pr{font-family:Outfit,sans-serif;display:flex;align-items:baseline;gap:5px;margin-top:6px}
@@ -941,12 +957,12 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 <footer><i></i>Feito com <b>Lumi Agenda</b></footer>
 
 <script src="../anamnese/fichas.js?v=beta6"></script>
-<script src="../cartao-mp.js?v=1"></script>
+<script src="../cartao-mp.js?v=2"></script>
 <script src="qrcode.js?v=1"></script>
 <script src="artes.js?v=2"></script>
 <script src="artes-midias.js?v=2"></script>
 <script src="servicos-ia.js?v=1"></script>
-<script src="painel.js?v=44"></script>
+<script src="painel.js?v=45"></script>
 <script src="calculadora.js?v=2"></script>
 </body>
 </html>

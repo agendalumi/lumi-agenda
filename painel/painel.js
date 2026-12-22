@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – painel.js (versão v3.4d, 22/12/2026)
+ * LUMI AGENDA – painel.js (versão v3.5, 22/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
@@ -1259,7 +1259,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('wCaixa').innerHTML = '<div class="wq"><h2>Sua agenda está no ar! 🎉</h2><p class="hint">Mande este link para as suas clientes e coloque na bio do Instagram.</p>' + htmlLink() +
       '<button class="go" id="wPainel" style="margin-top:14px">Ir para o painel</button></div>';
     ligarLink($('wCaixa'));
-    $('wPainel').onclick = abrirApp;
+    $('wPainel').onclick = () => { PU.visto = false; abrirApp(); };   // v3.5: depois das perguntas, abre sempre no Começar
   }
 
   // ---------------------------------------------------------------
@@ -1352,7 +1352,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const p = P.pagamento || {}, e = ME.estabelecimento;
     let h = '';
     if (p.aviso) h += '<div class="aviso' + (p.situacao === 'bloqueado' || p.situacao === 'atrasado' ? ' r' : '') + '"><div>' + esc(p.aviso) + (p.valor ? ' Valor: ' + brl(p.valor) + '.' : '') +
-      (podePagarOnline() ? ' <button type="button" class="lnk" id="avPagar" style="min-height:auto;padding:0;color:inherit;font-weight:700">Pagar agora (Pix ou cartão)</button>' : '') + '</div></div>';
+      (podePagarOnline() ? ' <button type="button" class="lnk" id="avPagar" style="min-height:auto;padding:0;color:inherit;font-weight:700">Pagar agora (Pix ou cartão de crédito)</button>' : '') + '</div></div>';
     else if (planoME().em_teste && p.proximo_vencimento > e.fim_teste) h += '';   // já pagou: não fala mais em teste
     else if (planoME().em_teste) h += '<div class="aviso g">Teste grátis do plano Ultimate até ' + fmtDMA(e.fim_teste) + '.' +
       (planoME().contratado && planoME().contratado !== 'completo' ? ' Depois, seu plano é o ' + nomePlano(planoME().contratado) + '.' : '') + '</div>';
@@ -1651,7 +1651,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       (pl.em_teste ? '<span>Teste grátis do Ultimate até ' + fmtDMA(e.fim_teste) + '</span>' : !ME.plano && e.status === 'teste' && e.fim_teste ? '<span>Teste grátis até ' + fmtDMA(e.fim_teste) + '</span>' : '') +
       (uso ? '<span>Este mês: ' + uso.agendamentos_mes + ' de ' + uso.limite_agendamentos + ' agendamentos pelo link</span>' : '') +
       (p.proximo_vencimento ? '<span>Próximo vencimento: ' + fmtDMA(p.proximo_vencimento) + (sit ? ' · ' + sit : '') + '</span>' : '') +
-      (podePagarOnline() ? '<button class="go" id="plPagar" style="margin-top:12px">Pagar mensalidade' + (p.valor ? ' de ' + brl(p.valor) : '') + ' (Pix ou cartão)</button>' : '') +
+      (podePagarOnline() ? '<button class="go" id="plPagar" style="margin-top:12px">Pagar mensalidade' + (p.valor ? ' de ' + brl(p.valor) : '') + ' (Pix ou cartão de crédito)</button>' : '') +
       htmlPlanos(contratado);
     if ($('plPagar')) $('plPagar').onclick = () => abrirConfirmarPagamento();
     desenharIndicacaoDona();
@@ -1670,6 +1670,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     carregando(false);
     TOKEN = ''; ME = null; limparCache(); LOCAL.apagar();
     P.tab = 'hoje'; P.dia = hoje(); P.semana = segundaDe(hoje());
+    PU.visto = false; PU.atual = '';   // v3.5: quem entrar depois começa do Começar, se ainda não terminou
     guardaToken.apagar('lumi_token');
     $('tNome').textContent = 'Lumi Agenda'; $('tSub').textContent = 'Painel do studio'; $('mono').textContent = 'L';
     $('sNome').textContent = 'Seu studio'; $('sMono').textContent = 'L';
@@ -2568,26 +2569,35 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   const puTerminado = () => !!estadoPU().fim;
 
+  // v3.5: o que ela já respondeu nas primeiras perguntas (agenda, cor e sinal) já entra como feito.
+  // Só aparece aqui o que falta: instalar o app, avisos, fotos do site e divulgar o link.
   function passosPU() {
-    const c = ME.config, s = estadoPU(), feito = id => s.feitos.indexOf(id) >= 0;
+    const c = ME.config, s = estadoPU(), feito = id => s.feitos.indexOf(id) >= 0, respondeu = sim(c.configurado);
     const L = [
       { id: 'agenda', titulo: 'Sua agenda', texto: 'Dias, horários, serviços e regras. Confira se está tudo do jeito que você atende.', botao: 'Revisar minha agenda',
-        ok: () => sim(c.configurado) && feito('agenda'), ir: () => { marcarPU('agenda'); abrirAssistente('tudo', false); } },
-      temSite()
-        ? { id: 'visual', titulo: 'Seu site', texto: 'Escolha o modelo, coloque sua foto e as fotos dos seus trabalhos. É o que a cliente vê ao abrir o seu link.', botao: 'Abrir Meu site',
-          ok: () => temModelo() && !!c.foto_profissional, ir: () => desenharMeuSite() }
-        : { id: 'visual', titulo: 'Cor da sua página', texto: 'Escolha a cor da sua página de agendamento. Dá para trocar quando quiser.', botao: 'Escolher a cor',
-          ok: () => feito('visual'), ir: () => { marcarPU('visual'); abrirAssistente('visual', false); } },
-      { id: 'instalar', titulo: 'Instale o app', texto: 'Deixe o painel na tela inicial, como um aplicativo. Abre mais rápido e, no iPhone, é o que permite receber avisos.', botao: 'Ver como instalar',
-        ok: () => instalado() || feito('instalar'), ir: () => abrirInstalacao() }
+        ok: () => respondeu, ir: () => abrirAssistente('tudo', false) }
     ];
+    if (!temSite()) L.push({ id: 'visual', titulo: 'Cor da sua página', texto: 'Escolha a cor da sua página de agendamento. Dá para trocar quando quiser.', botao: 'Escolher a cor',
+      ok: () => respondeu || feito('visual'), ir: () => { marcarPU('visual'); abrirAssistente('visual', false); } });
+    if (pode('sinal_pix')) L.push({ id: 'sinal', titulo: 'Sinal para garantir o horário', texto: 'Opcional. Peça um sinal no Pix' + (mpLiberado() ? ' ou pelo Mercado Pago' : '') + ' para diminuir as faltas. O valor é descontado no dia.', botao: 'Configurar o sinal',
+      ok: () => respondeu || feito('sinal'), ir: () => { marcarPU('sinal'); abrirAssistente('sinal', false); } });
+    L.push({ id: 'instalar', titulo: 'Instale o app', texto: 'Deixe o painel na tela inicial, como um aplicativo. Abre mais rápido e, no iPhone, é o que permite receber avisos.', botao: 'Ver como instalar',
+      ok: () => instalado() || feito('instalar'), ir: () => abrirInstalacao() });
     if (avisosDisponiveis() && pode('avisos')) L.push({ id: 'avisos', titulo: 'Aviso de novo agendamento', texto: 'Receba um aviso no celular na hora em que uma cliente agendar, remarcar ou cancelar.', botao: 'Ligar avisos',
       ok: () => avisosLigadosAqui() || feito('avisos'), ir: () => ligarAvisos() });
-    if (pode('sinal_pix')) L.push({ id: 'sinal', titulo: 'Sinal para garantir o horário', texto: 'Opcional. Peça um sinal no Pix' + (mpLiberado() ? ' ou pelo Mercado Pago' : '') + ' para diminuir as faltas. O valor é descontado no dia.', botao: 'Configurar o sinal',
-      ok: () => sim(c.sinal_ligado) || feito('sinal'), ir: () => { marcarPU('sinal'); abrirAssistente('sinal', false); } });
+    if (temSite()) L.push(temModelo()
+      ? { id: 'visual', titulo: 'Fotos do seu site', texto: 'O modelo e a cor você já escolheu. Agora coloque a sua foto e as fotos dos seus trabalhos.', botao: 'Colocar as fotos',
+        ok: () => !!c.foto_profissional, ir: () => { desenharMeuSite(); irParaFotosDoSite(); } }
+      : { id: 'visual', titulo: 'Seu site', texto: 'Escolha o modelo, coloque sua foto e as fotos dos seus trabalhos. É o que a cliente vê ao abrir o seu link.', botao: 'Abrir Meu site',
+        ok: () => false, ir: () => desenharMeuSite() });
     L.push({ id: 'divulgar', titulo: 'Divulgue seu link', texto: 'Coloque o link na bio do Instagram e mande para as clientes. Se quiser, crie uma arte de story com os seus horários livres.', botao: 'Compartilhar meu link',
       ok: () => feito('divulgar'), ir: () => compartilharLink(), extra: pode('story') ? ['Criar arte para o story', () => abrirStory()] : null });
     return L;
+  }
+  /** Meu site aberto pelo Começar: já mostra a parte das fotos (o modelo e a cor ficam logo acima). */
+  function irParaFotosDoSite() {
+    const f = $('msFoto'), sec = f && f.closest('.ms-sec'), el = $('sheetIn');
+    if (sec) el.scrollTop += sec.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
   }
 
   async function compartilharLink() {
@@ -2653,12 +2663,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const u = navigator.userAgent;
     if (ehIOS()) {
       if (/Instagram|FBAN|FBAV|Line\//.test(u)) return { titulo: 'Abra no Safari primeiro', copiar: true, passos: ['Toque nos três pontinhos (•••) no canto de cima.', 'Toque em "Abrir no navegador externo" ou copie o link abaixo e cole no Safari.', 'No Safari, siga os passos de instalação que vão aparecer aqui.'] };
-      const outro = /CriOS|FxiOS|EdgiOS/.test(u);
+      if (/CriOS/.test(u)) return { fotos: 'chrome' };
+      if (marcaDispositivo() === 'iPhone' && !/FxiOS|EdgiOS|OPT\/|OPiOS/.test(u)) return { fotos: versaoSafari() };
+      const outro = /FxiOS|EdgiOS|OPT\/|OPiOS/.test(u);
       return { titulo: 'Instalar no ' + marcaDispositivo(), passos: [
-        outro ? 'Toque no botão Compartilhar ' + ICO_COMP + ' ao lado do endereço, no alto da tela. (Se não achar, abra este link no Safari.)'
-          : 'Toque no botão Compartilhar ' + ICO_COMP + ' na barra de baixo. Se aparecer só "•••", toque nele e depois em Compartilhar.',
-        'Role a lista para cima e toque em "Adicionar à Tela de Início" ' + ICO_MAIS + '.',
-        'Deixe ligado "Abrir como App da Web" (se aparecer) e toque em "Adicionar".',
+        outro ? 'Abra o menu do navegador e toque em Compartilhar ' + ICO_COMP + '. (Se não achar, abra este link no Safari.)'
+          : 'Toque no botão Compartilhar ' + ICO_COMP + ', no alto da tela, perto do endereço.',
+        'Toque em "Ver Mais" (ou role a lista para cima) e depois em "Adicionar à Tela de Início" ' + ICO_MAIS + '.',
+        'Deixe ligado "Abrir como app web" (se aparecer) e toque em "Adicionar".',
         'Pronto! Abra sempre pelo ícone "Lumi Painel" na tela inicial.'], copiar: outro };
     }
     if (/Android/.test(u)) {
@@ -2668,6 +2680,59 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (/Safari/.test(u) && !/Chrome|Edg/.test(u)) return { titulo: 'Instalar no Mac', passos: ['No menu do Safari, clique em Arquivo.', 'Clique em "Adicionar ao Dock".', 'O Lumi Painel fica no Dock, como um aplicativo.'] };
     return { titulo: 'Instalar no computador', passos: ['Na barra de endereço, clique no ícone de instalar (um monitor com uma seta), no canto direito.', 'Ou abra o menu ⋮ do navegador e procure "Instalar Lumi Painel" (às vezes em "Transmitir, salvar e compartilhar").', 'Clique em "Instalar". O painel abre numa janela própria.'] };
   }
+  // v3.5: tutorial do iPhone com uma foto por passo, de passar para o lado (fotos em painel/tutorial/).
+  // Trocou alguma foto? Mantenha o mesmo nome e aumente o número de FOTOS_V.
+  const FOTOS_V = '1';
+  const ICO_LINHAS = '<svg class="ii" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="três linhas"><path d="M4 7h16M4 12h16M4 17h10"/></svg>';
+  const ICO_PONTOS = '<svg class="ii" viewBox="0 0 24 24" fill="currentColor" aria-label="três pontinhos"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  const TUT_FIM = [
+    ['ver-mais', 'Toque em <b>Ver Mais</b>', 'Não apareceu? Role a lista para cima.'],
+    ['tela-de-inicio', 'Toque em <b>Adicionar à Tela de Início</b>', ''],
+    ['adicionar', 'Deixe <b>Abrir como app web</b> ligado e toque em <b>Adicionar</b>', ''],
+    ['pronto', 'Pronto! Abra sempre pelo ícone <b>Lumi Painel</b>', 'Se pedir, entre com o mesmo login e senha.']];
+  // Cada versão do Safari tem o primeiro botão num lugar. A partir da segunda foto, quase tudo é igual.
+  const TUTORIAL = {
+    27: { nome: 'três linhas', ico: ICO_LINHAS, passos: [['safari-linhas', 'Toque nas <b>três linhas</b> ' + ICO_LINHAS + ' ao lado do endereço', 'A barra encolheu? Toque no endereço primeiro.'], ['compartilhar', 'Toque em <b>Compartilhar</b> ' + ICO_COMP, '']].concat(TUT_FIM) },
+    26: { nome: 'três pontinhos', ico: ICO_PONTOS, passos: [['safari-pontos', 'Toque nos <b>três pontinhos</b> ' + ICO_PONTOS + ' ao lado do endereço', 'A barra encolheu? Toque no endereço primeiro.'], ['compartilhar', 'Toque em <b>Compartilhar</b> ' + ICO_COMP, '']].concat(TUT_FIM) },
+    18: { nome: 'compartilhar', ico: ICO_COMP, passos: [['safari-compartilhar', 'Toque em <b>Compartilhar</b> ' + ICO_COMP + ' na barra de baixo', 'A barra sumiu? Role a página um pouco para cima.']].concat([['tela-de-inicio', 'Role a lista e toque em <b>Adicionar à Tela de Início</b>', 'Se aparecer <b>Ver Mais</b>, toque nele antes.']], TUT_FIM.slice(2)) },
+    chrome: { passos: [['chrome', 'No Chrome, toque em <b>Compartilhar</b> ' + ICO_COMP + ' ao lado do endereço', '']].concat(TUT_FIM) }
+  };
+  // O número do iOS vem parado em 18 no navegador; o que diz a versão certa é o "Version/" do Safari
+  const versaoSafari = () => { const m = /Version\/(\d+)/.exec(navigator.userAgent), v = m ? +m[1] : 27; return v >= 27 ? '27' : v === 26 ? '26' : '18'; };
+  function abrirTutorialIPhone(v) {
+    const t = TUTORIAL[v] || TUTORIAL[27], n = t.passos.length, aqui = ehIOS();
+    abrirSheet('<h3>Instalar no iPhone</h3><p class="hint">' + (aqui ? 'Passe as fotos para o lado e faça junto.' : 'Abra este painel no Safari do iPhone e siga as fotos.') + '</p>' +
+      '<div class="tut" id="tut" tabindex="0" role="group" aria-label="Passo a passo com fotos">' + t.passos.map((p, i) => '<figure><img src="tutorial/' + p[0] + '.png?v=' + FOTOS_V + '" width="900" height="960" alt=""' + (i > 1 ? ' loading="lazy"' : '') + '>' +
+        '<figcaption><span class="tut-n">' + (i + 1) + '</span><span>' + p[1] + (p[2] ? '<small>' + p[2] + '</small>' : '') + '</span></figcaption></figure>').join('') + '</div>' +
+      '<div class="tut-pts" aria-hidden="true">' + t.passos.map(() => '<i></i>').join('') + '</div>' +
+      (v === 'chrome' ? '' : '<p class="tut-troca"><span>Seu botão é outro?</span>' + ['27', '26', '18'].map(k => '<button type="button" data-tut="' + k + '" class="' + (k === String(v) ? 'on' : '') + '" aria-pressed="' + (k === String(v)) + '" aria-label="' + TUTORIAL[k].nome + '">' + TUTORIAL[k].ico + '</button>').join('') + '</p>') +
+      '<div class="tut-nav"><button type="button" class="btn" data-ant>Voltar</button><button type="button" class="go" data-prox>Próximo</button></div>' +
+      (aqui ? '' : '<div class="acts" style="margin-top:4px"><button class="lnk" data-copiar-painel>Copiar o link do painel</button></div>'));
+    const el = $('sheetIn'), tr = $('tut'), pts = [...el.querySelectorAll('.tut-pts i')], ant = el.querySelector('[data-ant]'), prox = el.querySelector('[data-prox]');
+    let i = 0;
+    const pinta = () => {
+      pts.forEach((x, k) => x.classList.toggle('on', k === i));
+      ant.textContent = i ? 'Voltar' : 'Fechar';
+      prox.textContent = i === n - 1 ? (aqui ? 'Já instalei' : 'Entendi') : 'Próximo';
+      const q = el.querySelector('.tut-troca'); if (q) q.style.visibility = i ? 'hidden' : 'visible';   // só no primeiro passo as telas mudam
+    };
+    const vai = k => { i = Math.max(0, Math.min(n - 1, k)); tr.scrollTo({ left: i * tr.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); pinta(); };
+    let espera = 0;
+    tr.addEventListener('scroll', () => { clearTimeout(espera); espera = setTimeout(() => { const k = Math.round(tr.scrollLeft / (tr.clientWidth || 1)); if (k !== i) { i = k; pinta(); } }, 60); }, { passive: true });
+    tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); vai(i + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); vai(i - 1); } });
+    ant.onclick = () => i ? vai(i - 1) : fecharSheet();
+    prox.onclick = () => { if (i < n - 1) { vai(i + 1); return; } fecharSheet(); if (aqui) marcarPU('instalar'); };
+    el.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => { if (b.dataset.tut !== String(v)) abrirTutorialIPhone(b.dataset.tut); });
+    ligarCopiarPainel(el);
+    pinta();
+  }
+  function ligarCopiarPainel(el) {
+    const b = el.querySelector('[data-copiar-painel]'); if (!b) return;
+    b.onclick = async () => {
+      const l = location.origin + location.pathname;
+      try { await navigator.clipboard.writeText(l); toast('Link copiado! Cole no Safari.'); } catch (e) { prompt('Copie o link:', l); }
+    };
+  }
   function abrirInstalacao() {
     if (instalado()) {
       marcarPU('instalar');
@@ -2675,20 +2740,19 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       return;
     }
     const x = passosInstalar();
+    if (x.fotos) return abrirTutorialIPhone(x.fotos);
     abrirSheet('<h3>' + esc(x.titulo) + '</h3><p class="hint">Leva menos de um minuto.</p>' +
       (pedidoInstalar ? '<button class="go" data-instalar style="margin:12px 0 6px">Instalar agora</button><p class="hint" style="font-size:13px">Se o botão não funcionar, siga os passos:</p>' : '') +
       '<ol class="inst">' + x.passos.map(p => '<li><span>' + p + '</span></li>').join('') + '</ol>' +
       (x.copiar ? '<button class="btn" data-copiar-painel style="width:100%;margin-top:10px">Copiar o link do painel</button>' : '') +
-      '<div class="acts"><button class="' + (pedidoInstalar ? 'btn' : 'go') + '" data-ja>Já instalei</button><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts"><button class="' + (pedidoInstalar ? 'btn' : 'go') + '" data-ja>Já instalei</button>' + (ehIOS() ? '' : '<button class="btn" data-iphone>Ver como instalar no iPhone</button>') + '<button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
+    if (el.querySelector('[data-iphone]')) el.querySelector('[data-iphone]').onclick = () => abrirTutorialIPhone('27');
     if (el.querySelector('[data-instalar]')) el.querySelector('[data-instalar]').onclick = async () => {
       const p = pedidoInstalar; pedidoInstalar = null;
       try { p.prompt(); const r = await p.userChoice; if (r && r.outcome === 'accepted') { fecharSheet(); marcarPU('instalar'); toast('App instalado! Abra pelo ícone Lumi Painel.'); } } catch (e) { /* segue os passos */ }
     };
-    if (el.querySelector('[data-copiar-painel]')) el.querySelector('[data-copiar-painel]').onclick = async () => {
-      const l = location.origin + location.pathname;
-      try { await navigator.clipboard.writeText(l); toast('Link copiado! Cole no Safari.'); } catch (e) { prompt('Copie o link:', l); }
-    };
+    ligarCopiarPainel(el);
     el.querySelector('[data-ja]').onclick = () => { fecharSheet(); marcarPU('instalar'); };
   }
 
@@ -3080,12 +3144,25 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (!w) return '';
     return wa(w, 'Oi! Sou do ' + ME.estabelecimento.nome_studio + ' e quero mudar para o plano ' + nomePlano(p) + ' do Lumi Agenda.');
   }
+  /** v3.5: dá para mudar para este plano aqui mesmo, pagando só a diferença? (plano menor continua pelo WhatsApp) */
+  const ORDEM_PLANO = ['free', 'basico', 'completo'];
+  function podeTrocar(p) {
+    const pl = planoME(), atual = pl.contratado || (ME.estabelecimento || {}).plano;
+    return !!pl.troca_online && ORDEM_PLANO.indexOf(p) > ORDEM_PLANO.indexOf(atual);
+  }
+  /** Botão "Quero o plano X": abre o pagamento no painel ou, se não der, o WhatsApp como antes. */
+  function botaoPlano(p, texto, estilo) {
+    const st = estilo ? ' style="' + estilo + '"' : '', l = linkMudarPlano(p);
+    if (podeTrocar(p)) return '<button type="button" class="lnk" data-trocar-plano="' + p + '"' + st + '>' + esc(texto) + '</button>';
+    return l ? '<a class="lnk" href="' + esc(l) + '" target="_blank" rel="noopener"' + st + '>' + esc(texto) + '</a>' : '';
+  }
+  document.addEventListener('click', ev => { const b = ev.target.closest('[data-trocar-plano]'); if (b) { ev.preventDefault(); abrirTrocaPlano(b.dataset.trocarPlano); } });
   /** Explicação curta do cadeado (no lugar do recurso, nunca por cima da tela). */
   function htmlTrava(r, grande) {
-    const p = planoDoRecurso(r), t = RECURSO_TXT[r] || [r, ''], l = linkMudarPlano(p);
+    const p = planoDoRecurso(r), t = RECURSO_TXT[r] || [r, ''], l = botaoPlano(p, 'Quero o plano ' + nomePlano(p));
     return '<div class="trava' + (grande ? ' g' : '') + '">' + ICO_CADEADO + '<div><b>' + esc(t[0]) + ' é do plano ' + nomePlano(p) + '</b>' +
       '<span>' + esc(t[1]) + ' Plano ' + nomePlano(p) + ': ' + precoDoPlano(p) + '.</span>' +
-      (l ? '<a class="lnk" href="' + esc(l) + '" target="_blank" rel="noopener">Quero o plano ' + nomePlano(p) + '</a>' : '<span>Para mudar de plano, fale com a Lumi Agenda.</span>') + '</div></div>';
+      (l || '<span>Para mudar de plano, fale com a Lumi Agenda.</span>') + '</div></div>';
   }
   /** Para botões dentro de outras telas (ex.: Ficha da cliente): mostra a explicação no próprio quadro. */
   function mostrarTrava(r) {
@@ -3132,8 +3209,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** Plano Free: aviso discreto quando o mês está perto do limite de agendamentos. */
   function avisoUsoFree() {
     const u = planoME().uso; if (!u) return '';
-    const n = num(u.agendamentos_mes), lim = num(u.limite_agendamentos), l = linkMudarPlano('basico');
-    const mais = l ? ' <a class="lnk" href="' + esc(l) + '" target="_blank" rel="noopener" style="min-height:auto;padding:0;color:inherit;font-weight:600">Ver o Standard</a>' : '';
+    const n = num(u.agendamentos_mes), lim = num(u.limite_agendamentos);
+    const mais = ' ' + botaoPlano('basico', 'Ver o Standard', 'min-height:auto;padding:0;color:inherit;font-weight:600');
     if (n >= lim) return '<div class="aviso r">Sua agenda online chegou a ' + lim + ' agendamentos este mês (limite do plano Free). Até o fim do mês, a página pede para a cliente chamar você no WhatsApp. No Standard não tem limite.' + mais + '</div>';
     if (n >= lim - 5) return '<div class="aviso">Plano Free: ' + n + ' de ' + lim + ' agendamentos pelo link este mês.' + mais + '</div>';
     return '';
@@ -3146,7 +3223,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       ['completo', 'Tudo do Standard, mais os 6 modelos de site com fotos, anamnese online, sinal pelo Mercado Pago, arte de story, cupons e avaliações.']
     ];
     return '<details class="planos"><summary>Ver o que cada plano tem ›</summary>' + P3.map(x => '<div class="pl' + (x[0] === atual ? ' on' : '') + '"><b>' + nomePlano(x[0]) + ' · ' + precoDoPlano(x[0]) + '</b><span>' + esc(x[1]) + (textoPeriodos(x[0]) ? ' ' + esc(textoPeriodos(x[0])) : '') + '</span></div>').join('') +
-      (linkMudarPlano('completo') ? '<div class="pl"><a class="lnk" style="color:inherit;min-height:auto;padding:0" href="' + esc(linkMudarPlano(atual === 'completo' ? 'basico' : atual === 'basico' ? 'completo' : 'basico')) + '" target="_blank" rel="noopener">Quero mudar de plano</a></div>' : '') + '</details>';
+      (['basico', 'completo'].some(podeTrocar) ? '<div class="pl" style="justify-items:start">' + ['basico', 'completo'].filter(podeTrocar).map(p => botaoPlano(p, 'Mudar para o ' + nomePlano(p), 'color:inherit;min-height:36px;padding:0;font-weight:600')).join('') + '</div>'
+        : linkMudarPlano('completo') ? '<div class="pl">' + botaoPlano(atual === 'completo' ? 'basico' : atual === 'basico' ? 'completo' : 'basico', 'Quero mudar de plano', 'color:inherit;min-height:auto;padding:0') + '</div>' : '') + '</details>';
   }
 
   // ---------------------------------------------------------------
@@ -4223,15 +4301,22 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
    * v3.4: 'cartao' abre o formulário do cartão aqui dentro (à vista). Sem a chave pública configurada,
    * ou se o formulário não abrir ('cartao_link'), vai para a página do Mercado Pago.
    */
+  // v3.5: o que está sendo pago agora: a mensalidade ou a diferença para mudar de plano (MENS.troca)
+  function cobrancaAtual() {
+    const t = MENS.troca, pg = ME.pagamento || {};
+    return t ? { id: t.id, valor: t.valor, nome: 'Mudança para o plano ' + nomePlano(t.plano) }
+      : { id: pg.id_pagamento, valor: pg.valor, nome: 'Plano ' + nomePlano(planoME().contratado || ME.estabelecimento.plano) };
+  }
+  const voltarDoPagamento = () => MENS.troca ? abrirTrocaPlano(MENS.troca.plano, MENS.troca.periodo) : abrirConfirmarPagamento();
   async function pagarMensalidade(forma, email) {
     if (forma === 'cartao' && ME.cartao_chave && window.LumiCartao) return abrirCartaoMensal(email);
     if (forma === 'cartao_link') forma = 'cartao';
-    const id = (ME.pagamento || {}).id_pagamento;
+    const id = cobrancaAtual().id;
     pararPixMensal();
     carregando(true, forma === 'cartao' ? 'Abrindo o Mercado Pago...' : 'Gerando o seu Pix...');
     try {
       const r = await api('pagarMensalidade', { id_pagamento: id, forma: forma || 'pix', email: email || '' });
-      if (r.pago) { carregando(false); return mensalidadePaga(r.pagamento); }
+      if (r.pago) { carregando(false); return mensalidadePaga(r.pagamento, r.troca); }
       if (r.url) {
         // Voltou do Mercado Pago pelo botão "voltar": a página vem congelada com o aviso na tela
         window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); }, { once: true });
@@ -4244,6 +4329,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (e.tipo === 'sessao') return;
       if (e.tipo === 'precisa_email') return pedirEmailPix(email ? e.message : '');
       if (e.tipo === 'pix_falhou') return pixMensalFalhou(e.message);
+      if (e.tipo === 'ja_pago') return mensalidadePaga();
       toast(e.message, 6000);
     }
   }
@@ -4251,10 +4337,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   let CARTAO = null;
   function fecharCartao() { if (CARTAO) { const c = CARTAO; CARTAO = null; c.desmontar(); } }
   function abrirCartaoMensal(email) {
-    const pg = ME.pagamento || {}, id = pg.id_pagamento, para = email || ME.estabelecimento.email || '';
+    const pg = cobrancaAtual(), id = pg.id, para = email || ME.estabelecimento.email || '';
     if (!para) return pedirEmailPix('', 'cartao');
     pararPixMensal();
-    abrirSheet('<h3>Pague com cartão</h3><p class="hint">Plano ' + esc(nomePlano(planoME().contratado || ME.estabelecimento.plano)) + ' · <b>' + esc(brl(pg.valor)) + '</b> à vista, uma cobrança só. Nada é renovado sozinho.</p>' +
+    abrirSheet('<h3>Pague com cartão de crédito</h3><p class="hint">' + esc(pg.nome) + ' · <b>' + esc(brl(pg.valor)) + '</b> à vista, uma cobrança só. Nada é renovado sozinho.</p>' +
       '<div id="pmCartao" style="margin-top:14px"></div>' +
       '<div class="acts"><button class="btn" data-pix>Pagar no Pix</button><button class="lnk" data-fechar>Fechar</button></div>');
     $('sheetIn').querySelector('[data-pix]').onclick = () => pagarMensalidade('pix', email);
@@ -4263,11 +4349,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       el: $('pmCartao'), chave: ME.cartao_chave, valor: num(pg.valor), email: para, escuro: escuro,
       enviar: async cartao => {
         const r = await api('pagarMensalidade', { id_pagamento: id, email: email || '', cartao: cartao });
-        return r.pago ? { situacao: 'paga', pagamento: r.pagamento } : r;
+        return r.pago ? { situacao: 'paga', pagamento: r.pagamento, troca: r.troca } : r;
       },
       conferir: () => api('conferirMensalidade', { id_pagamento: id, cartao: true }),
       ocupado: sim => { const b = $('sheetIn').querySelector('[data-pix]'); if (b) b.hidden = sim; },   // cobrança em andamento: sem Pix ao lado, para não pagar duas vezes
-      aoPagar: r => { CARTAO = null; mensalidadePaga(r.pagamento); },
+      aoPagar: r => { CARTAO = null; mensalidadePaga(r.pagamento, r.troca); },
       semCartao: msg => {
         CARTAO = null;
         if (!$('pmCartao')) return;
@@ -4279,7 +4365,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** A dona está sem e-mail na conta (ou ele não serve): pede um só para gerar o Pix (ou o recibo do cartão). */
   function pedirEmailPix(erro, forma) {
     const cartao = forma === 'cartao';
-    abrirSheet('<h3>Só falta um e-mail</h3><p class="hint">O Mercado Pago pede um e-mail para ' + (cartao ? 'pagar no cartão' : 'gerar o Pix') + '. Pode ser o seu e-mail de sempre.</p>' +
+    abrirSheet('<h3>Só falta um e-mail</h3><p class="hint">O Mercado Pago pede um e-mail para ' + (cartao ? 'pagar no cartão de crédito' : 'gerar o Pix') + '. Pode ser o seu e-mail de sempre.</p>' +
       '<label class="cpx-mail">Seu e-mail<input class="inp" id="pmEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="voce@email.com"></label>' +
       '<p class="err" id="pmErro" role="alert">' + esc(erro || '') + '</p>' +
       '<div class="acts"><button class="go" data-ok>' + (cartao ? 'Continuar' : 'Gerar o Pix') + '</button><button class="lnk" data-voltar>Voltar</button></div>');
@@ -4289,12 +4375,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       pagarMensalidade(cartao ? 'cartao' : 'pix', v);
     };
     el.querySelector('[data-ok]').onclick = ir;
-    el.querySelector('[data-voltar]').onclick = () => abrirConfirmarPagamento();
+    el.querySelector('[data-voltar]').onclick = voltarDoPagamento;
     $('pmEmail').onkeydown = e => { if (e.key === 'Enter') ir(); };
     $('pmEmail').focus();
   }
   function pixMensalFalhou(msg) {
-    abrirSheet('<h3>O Pix não saiu agora</h3><p class="hint">' + esc(msg) + '</p><div class="acts"><button class="go" data-cartao>Pagar com cartão</button><button class="btn" data-email>Tentar o Pix com outro e-mail</button><button class="lnk" data-fechar>Fechar</button></div>');
+    abrirSheet('<h3>O Pix não saiu agora</h3><p class="hint">' + esc(msg) + '</p><div class="acts"><button class="go" data-cartao>Pagar com cartão de crédito</button><button class="btn" data-email>Tentar o Pix com outro e-mail</button><button class="lnk" data-fechar>Fechar</button></div>');
     $('sheetIn').querySelector('[data-cartao]').onclick = () => pagarMensalidade('cartao');
     $('sheetIn').querySelector('[data-email]').onclick = () => pedirEmailPix('');
   }
@@ -4304,13 +4390,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function mostrarPixMensal(r) {
     pararPixMensal();
     MENS.pix = { id: r.id_pagamento, voltas: 0 };
-    abrirSheet('<h3>Pague com Pix</h3><p class="hint">Mensalidade do plano ' + esc(nomePlano(planoME().contratado || ME.estabelecimento.plano)) + ' · <b>' + esc(brl(r.pix.valor || r.valor)) + '</b></p>' +
+    abrirSheet('<h3>Pague com Pix</h3><p class="hint">' + esc(MENS.troca ? cobrancaAtual().nome : 'Mensalidade do plano ' + nomePlano(planoME().contratado || ME.estabelecimento.plano)) + ' · <b>' + esc(brl(r.pix.valor || r.valor)) + '</b></p>' +
       '<div class="cpx"><ol><li>Toque em <b>Copiar código Pix</b>.</li><li>No app do banco, escolha <b>Pix copia e cola</b>, cole e pague.</li><li>Volte para cá: a baixa aparece sozinha.</li></ol>' +
       '<button type="button" class="cpx-copiar" data-copiar>Copiar código Pix</button>' +
       (r.pix.img ? '<div class="cpx-qr"><div><img src="' + esc(r.pix.img) + '" alt="QR Code do Pix"></div><p>Pagando por outro celular? Aponte a câmera do app do banco para o QR Code.</p></div>' : '') +
       '<p class="cpx-espera" id="pmStatus" role="status"><span class="cpx-roda" aria-hidden="true"></span><span>Esperando o pagamento...</span></p></div>' +
       '<p class="err" id="pmErro" role="alert"></p>' +
-      '<div class="acts"><button class="btn" data-paguei>Já paguei</button><button class="lnk" data-cartao>Prefiro pagar com cartão</button><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts"><button class="btn" data-paguei>Já paguei</button><button class="lnk" data-cartao>Prefiro cartão de crédito</button><button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
     el.querySelector('[data-copiar]').onclick = async e => {
       const b = e.currentTarget;
@@ -4334,7 +4420,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     try {
       const r = await api('conferirMensalidade', { id_pagamento: meu.id, leve: !!leve && meu.voltas % 6 !== 0 });
       if (MENS.pix !== meu) return;
-      if (r.situacao === 'pago') { pararPixMensal(); return mensalidadePaga(r.pagamento); }
+      if (r.situacao === 'pago') { pararPixMensal(); return mensalidadePaga(r.pagamento, r.troca); }
       if (tocou) recado = r.situacao === 'processando' ? 'O Mercado Pago está confirmando. Só mais um instante.' : 'O Pix ainda não chegou. Às vezes leva alguns segundos: esta tela confere sozinha.';
     } catch (e) {
       if (e.tipo === 'sessao') return pararPixMensal();
@@ -4348,8 +4434,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     MENS.timer = setTimeout(() => perguntarPixMensal(true), espera);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && MENS.pix) perguntarPixMensal(false); });
-  async function mensalidadePaga(pg) {
+  async function mensalidadePaga(pg, troca) {
     pararPixMensal();
+    MENS.troca = null;
+    if (troca) return planoTrocado(troca, true);
     if (pg) { ME.pagamento = pg; P.pagamento = pg; }
     limparCache(); try { await buscarTudo(); } catch (e) { /* mostra o que tem */ }
     abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Mensalidade paga!</h3><p class="hint">Obrigada! 💛 O pagamento foi confirmado' + (ME.pagamento && ME.pagamento.proximo_vencimento ? ' e o próximo vencimento é ' + esc(fmtDMA(ME.pagamento.proximo_vencimento)) : '') + '. Sua agenda continua no ar.</p></div><div class="acts"><button class="go" data-fechar>Continuar</button></div>');
@@ -4360,6 +4448,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const PER_CURTO = { anual: '1 ano', semestral: '6 meses', trimestral: '3 meses', mensal: 'Mensal' };
   const PER_ORDEM = ['anual', 'semestral', 'trimestral', 'mensal'];
   function abrirConfirmarPagamento(trocando) {
+    MENS.troca = null;
     const pl = planoME(), e = ME.estabelecimento, pg = ME.pagamento || {};
     const contratado = pl.contratado || e.plano, ehU = contratado === (pl.plano_com_periodos || 'completo');
     const pers = pl.periodos || {}, per = pl.periodo || 'mensal', meses = num(pl.meses) || 1;
@@ -4377,7 +4466,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         (pg.proximo_vencimento ? '<div class="cpg-sub">Vencimento: ' + esc(fmtDMA(pg.proximo_vencimento)) + '</div>' : '') +
         (ehU && ind && ind.cupom && ind.desconto_agora > 0 && per === 'mensal' ? '<div class="cpg-av">O desconto do cupom ' + esc(ind.cupom) + ' vale só no mensal.</div>' : '') +
       '</div>' +
-      '<div class="acts"><button class="go" data-ir' + (trocando ? ' disabled' : '') + '>Pagar ' + esc(brl(valor)) + ' no Pix</button><button class="btn" data-cartao' + (trocando ? ' disabled' : '') + '>Pagar no cartão, à vista</button><button class="lnk" data-fechar>Voltar</button></div>' +
+      '<div class="acts"><button class="go" data-ir' + (trocando ? ' disabled' : '') + '>Pagar ' + esc(brl(valor)) + ' no Pix</button><button class="btn" data-cartao' + (trocando ? ' disabled' : '') + '>Cartão de crédito, à vista</button><button class="lnk" data-fechar>Voltar</button></div>' +
       '<p class="hint" style="text-align:center;margin-top:8px">Tudo aqui mesmo. A baixa é automática e nada é cobrado sozinho depois.</p>');
     const box = $('sheetIn');
     box.querySelector('[data-ir]').onclick = () => pagarMensalidade('pix');
@@ -4405,17 +4494,88 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       carregando(false);
       if (r.pagamento) { ME.pagamento = r.pagamento; P.pagamento = r.pagamento; }
       if (r.situacao === 'pago') {
-        return mensalidadePaga(r.pagamento);
+        return mensalidadePaga(r.pagamento, r.troca);
       } else if (r.situacao === 'processando') {
         abrirSheet('<h3>Pagamento em análise</h3><p class="hint">O Mercado Pago ainda está confirmando. Assim que aprovar, a baixa é automática. Você não precisa fazer mais nada.</p><div class="acts"><button class="btn" data-de-novo>Conferir de novo</button><button class="lnk" data-fechar>Fechar</button></div>');
         $('sheetIn').querySelector('[data-de-novo]').onclick = () => conferirMensalidade(id);
       } else {
         abrirSheet('<h3>Pagamento não concluído</h3><p class="hint">Não encontramos o pagamento aprovado. Se você pagou agora, espere 1 minutinho e confira de novo.</p><div class="acts"><button class="go" data-pagar>Pagar agora</button><button class="btn" data-de-novo>Conferir de novo</button><button class="lnk" data-fechar>Fechar</button></div>');
-        $('sheetIn').querySelector('[data-pagar]').onclick = () => abrirConfirmarPagamento();
+        $('sheetIn').querySelector('[data-pagar]').onclick = () => r.troca ? abrirTrocaPlano(r.troca.plano, r.troca.periodo) : abrirConfirmarPagamento();
         $('sheetIn').querySelector('[data-de-novo]').onclick = () => conferirMensalidade(id);
       }
       desenharAvisos(); desenharAjustes();
     } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 6000); }
+  }
+
+  // ---------- 16.6b v3.5: mudar para um plano maior pagando só a diferença ----------
+  //  O servidor faz a conta: o que ela já pagou, menos os dias usados (ciclo de 30 dias), vira desconto.
+  const TP = { sim: null, periodo: 'mensal' };
+  async function abrirTrocaPlano(plano, periodo) {
+    pararPixMensal();
+    MENS.troca = null;
+    carregando(true, 'Calculando...');
+    try { TP.sim = await api('simularTroca', { plano: plano }); }
+    catch (e) {
+      carregando(false);
+      if (e.tipo === 'ja_tem') return planoTrocado({ plano: plano }, true);   // pagou em outro aparelho
+      if (e.tipo !== 'sessao') toast(e.message, 6000);
+      return;
+    }
+    carregando(false);
+    TP.periodo = TP.sim.opcoes[periodo] ? periodo : 'mensal';
+    desenharTrocaPlano();
+  }
+  function desenharTrocaPlano() {
+    const s = TP.sim, o = s.opcoes[TP.periodo], ks = PER_ORDEM.filter(k => s.opcoes[k]), pers = planoME().periodos || {}, nome = nomePlano(s.plano);
+    const seg = ks.length > 1 ? '<div class="cpg-seg" role="radiogroup" aria-label="Período do plano">' + ks.map(k =>
+      '<button type="button" role="radio" aria-checked="' + (k === TP.periodo) + '" data-per="' + k + '"' + (k === TP.periodo ? ' class="on"' : '') + '><i>★</i>' + esc(PER_CURTO[k]) + '</button>').join('') + '</div>' : '';
+    const l = [['Plano ' + nome + (o.meses > 1 ? ' (' + o.meses + ' meses)' : ''), brl(o.cheio)]];
+    if (o.cupom > 0) l.push(['Desconto do seu cupom', '−\u00a0' + brl(o.cupom)]);
+    if (o.credito > 0) l.push(['O que sobrou do ' + nomePlano(s.de) + (o.usados ? ' (usou ' + o.usados + ' de ' + o.dias + ' dias)' : ''), '−\u00a0' + brl(o.credito)]);
+    if (!o.na_hora) l.push(['Você paga agora', brl(o.valor)]);
+    abrirSheet('<h3>Mudar para o ' + esc(nome) + '</h3><p class="hint">' + (o.na_hora ? 'Você não paga nada agora.' : o.credito > 0 ? 'Você paga só a diferença. O que sobrou do seu plano atual vira desconto.' : 'Pague aqui mesmo e o plano muda na hora.') + '</p>' +
+      '<div class="cpg">' + seg +
+        '<div class="cpg-nm">Plano ' + esc(nome) + (ks.length > 1 ? ' <span>' + esc(String((pers[TP.periodo] || {}).nome || 'Mensal').toLowerCase()) + '</span>' : '') + '</div>' +
+        '<div class="cpg-pr"><s>R$</s><b>' + esc(brl(o.na_hora ? 0 : o.valor).replace(/^R\$\s?/, '')) + '</b><i>agora</i></div>' +
+        (o.meses > 1 ? '<div class="cpg-sub">' + o.meses + ' meses de ' + brl(o.valor_mes) + '</div>' : '') + '</div>' +
+      '<div class="res tp" style="margin-top:12px">' + l.map(x => '<div><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>').join('') +
+        '<div><span>' + (o.na_hora ? 'Primeira cobrança' : 'Próxima cobrança') + '</span><b>' + esc(brl(o.proximo_valor)) + ' em ' + esc(fmtDMA(o.proximo)) + '</b></div></div>' +
+      '<div class="acts">' + (o.na_hora ? '<button class="go" data-na-hora>Mudar para o ' + esc(nome) + '</button>'
+        : '<button class="go" data-ir>Pagar ' + esc(brl(o.valor)) + ' no Pix</button><button class="btn" data-cartao>Cartão de crédito, à vista</button>') + '<button class="lnk" data-fechar>Voltar</button></div>' +
+      '<p class="hint" style="text-align:center;margin-top:8px">' + (o.na_hora ? 'Dá para mudar o período antes da primeira cobrança.' : 'O plano muda sozinho quando o pagamento cai. Nada é cobrado sozinho depois.') + '</p>');
+    const el = $('sheetIn'), on = (q, fn) => { const b = el.querySelector(q); if (b) b.onclick = fn; };
+    on('[data-ir]', () => pagarTroca('pix'));
+    on('[data-cartao]', () => pagarTroca('cartao'));
+    on('[data-na-hora]', () => pagarTroca(''));
+    el.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { TP.periodo = b.dataset.per; desenharTrocaPlano(); });
+  }
+  async function pagarTroca(forma) {
+    const plano = TP.sim.plano, periodo = TP.periodo;
+    carregando(true, forma ? 'Preparando o pagamento...' : 'Mudando o seu plano...');
+    try {
+      const r = await api('trocarPlano', { plano: plano, periodo: periodo });
+      carregando(false);
+      if (r.trocado) return planoTrocado(r.troca, false);
+      MENS.troca = { id: r.id_pagamento, valor: r.valor, plano: plano, periodo: periodo };
+      pagarMensalidade(forma);
+    } catch (e) {
+      carregando(false);
+      if (e.tipo === 'ja_pago') return mensalidadePaga();
+      if (e.tipo !== 'sessao') toast(e.message, 6000);
+    }
+  }
+  /** Plano novo valendo: solta os cadeados na hora e, no Ultimate, já leva para escolher o site. */
+  async function planoTrocado(troca, pagou) {
+    MENS.troca = null; TP.sim = null;
+    limparCache(); try { await buscarTudo(); } catch (e) { if (e.tipo === 'sessao') return; }
+    aplicarEstudio(); P.pagamento = ME.pagamento;
+    desenharAjustes(); marcarAbas(); atualizarAbaPU(); desenharAvisos();
+    if (!$('vApp').hidden) trocarAba(P.tab);
+    const pg = ME.pagamento || {}, falta = temSite() && !temModelo();
+    abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Agora você é ' + esc(nomePlano(troca.plano)) + '! 🎉</h3><p class="hint">' + (pagou ? 'Pagamento confirmado. ' : '') + 'Tudo do plano já está liberado' +
+      (pg.proximo_vencimento ? '. ' + (pagou ? 'O próximo vencimento é ' : 'A primeira cobrança vence em ') + esc(fmtDMA(pg.proximo_vencimento)) + ', no valor de ' + esc(brl(pg.valor)) : '') + '.</p></div>' +
+      '<div class="acts">' + (falta ? '<button class="go" data-site>Escolher o meu site</button><button class="lnk" data-fechar>Depois</button>' : '<button class="go" data-fechar>Continuar</button>') + '</div>');
+    const b = $('sheetIn').querySelector('[data-site]'); if (b) b.onclick = () => desenharMeuSite();
   }
 
   // ---------- 16.7 Aba Marketing ----------

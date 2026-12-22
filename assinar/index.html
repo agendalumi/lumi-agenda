@@ -500,9 +500,9 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
       <div class="cab"><h2>Antes de assinar</h2><p>Não achou a sua dúvida? <a data-zap href="#">Fale com a gente no WhatsApp</a>.</p></div>
       <div>
         <details><summary>Em quanto tempo começo a usar?</summary><p>Na hora. Com o pagamento aprovado, o login e a senha aparecem na tela e chegam no seu e-mail. No painel você responde algumas perguntas com botões (dias, horários, serviços) e o seu link já pode ir para a bio.</p></details>
-        <details><summary>Como funciona a renovação?</summary><p>Nada é renovado sozinho. Perto do vencimento você recebe um aviso no aplicativo e por e-mail, e paga pelo painel em um toque, no Pix ou no cartão.</p></details>
+        <details><summary>Como funciona a renovação?</summary><p>Nada é renovado sozinho. Perto do vencimento você recebe um aviso no aplicativo e por e-mail, e paga pelo painel em um toque, no Pix ou no cartão de crédito.</p></details>
         <details><summary>E se eu atrasar?</summary><p>Você tem 3 dias depois do vencimento. Passou disso, só o link de agendamento fica pausado. Nada é apagado, e ele volta na hora em que o pagamento entra.</p></details>
-        <details><summary>O cartão pode ser parcelado?</summary><p>O pagamento é à vista, em uma vez só. É por isso que o plano de 1 ano sai bem mais barato por mês. Se preferir pagar aos poucos, escolha o mensal ou o de 3 meses.</p></details>
+        <details><summary>O cartão é de crédito ou débito? Posso parcelar?</summary><p>É cartão de crédito, à vista, em uma vez só. Débito não passa. Para pagar com o saldo da conta, use o Pix. É por isso que o plano de 1 ano sai bem mais barato por mês. Se preferir pagar aos poucos, escolha o mensal ou o de 3 meses.</p></details>
         <details><summary>Posso cancelar?</summary><p>Quando quiser, sem multa: é só não renovar. E nos primeiros 7 dias depois da compra você pode desistir e receber o dinheiro de volta.</p></details>
         <details><summary>O sinal das minhas clientes passa por vocês?</summary><p>Não. O Pix vai direto para a sua conta do Mercado Pago. O Lumi só confere se foi pago para confirmar o horário.</p></details>
         <details><summary>Preciso de computador?</summary><p>Não. O Lumi funciona inteiro no celular e pode ficar na tela inicial, como um aplicativo. No computador ele abre pelo navegador, com a mesma conta.</p></details>
@@ -551,7 +551,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
       </section>
       <section class="cx" id="etapa2" hidden>
         <h2 tabindex="-1" id="tit2">Pagamento</h2>
-        <div class="abas" id="abas" role="tablist"><button type="button" role="tab" data-forma="pix">Pix</button><button type="button" role="tab" data-forma="cartao">Cartão à vista</button></div>
+        <div class="abas" id="abas" role="tablist"><button type="button" role="tab" data-forma="pix">Pix</button><button type="button" role="tab" data-forma="cartao">Cartão de crédito</button></div>
         <div class="recado" id="recado2" role="alert"></div>
         <div id="area"></div>
         <p class="seguro"><span id="segTxt">Pagamento processado pelo Mercado Pago. </span><button type="button" class="li" style="padding:0;min-height:32px;font-size:14px" data-dados>Corrigir meus dados</button></p>
@@ -574,7 +574,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
     <li data-vendedor="Quem vende: " hidden></li>
   </ul><button type="button" class="bt tinta" style="width:100%" data-fechar>Entendi</button></div></dialog>
 
-<script src="../cartao-mp.js?v=1" defer></script>
+<script src="../cartao-mp.js?v=2" defer></script>
 <script>
 // =====================================================================
 // Lumi Agenda · Página de vendas (apresentação, valores e pagamento)
@@ -809,7 +809,7 @@ const VENDEDOR = {
   function abrirForma(forma) {
     P.forma = forma; guardar(); pararPix(); tirarCartao(); prender(false); $('recado2').textContent = '';
     todos('[data-forma]').forEach(b => b.setAttribute('aria-selected', b.dataset.forma === forma));
-    $('tit2').textContent = forma === 'pix' ? 'Pague no Pix' : 'Pague no cartão';
+    $('tit2').textContent = forma === 'pix' ? 'Pague no Pix' : 'Pague no cartão de crédito';
     $('segTxt').hidden = forma === 'cartao' && !!D.pag.cartao;
     if (forma === 'pix') { P.pix ? mostrarPix() : P.pixErro ? falhouPix(P.pixErro) : gerarPix(); } else mostrarCartao();
   }
@@ -879,13 +879,13 @@ const VENDEDOR = {
   /** Sem o formulário aqui dentro: abre o cartão na página do Mercado Pago e volta para cá sozinho. */
   function cartaoLa(msg) {
     $('recado2').textContent = msg || '';
-    $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">O cartão abre na página segura do Mercado Pago. Depois de aprovado, você volta para cá e recebe o seu acesso.</p><button type="button" class="bt ouro">Pagar ' + brl(P.valor) + ' no cartão</button>';
+    $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">Só cartão de crédito, à vista. Ele abre na página segura do Mercado Pago. Depois de aprovado, você volta para cá e recebe o seu acesso.</p><button type="button" class="bt ouro">Pagar ' + brl(P.valor) + ' no cartão de crédito</button>';
     const b = $('area').querySelector('button'); if (msg) b.insertAdjacentHTML('afterend', '<p class="seguro"><button type="button" class="li" id="deNovo">Tentar abrir aqui de novo</button></p>');
     if ($('deNovo')) $('deNovo').onclick = () => abrirForma('cartao');
     b.onclick = async () => {
       b.disabled = true; b.textContent = 'Abrindo...'; $('recado2').textContent = '';
       try { const r = await api({ acao: 'assinarCartao', t: P.t, link: true }); if (r.situacao === 'paga') return pronto(r); guardar(); location.href = r.url; }
-      catch (e) { if (e.tipo === 'pedido_invalido') return pedidoPerdido(e.message); $('recado2').textContent = e.message; b.disabled = false; b.textContent = 'Pagar ' + brl(P.valor) + ' no cartão'; }
+      catch (e) { if (e.tipo === 'pedido_invalido') return pedidoPerdido(e.message); $('recado2').textContent = e.message; b.disabled = false; b.textContent = 'Pagar ' + brl(P.valor) + ' no cartão de crédito'; }
     };
   }
 
