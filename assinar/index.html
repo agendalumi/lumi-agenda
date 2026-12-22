@@ -976,7 +976,7 @@ const VENDEDOR = {
   let mAtual = 0;
   function montarVitrine() {
     $('nomes').innerHTML = MODELOS.map((m, i) => '<button type="button" data-m="' + i + '"><i style="background:' + m[4] + '"></i>' + m[1] + '</button>').join('');
-    $('vitrine').innerHTML = MODELOS.map((m, i) => '<div class="cel" data-m="' + i + '" style="--b:' + m[5] + ';--t:' + m[6] + '"><div class="tela"><div class="barra">10:40<i></i></div><div class="rola"><img src="img/site-' + m[0] + '.webp" alt="Site no modelo ' + m[1] + '" width="560" height="3733" loading="lazy" draggable="false"></div></div></div>').join('');
+    $('vitrine').innerHTML = MODELOS.map((m, i) => '<div class="cel" data-m="' + i + '" style="--b:' + m[5] + ';--t:' + m[6] + '"><div class="tela"><div class="barra">10:40<i></i></div><div class="rola"><img src="img/site-' + m[0] + '.webp?v=2" alt="Site no modelo ' + m[1] + '" width="560" height="3733" loading="lazy" draggable="false"></div></div></div>').join('');
     const ir = i => { mAtual = (i + MODELOS.length) % MODELOS.length; mostrarModelo(); };
     [$('nomes'), $('vitrine')].forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) ir(+b.dataset.m); }));
     let x0 = null;
