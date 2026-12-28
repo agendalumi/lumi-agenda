@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – painel.js (versão v4.0, 28/12/2026)
+ * LUMI AGENDA – painel.js (versão v4.0.1, 28/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
@@ -147,7 +147,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   let TOKEN = guardaToken.ler('lumi_token');
   let ME = null;                                 // tudo o que a API devolve em "meusDados"
   const cache = { semanas: {}, meses: {} };
-  const limparCache = () => { cache.semanas = {}; cache.meses = {}; };
+  // v4.0.1: ao mexer na agenda, o servidor já devolve a semana e o mês novos junto. Ficam aqui até a tela limpar o cache.
+  let JUNTO = null;
+  const COM_JUNTO = ['mudarStatusAgendamento', 'finalizarAtendimento', 'agendarManual', 'remarcarManual'];
+  const limparCache = () => {
+    cache.semanas = {}; cache.meses = {};
+    const j = JUNTO; JUNTO = null;
+    if (!j || Date.now() - j.em > 5000) return;
+    cache.semanas[j.agenda.inicio] = Promise.resolve(j.agenda.agendamentos);
+    cache.meses[String(j.painel.data).slice(0, 7)] = Promise.resolve(j.painel);
+  };
 
   // Cópia dos últimos dados no aparelho: o app abre NA HORA com ela e
   // busca os dados novos por trás (sem a tela de "Abrindo seu painel...").
@@ -170,6 +179,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   };
   /** Guarda no aparelho o que veio da API (só os dados da semana e do mês de hoje). */
   function guardarLocal(acao, dados, j) {
+    if (acao === 'salvarTudo' && j.dados) { acao = 'meusDados'; j = j.dados; }
     if (!TOKEN) return;
     const h = hoje(), seg = segundaDe(h);
     const mud = {};
@@ -192,6 +202,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** Um pedido só para abrir o painel: dados do studio + semana + mês de hoje. */
   async function buscarTudo() { return usarTudo(await pedirTudo()); }
   function pedirTudo() { const h = hoje(); return api('meusDados', { semana: segundaDe(h), dia: h }); }
+  /** Salva várias partes de uma vez e já recebe o painel atualizado (v4.0.1). */
+  async function salvarTudo(partes) {
+    const h = hoje(), r = await api('salvarTudo', Object.assign({ semana: segundaDe(h), dia: h }, partes));
+    const c = VIVO.carimbo;
+    usarTudo(r.dados);
+    VIVO.carimbo = c;   // o carimbo certo é o da gravação (anotarMudanca), não o da leitura
+  }
   function usarTudo(r) {
     limparCache();
     usarSemanaEMes(r.agenda, r.painel);
@@ -214,7 +231,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return { [nome]: lista.map(x => x[campo] && a[x[campo]] === JSON.stringify(x) ? { [campo]: x[campo], igual: true } : x), vistos: antes.map(x => x[campo]) };
   }
   /** Uma mudança feita aqui mesmo: fica com o carimbo novo, a não ser que outro aparelho tenha mudado algo antes. */
-  function anotarMudanca(m) { VIVO.gravacoes++; VIVO.carimbo = VIVO.carimbo === m.antes ? m.agora : 'agora'; }
+  function anotarMudanca(m) {
+    // A cópia do site guardada neste aparelho ficou velha: apaga, para ela já ver a mudança
+    try { Object.keys(localStorage).forEach(k => { if (k.indexOf('lumi_pagina_') === 0) localStorage.removeItem(k); }); } catch (e) { /* tudo bem */ }
+    VIVO.gravacoes++; VIVO.carimbo = VIVO.carimbo === m.antes ? m.agora : 'agora'; }
   function painelOcupado() {
     const f = document.activeElement;
     return document.hidden || !ME || !TOKEN || $('vApp').hidden || !$('sheet').hidden || !$('carregando').hidden || document.querySelector('dialog[open]') ||
@@ -260,6 +280,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   window.addEventListener('online', () => setTimeout(verNovidades, 600));
 
   async function api(acao, dados) {
+    if (COM_JUNTO.indexOf(acao) >= 0) dados = Object.assign({ junto: { semana: P.tab === 'semana' ? P.semana : segundaDe(P.dia), dia: P.dia } }, dados);
     let r;
     try {
       r = await fetch(LUMI_API, {
@@ -279,6 +300,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       throw err;
     }
     if (j.mudou) anotarMudanca(j.mudou);
+    if (j.junto) JUNTO = j.junto.agenda && j.junto.painel ? Object.assign(j.junto, { em: Date.now() }) : null;
     guardarLocal(acao, dados, j);
     return j;
   }
@@ -328,7 +350,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('sMono').textContent = $('mono').textContent;
     $('sNome').textContent = nome;
     $('sSub').textContent = 'Plano ' + nomePlano(planoME().contratado || e.plano) + ' · ' + primeiroNome(e.nome_pessoa);
-    if (ME.link_agendamento) $('sLink').href = ME.link_agendamento;
+    if (ME.link_agendamento) $('sLink').href = linkVer();
     const c = CORES[e.cor] || CORES.grafite;
     document.documentElement.style.setProperty('--brand', window.CSS && CSS.supports('color', 'light-dark(#fff,#000)') ? 'light-dark(' + c[0] + ',' + c[1] + ')' : c[0]);
     document.title = 'Painel · ' + nome;
@@ -1035,22 +1057,25 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         const sv = d.servicos.filter(x => x.id_servico && sim(x.ativo == null ? 'sim' : x.ativo)), ed = W.cupEd >= 0 && d.cupons[W.cupEd];
         return '<div class="lista">' + (d.cupons.length ? d.cupons.map((c, i) => '<div class="it"><div><b>' + esc(c.codigo) + '</b><span>' + num(c.desconto_pct) + '% de desconto · ' + esc(cupomValePara(d, c)) + ' · usado ' + num(c.usos) + ' vez(es)</span></div><button type="button" data-ced="' + i + '">Editar</button><button type="button" data-rm="' + i + '">Remover</button></div>').join('') : '<div class="empty">Nenhum cupom ainda.</div>') + '</div>' +
         '<div class="f"><label>' + (ed ? 'Editar o cupom ' + esc(ed.codigo) : 'Novo cupom') + '<input class="inp" type="text" data-k="cod" maxlength="20" autocapitalize="characters" placeholder="Ex.: BEMVINDA" value="' + esc(W.cupCod) + '"></label></div>' +
-        '<div class="opts g4" style="margin-top:10px">' + [5, 10, 15, 20].concat([5, 10, 15, 20].indexOf(W.cupPct) < 0 ? [W.cupPct] : []).map(p => opt(p, p + '%', W.cupPct === p)).join('') + '</div>' +
+        '<div class="opts g4" style="margin-top:10px">' + PCT_PRONTOS.map(p => opt(p, p + '%', W.cupPct === p)).join('') + '</div>' + campoPct(W.cupPct) +
         (sv.length > 1 ? '<p class="hint" style="margin:16px 0 8px">Em quais serviços ele vale? Combos e promoções já têm preço próprio, então o cupom não entra neles.</p><div class="chips"><button type="button" class="opt' + (W.cupSv.length ? '' : ' on') + '" data-cs="">Todos</button>' +
           sv.map(x => '<button type="button" class="opt' + (W.cupSv.indexOf(x.id_servico) >= 0 ? ' on' : '') + '" data-cs="' + esc(x.id_servico) + '">' + esc(nomeComPublico(d, x)) + '</button>').join('') + '</div>' : '') +
         '<button type="button" class="btn" data-add style="width:100%;margin-top:14px">' + (ed ? 'Salvar este cupom' : '+ Adicionar cupom') + '</button>' + (ed ? '<button type="button" class="lnk" data-cx style="width:100%">Cancelar a edição</button>' : '');
       },
       tocar: (d, v) => { W.cupPct = +v; return 'redesenhar'; },
-      ler: (d, el) => { W.cupCod = el.querySelector('[data-k=cod]').value; },
+      ler: (d, el) => { W.cupCod = el.querySelector('[data-k=cod]').value; W.cupPct = lerPct(el, W.cupPct); },
       extra: (d, el) => {
-        const limpar = () => { W.cupCod = ''; W.cupSv = []; W.cupEd = -1; W.cupPct = 10; desenhar(); }, ler = () => { W.cupCod = el.querySelector('[data-k=cod]').value; };
+        const limpar = () => { W.cupCod = ''; W.cupSv = []; W.cupEd = -1; W.cupPct = 10; desenhar(); }, ler = () => Q.cupLista.ler(d, el);
+        ligarPct(el);
         el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { ler(); d.cupons.splice(+b.dataset.rm, 1); if (W.cupEd >= 0) limpar(); else desenhar(); });
         el.querySelectorAll('[data-ced]').forEach(b => b.onclick = () => { const c = d.cupons[+b.dataset.ced]; W.cupEd = +b.dataset.ced; W.cupCod = c.codigo; W.cupPct = num(c.desconto_pct); W.cupSv = servicosDoCupom(c).filter(id => d.servicos.some(x => x.id_servico === id)); desenhar(); });
         el.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { ler(); const id = b.dataset.cs, i = W.cupSv.indexOf(id); if (!id) W.cupSv = []; else if (i >= 0) W.cupSv.splice(i, 1); else W.cupSv.push(id); desenhar(); });
         if (el.querySelector('[data-cx]')) el.querySelector('[data-cx]').onclick = limpar;
         el.querySelector('[data-add]').onclick = () => {
           const cod = el.querySelector('[data-k=cod]').value.trim().toUpperCase().replace(/\s+/g, '');
+          ler();
           if (!cod) return mostrarErro('Escreva o código do cupom.');
+          if (!pctOk(W.cupPct)) return mostrarErro('O desconto precisa ser um número inteiro de 1 a 100.');
           if (d.cupons.some((c, i) => c.codigo === cod && i !== W.cupEd)) return mostrarErro('Esse cupom já existe.');
           const novo = { codigo: cod, desconto_pct: String(W.cupPct), servicos: W.cupSv.slice() };
           if (W.cupEd >= 0) Object.assign(d.cupons[W.cupEd], novo); else d.cupons.push(Object.assign({ validade: '', limite_uso: '', usos: '0', ativo: 'sim' }, novo));
@@ -1074,8 +1099,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     },
     anivPct: {
       g: 'cupons', titulo: 'De quanto é o desconto de aniversário?',
-      html: d => '<div class="opts g4">' + [5, 10, 15, 20].map(p => opt(p, p + '%', d.anivPct === p)).join('') + '</div>',
-      tocar: (d, v) => { d.anivPct = +v; return 'avancar'; },
+      html: d => '<div class="opts g4">' + PCT_PRONTOS.map(p => opt(p, p + '%', d.anivPct === p)).join('') + '</div>' + campoPct(d.anivPct),
+      tocar: (d, v, el) => { d.anivPct = +v; el.querySelector('[data-k=pct]').value = ''; return 'avancar'; },
+      ler: (d, el) => { d.anivPct = lerPct(el, d.anivPct); },
+      extra: (d, el) => ligarPct(el),
+      erro: d => pctOk(d.anivPct) ? '' : 'O desconto precisa ser um número inteiro de 1 a 100.',
       prox: () => depoisDe('cupons')
     },
     sinal: {
@@ -1209,6 +1237,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       prox: () => 'salvar'
     }
   };
+
+  // Desconto do cupom: os prontos ou um personalizado, de 1% a 100%
+  const PCT_PRONTOS = [5, 10, 15, 20];
+  const pctOk = v => v === Math.floor(v) && v >= 1 && v <= 100;
+  const campoPct = v => '<div class="f" style="margin-top:10px"><label>Personalizado (de 1% a 100%)<input class="inp" type="text" inputmode="numeric" maxlength="4" data-k="pct" placeholder="Ex.: 35" value="' + (v && PCT_PRONTOS.indexOf(v) < 0 ? esc(String(v).replace('.', ',')) : '') + '"></label></div>';
+  /** O que está escrito no personalizado (vazio = fica o botão escolhido; apagou o que tinha = 0, para ela escolher de novo). */
+  function lerPct(el, atual) {
+    const t = el.querySelector('[data-k=pct]').value.trim();
+    return t ? num(t.replace('%', '')) : PCT_PRONTOS.indexOf(atual) >= 0 ? atual : 0;
+  }
+  /** Começou a digitar: os botões prontos apagam. */
+  function ligarPct(el) {
+    const c = el.querySelector('[data-k=pct]');
+    c.addEventListener('input', () => { if (c.value.trim()) el.querySelectorAll('.opts.g4 .opt').forEach(b => b.classList.remove('on')); });
+  }
 
   function novoServico(i) {
     W.svIdx = i;
@@ -1379,7 +1422,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (q.extra) q.extra(d, corpo);
     if ($('wSeguir')) $('wSeguir').addEventListener('click', seguir);
     if ($('wVoltar')) $('wVoltar').addEventListener('click', voltar);
-    const primeiroCampo = corpo.querySelector('input[type=text]:not([data-k=cod]),input[type=tel]');
+    const primeiroCampo = corpo.querySelector('input[type=text]:not([data-k=cod]):not([data-k=pct]),input[type=tel]');
     if (primeiroCampo && !primeiroCampo.value && innerWidth > 700) primeiroCampo.focus();
     corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !q.semEnter && !/cod/.test(i.dataset.k || '')) { e.preventDefault(); seguir(); } }));
   }
@@ -1407,17 +1450,18 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const cfg = {}, nichoAntes = NICHO();
     carregando(true, 'Salvando...');
     try {
+      const tudo = {};
       // Primeiro o tipo do studio: o servidor usa ele para os cuidados e para a ficha de cada serviço
-      if (t || g === 'nicho') await api('salvarPerfil', { perfil: { nicho: d.nicho } });
+      if (t || g === 'nicho') tudo.nicho = d.nicho;
       if (t || g === 'horarios') {
-        await api('salvarHorarios', { horarios: montarHorarios(d) });
+        tudo.horarios = montarHorarios(d);
         cfg.intervalo_min = d.intervalo;
       }
-      if (t || g === 'servicos') await api('salvarServicos', soMudados('servicos', d.servicos, d.antes.servicos, 'id_servico'));
+      if (t || g === 'servicos') { const m = soMudados('servicos', d.servicos, d.antes.servicos, 'id_servico'); tudo.servicos = m.servicos; tudo.vistos_servicos = m.vistos; }
       if (t || g === 'agenda') Object.assign(cfg, { cancelamento_ligado: d.cancel ? 'sim' : 'nao', prazo_cancelar_horas: d.prazo, janela_dias: d.janela, mostrar_ocupados: d.ocupados ? 'sim' : 'nao' });
       if (t || g === 'cupons') {
         cfg.cupom_ligado = d.cupomLigado ? 'sim' : 'nao';
-        if (d.cupomLigado) await api('salvarCupons', soMudados('cupons', d.cupons, d.antes.cupons, 'codigo'));
+        if (d.cupomLigado) { const m = soMudados('cupons', d.cupons, d.antes.cupons, 'codigo'); tudo.cupons = m.cupons; tudo.vistos_cupons = m.vistos; }
       }
       if (t || g === 'contato') cfg.regras = d.regras;
       if (t || g === 'sinal') {
@@ -1434,16 +1478,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         Object.assign(cfg, { anamnese_ligada: d.anaLigada ? 'sim' : 'nao', anamnese_perguntas: JSON.stringify(perg) });
       }
       if (t) cfg.configurado = 'sim';
-      if (Object.keys(cfg).length) await api('salvarConfig', { config: cfg });
+      if (Object.keys(cfg).length) tudo.config = cfg;
       const perfil = {};
       if (t || g === 'studio') Object.assign(perfil, { nome_studio: d.nomeStudio, nome_pessoa: d.nomePessoa });
       if ((t || g === 'visual') && !temSite()) perfil.cor = d.cor;
       if ((t || g === 'visual') && temSite() && d.modelo) Object.assign(perfil, { modelo: d.modelo, cor: d.corSite });
       if (t || g === 'contato') Object.assign(perfil, { whatsapp_studio: d.whats, endereco: d.endereco, cidade: d.cidade });
-      if (Object.keys(perfil).length) await api('salvarPerfil', { perfil: perfil });
-      ME = await api('meusDados');
-      VIVO.carimbo = ME.carimbo || '';
-      limparCache();
+      if (Object.keys(perfil).length) tudo.perfil = perfil;
+      await salvarTudo(tudo);   // um pedido só
       carregando(false);
       aplicarEstudio();
       apagarRascunho();
@@ -1472,7 +1514,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function htmlLink() {
     return '<div class="linkbox"><code>' + esc(ME.link_agendamento) + '</code><div class="row">' +
       '<button class="btn" type="button" data-copiar>Copiar link</button><button class="btn" type="button" data-compartilhar>Compartilhar</button></div>' +
-      '<a class="btn" href="' + esc(ME.link_agendamento) + '" target="_blank" rel="noopener">Abrir minha página</a></div>';
+      '<a class="btn" href="' + esc(linkVer()) + '" target="_blank" rel="noopener">Abrir minha página</a></div>';
   }
   function ligarLink(el) {
     const link = ME.link_agendamento;
@@ -1694,11 +1736,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   /** Cartão escuro do topo: saudação, quanto entra no dia e a próxima cliente. */
   function htmlResumoDia(dia, doDia) {
-    const agora = new Date(), h = hoje(), hr = agora.getHours();
+    const h = hoje(), minAgora = agoraMin(), hr = Math.floor(minAgora / 60);   // horário de Brasília
     const saud = (hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + esc(primeiroNome(ME.estabelecimento.nome_pessoa));
     const validos = doDia.filter(valido);
     const feitos = doDia.filter(a => a.status === 'concluido').length;
-    const minAgora = agora.getHours() * 60 + agora.getMinutes();
     const prox = doDia.filter(a => a.status === 'confirmado' && (dia !== h || paraMin(a.hora) + num(a.duracao_min) > minAgora))
       .sort((a, b) => paraMin(a.hora) - paraMin(b.hora))[0];
     let quando = '';
@@ -1899,7 +1940,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const NOMES_MODELOS = { requinte: 'Requinte', aurora: 'Aurora', editorial: 'Editorial', delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno' };
   const DESC_MODELOS = { delicado: 'suave e acolhedor, tons claros', luxo: 'elegante, fundo escuro com dourado', moderno: 'colorido, alegre e marcante', requinte: 'creme com dourado e letra cursiva, estilo papelaria fina', aurora: 'branco com brilhos rosados, título com itálico colorido e cartões suaves', editorial: 'estilo revista de moda, nome grande e serviços em cardápio' };
   // Prévia: abre o modelo com os dados do studio, mesmo antes de salvar a escolha
-  const linkPrevia = m => String(ME.link_agendamento).replace(/\/\?s=/, '/' + m + '/?previa=1&s=');
+  // v4.0.1: o que ela ainda não salvou (tipo do studio, cor, serviços, textos) vai junto no endereço, para a prévia sair igual ao site
+  function linkPrevia(m) {
+    const doSite = MS && $('vAssist').hidden, d = doSite ? null : W.d, e = ME.estabelecimento, c = ME.config || {}, x = {};
+    const cor = doSite ? MS.cor : d ? d.corSite : e.cor;
+    if (PALETAS_SITE[m].some(p => p[0] === cor)) x.cor = cor;
+    x.nicho = d ? d.nicho : NICHO();
+    if (d) {
+      x.nome_studio = d.nomeStudio; x.nome_pessoa = d.nomePessoa;
+      x.servicos = d.servicos.filter(s => s.ativo == null || sim(s.ativo)).slice(0, 40).map(s => ({ nome: s.nome, categoria: s.categoria || '', duracao_min: num(s.duracao_min), preco: num(s.preco), foto_url: s.foto_url || '', publico: publicoDe(s) }));
+    }
+    if (doSite) Object.assign(x, { frase_destaque: MS.frase.trim(), sobre: MS.sobre.trim(), foto_profissional: MS.fotoNova ? c.foto_profissional || '' : MS.foto });
+    return String(ME.link_agendamento).replace(/\/\?s=/, '/' + m + '/?previa=1&s=') + '#previa=' + encodeURIComponent(JSON.stringify(x));
+  }
+  /** Link para a dona ver o próprio site: pede tudo de novo, sem a cópia guardada no aparelho. */
+  const linkVer = () => ME.link_agendamento + (String(ME.link_agendamento).indexOf('?') < 0 ? '?' : '&') + 'atual=1';
   // As mesmas paletas dos modelos (pasta delicado/, luxo/ e moderno/ do site)
   const PALETAS_SITE = {
     delicado: [['rose', 'Rosé', '#c46b7d'], ['lavanda', 'Lavanda', '#8a6cc4'], ['pessego', 'Pêssego', '#cf774b'], ['salvia', 'Sálvia', '#6c8c67'], ['azul-bebe', 'Azul bebê', '#5b86b8'], ['champanhe', 'Champanhe', '#a9854f'], ['petroleo', 'Azul-petróleo', '#1b7f92']],
@@ -1961,11 +2016,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const cor = pal.find(x => x[0] === MS.cor) || pal[0] || ['', ''];
     const foto = MS.fotoNova || MS.foto, gal = MS.gal, pend = siteMudou();
     abrirSheet('<h3>Meu site</h3><p class="hint">Mude o que quiser e toque em <b>Salvar tudo</b> no fim. As fotos aparecem aqui na hora.</p>' +
-      '<a class="ms-bt" href="' + esc(ME.link_agendamento) + '" target="_blank" rel="noopener">Ver meu site ↗</a>' +
+      '<a class="ms-bt" id="msVer" href="' + esc(linkVer()) + '" target="_blank" rel="noopener">Ver meu site ↗</a>' +
 
       '<div class="ms-sec"><h4>Modelo do site</h4><p class="hint" style="margin:0">' + (temM ? 'Escolhido: ' + esc(NOMES_MODELOS[modelo]) + '.' : 'Escolha um modelo para o seu site aparecer.') + '</p>' +
       '<div class="opts" style="margin-top:8px">' + Object.keys(NOMES_MODELOS).map(m => '<div style="display:flex;gap:8px;align-items:stretch"><button type="button" class="opt' + (modelo === m ? ' on' : '') + '" style="flex:1" data-modelo="' + m + '">' + NOMES_MODELOS[m] + '<small>' + DESC_MODELOS[m] + '</small></button>' +
-        '<a class="ms-bt" style="min-height:auto" href="' + esc(linkPrevia(m)) + '" target="_blank" rel="noopener">Ver ↗</a></div>').join('') + '</div></div>' +
+        '<a class="ms-bt" style="min-height:auto" data-pv="' + m + '" href="' + esc(linkPrevia(m)) + '" target="_blank" rel="noopener">Ver ↗</a></div>').join('') + '</div></div>' +
 
       (temM ? '<div class="ms-sec"><h4>Cor do site</h4><p class="hint" style="margin:0">' + esc(cor[1]) + '</p><div class="ms-cores">' +
       pal.map(p => '<button type="button" class="ms-cor' + (p[0] === cor[0] ? ' on' : '') + '" data-cor="' + p[0] + '" title="' + esc(p[1]) + '" aria-label="' + esc(p[1]) + '" style="background:' + fundoCor(p) + '"></button>').join('') + '</div></div>' : '') +
@@ -2014,13 +2069,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       desenharMeuSite(true);
     };
     el.querySelectorAll('[data-tirar]').forEach(b => b.onclick = () => { lerCamposSite(); MS.gal.splice(+b.dataset.tirar, 1); desenharMeuSite(true); });
-    $('msSalvarTudo').onclick = salvarTudoSite;
+    $('msSalvarTudo').onclick = () => salvarTudoSite();
+    // Prévia e "Ver meu site" sempre com o que está na tela agora
+    el.querySelectorAll('[data-pv]').forEach(a => a.addEventListener('click', () => { lerCamposSite(); a.href = linkPrevia(a.dataset.pv); }));
+    $('msVer').addEventListener('click', async ev => {
+      lerCamposSite();
+      if (!siteMudou()) return;
+      ev.preventDefault();   // tem mudança sem salvar: salva antes de mostrar
+      if (await salvarTudoSite() && !window.open(linkVer(), '_blank')) toast('Salvo ✓ Agora toque em "Ver meu site" de novo.', 5000);
+    });
   }
 
   /** Envia as fotos novas (3 de cada vez) e grava modelo, cor, textos e galeria de uma vez. */
   async function salvarTudoSite() {
     lerCamposSite();
-    if (!siteMudou()) { toast('Tudo salvo ✓'); return; }
+    if (!siteMudou()) { toast('Tudo salvo ✓'); return true; }
     const e = ME.estabelecimento, novas = MS.gal.filter(g => g.base64);
     const total = novas.length + (MS.fotoNova ? 1 : 0);
     let feitas = 0;
@@ -2033,17 +2096,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       let k = 0;
       await Promise.all([0, 1, 2].map(async () => { while (k < tarefas.length) { const t = tarefas[k++]; await t(); } }));
       carregando(true, 'Salvando...');
-      if (MS.modelo !== (e.modelo || '') || MS.cor !== (e.cor || '')) {
-        const r = await api('salvarPerfil', { perfil: { modelo: MS.modelo, cor: MS.cor } });
-        ME.estabelecimento = r.estabelecimento;
-      }
-      const rc = await api('salvarConfig', { config: { foto_profissional: MS.foto, frase_destaque: MS.frase.trim(), sobre: MS.sobre.trim(),
-        instagram: MS.insta.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/+$/, '') } });
-      ME.config = rc.config;
-      const rg = await api('salvarGaleria', { fotos: MS.gal.map(g => ({ id_foto: g.id_foto, url: g.url, legenda: (g.legenda || '').trim() })), vistos: MS.vistos });
-      ME.galeria = rg.galeria;
+      const tudo = { config: { foto_profissional: MS.foto, frase_destaque: MS.frase.trim(), sobre: MS.sobre.trim(),
+        instagram: MS.insta.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/+$/, '') },
+        fotos: MS.gal.map(g => ({ id_foto: g.id_foto, url: g.url, legenda: (g.legenda || '').trim() })), vistos_fotos: MS.vistos };
+      if (MS.modelo !== (e.modelo || '') || MS.cor !== (e.cor || '')) tudo.perfil = { modelo: MS.modelo, cor: MS.cor };
+      await salvarTudo(tudo);   // um pedido só
+      aplicarEstudio();
       carregando(false); toast('Tudo salvo ✓ Seu site já está atualizado.');
       MS = null; desenharMeuSite(); desenharAjustes(); desenharAvisos();
+      return true;
     } catch (er) {
       carregando(false);
       if (er.tipo !== 'sessao') toast(er.message + ' O que já foi enviado continua aqui: toque em Salvar tudo de novo.', 6000);
@@ -2144,7 +2205,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const AT = { lista: [], i: 0, fotos: {}, links: {}, fichas: {} };
 
   function abrirAtendimentos(doDia, unico) {
-    AT.lista = (unico ? doDia : doDia.filter(a => a.status !== 'cancelado')).slice().sort((a, b) => paraMin(a.hora) - paraMin(b.hora));
+    AT.lista = (unico ? doDia : doDia.filter(a => ['cancelado', 'expirado', 'aguardando_pagamento'].indexOf(a.status) < 0)).slice().sort((a, b) => paraMin(a.hora) - paraMin(b.hora));
     AT.unico = !!unico;
     const primeira = AT.lista.findIndex(a => a.status === 'confirmado');
     AT.i = primeira >= 0 ? primeira : 0;
@@ -2215,7 +2276,6 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     on('[data-ficha]', () => abrirFicha(a.cliente_whatsapp));
     on('[data-anamnese]', () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a }));
     on('[data-montagem]', () => montagemAntesDepois(a));
-    LumiOfertas.ligarAt(c, a, desenharAt);   // v4 agendamento: qual é a sessão
     on('[data-pular]', () => AT.unico ? sairAt() : irProxima());
     on('[data-prox]', () => AT.unico ? sairAt() : irProxima());
     on('[data-fin]', () => finalizar(a, r => { Object.assign(a, r.agendamento); if (r.link_avaliacao) AT.links[a.id_agendamento] = 'https://api.whatsapp.com/send?phone=' + r.whatsapp_cliente + '&text=' + encodeURIComponent(r.mensagem_avaliacao); desenharAt(); }));
@@ -3780,6 +3840,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const c = MN.cli || {}, w = soDig(MN.whats);
     return LumiCalculo.montar(MN.itens, baseManual(), { data: MN.data || hoje(), hora: MN.hora || '12:00', hoje: hoje(), agora_min: agoraMin(), nova: w.length >= 10 && c.whats === w ? !!c.nova : false, ultima: c.whats === w ? c.ultima || '' : '' }, null);
   }
+  /** A sessão que ela já tem deste serviço, num combo em andamento que vale no dia escolhido. */
+  function sessaoDela(s) {
+    const c = MN.compras.find(c => c.status === 'ativo' && !(c.valido_ate && MN.data > c.valido_ate) && c.servicos.some(v => v.id_servico === s && v.restantes > 0));
+    return c ? { p: c.id_compra, s: s } : null;
+  }
+  /** v4.0.1: quem tem combo usa a sessão dele sozinho, sem a dona precisar lembrar. "Cobrar à parte" desfaz. */
+  const usarSessoes = () => { MN.itens = MN.itens.map(x => (x.s && !x.p && !x.aparte && sessaoDela(x.s)) || x); };
   function lerItensManual() {
     if (!$('mnDur')) return;
     MN.dur = $('mnDur').value; MN.preco = $('mnPreco').value;
@@ -3812,7 +3879,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const servs = (ME.servicos || []).filter(v => sim(v.ativo) && !usados[v.id_servico]).map(v => opc('s|' + v.id_servico, nomeSv(v) + ' · ' + dur(num(v.duracao_min)) + ' · ' + brl(base.servicos[v.id_servico].preco)));
     const cbs = combosParaMarcar().filter(c => !c.itens.some(i => usados[i.id_servico])).map(c => opc('c|' + c.id_combo, c.nome + ' · ' + brl(c.preco)));
     const promo = ct.itens.some(i => i.tipo === 'oferta'), vencidos = MN.compras.filter(c => c.status === 'vencido' && c.restantes > 0);
-    box.innerHTML = (n ? '<div class="lista" style="margin:0">' + MN.itens.map((x, k) => { const l = linha(x); return '<div class="it"><div><b>' + esc(l[0]) + '</b><span>' + esc(l[1]) + '</span></div><button type="button" data-tira="' + k + '" aria-label="Tirar ' + esc(l[0]) + '">Tirar</button></div>'; }).join('') + '</div>' : '') +
+    box.innerHTML = (n ? '<div class="lista" style="margin:0">' + MN.itens.map((x, k) => { const l = linha(x); return '<div class="it"><div><b>' + esc(l[0]) + '</b><span>' + esc(l[1]) + '</span>' + (x.p ? '<button type="button" class="lnk mn-tr" data-parte="' + k + '">Cobrar à parte</button>' : x.aparte && sessaoDela(x.s) ? '<button type="button" class="lnk mn-tr" data-parte="' + k + '">Usar a sessão do combo</button>' : '') + '</div><button type="button" data-tira="' + k + '" aria-label="Tirar ' + esc(l[0]) + '">Tirar</button></div>'; }).join('') + '</div>' : '') +
       (vencidos.length ? '<p class="obs" style="margin:0">O combo ' + esc(vencidos[0].nome) + ' dela venceu em ' + fmtDMA(vencidos[0].valido_ate) + '. Para usar as sessões, aumente o prazo na ficha dela.</p>' : '') +
       (n < 10 ? '<label>' + (n ? 'Adicionar outro serviço' : 'Serviço') + '<select class="inp" id="mnServ"><option value="">' + (n ? 'Escolha, se tiver mais' : 'Escolha o serviço') + '</option>' + grupo('Sessões do combo dela', ses) + (cbs.length || ses.length ? grupo('Serviços', servs) : servs.join('')) + grupo('Combos', cbs) +
         '<option value="__outro"' + (MN.outroAberto ? ' selected' : '') + '>Outro (escrever o nome)</option></select></label>' : '') +
@@ -3826,10 +3893,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<p class="err" id="mnItErro" style="min-height:0">' + (n ? esc(ct.erro) : '') + '</p>';
     const de = () => { MN.durMao = false; MN.precoMao = false; desenharItensManual(); };
     box.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { lerItensManual(); MN.itens.splice(+b.dataset.tira, 1); de(); });
+    box.querySelectorAll('[data-parte]').forEach(b => b.onclick = () => { lerItensManual(); const k = +b.dataset.parte, x = MN.itens[k]; MN.itens[k] = x.p ? { s: x.s, aparte: true } : sessaoDela(x.s) || x; de(); });
     if ($('mnServ')) $('mnServ').onchange = () => {
       const v = $('mnServ').value.split('|'); lerItensManual();
       MN.outroAberto = v[0] === '__outro';
-      if (v[0] === 's') MN.itens.push({ s: v[1] }); else if (v[0] === 'c') MN.itens.push({ c: v[1] }); else if (v[0] === 'p') MN.itens.push({ p: v[1], s: v[2] });
+      if (v[0] === 's') MN.itens.push(sessaoDela(v[1]) || { s: v[1] }); else if (v[0] === 'c') MN.itens.push({ c: v[1] }); else if (v[0] === 'p') MN.itens.push({ p: v[1], s: v[2] });
       de();
       if (MN.outroAberto) $('mnOutro').focus();
     };
@@ -3851,20 +3919,39 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const w = soDig(MN.whats);
     clearTimeout(tCli);
     if (w.length < 10) {
-      if (MN.compras.length || MN.cli) { MN.compras = []; MN.cli = null; MN.itens = MN.itens.filter(x => !x.p); desenharItensManual(); }
+      if (MN.compras.length || MN.cli) { MN.compras = []; MN.cli = null; soSessoesDela(); desenharItensManual(); }
       return;
     }
     if (MN.cli && MN.cli.whats === w) return;
-    tCli = setTimeout(async () => {
-      try {
-        const r = await api('sessoesCombos', { whatsapp: w });
-        if (soDig(MN.whats) !== w || !$('mnItens')) return;
-        MN.cli = { whats: w, nova: r.nova, ultima: r.ultima };
-        MN.compras = (r.compras || []).filter(c => c.status === 'ativo' || c.status === 'vencido');
-        MN.itens = MN.itens.filter(x => !x.p || MN.compras.some(c => c.id_compra === x.p));
-        lerItensManual(); desenharItensManual();
-      } catch (e) { /* segue sem os combos: o servidor confere de novo */ }
-    }, 350);
+    tCli = setTimeout(() => trazerCliente(w), 350);
+  }
+  /** Sessão de um combo que não é desta cliente volta a ser o serviço normal. */
+  const soSessoesDela = () => { MN.itens = MN.itens.map(x => x.p && !MN.compras.some(c => c.id_compra === x.p) ? { s: x.s } : x); };
+  /** true = os serviços mudaram (entrou uma sessão do combo dela). */
+  async function trazerCliente(w) {
+    try {
+      const r = await api('sessoesCombos', { whatsapp: w });
+      if (soDig(MN.whats) !== w || !$('mnItens')) return false;
+      MN.cli = { whats: w, nova: r.nova, ultima: r.ultima };
+      MN.compras = (r.compras || []).filter(c => c.status === 'ativo' || c.status === 'vencido');
+      lerItensManual();
+      const antes = JSON.stringify(MN.itens);
+      soSessoesDela(); usarSessoes();
+      const mudou = JSON.stringify(MN.itens) !== antes;
+      if (mudou) { MN.durMao = false; MN.precoMao = false; }   // tempo e valor são contados de novo
+      desenharItensManual();
+      return mudou;
+    } catch (e) { return false; }   // segue sem os combos: o servidor confere de novo
+  }
+
+  /** Tocou em marcar antes de os combos dela chegarem? Espera, para a sessão não ser cobrada como serviço avulso. */
+  async function chegouSessao() {
+    const w = soDig(MN.whats);
+    if (MN.ag || w.length < 10 || (MN.cli && MN.cli.whats === w)) return false;
+    clearTimeout(tCli); carregando(true, 'Conferindo os combos dela...');
+    const mudou = await trazerCliente(w);
+    carregando(false);
+    return mudou;
   }
 
   function desenharManual() {
@@ -3896,7 +3983,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<label>Data de nascimento (opcional)<input class="inp" id="mnNasc" type="date" value="' + esc(MN.nasc) + '"></label>' +
       '<label>Observação (só você vê)<input class="inp" id="mnObs" maxlength="300" value="' + esc(MN.obs) + '" placeholder="Ex.: encaixe depois do expediente"></label></div>' +
       '<p class="err" id="mnErro"></p><button class="go" data-ok>' + (pux ? 'Encaixar neste horário' : 'Marcar horário') + '</button></div>' +
-      '<div class="acts"><a class="btn" href="' + esc(ME.link_agendamento) + '" target="_blank" rel="noopener">Abrir minha página de agendamento</a><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts"><a class="btn" href="' + esc(linkVer()) + '" target="_blank" rel="noopener">Abrir minha página de agendamento</a><button class="lnk" data-fechar>Fechar</button></div>');
     preencherListaManual();
     desenharItensManual();
     // Encaixe: marca o horário escolhido e mostra o tempo do serviço
@@ -3938,7 +4025,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (c && !soDig($('mnWhats').value)) { $('mnWhats').value = fone(c.whatsapp); achar(); }
     };
     achar();
-    $('sheetIn').querySelector('[data-ok]').onclick = () => vg ? confirmarEncaixe() : enviarManual(false);
+    $('sheetIn').querySelector('[data-ok]').onclick = async () => {
+      if (await chegouSessao()) { $('mnErro').textContent = 'Ela tem um combo com este serviço, então usei a sessão dela. Confira e toque de novo.'; return; }
+      if (vg) confirmarEncaixe(); else enviarManual(false);
+    };
   }
 
   function faltaNoManual() {
@@ -4118,7 +4208,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (n) abrirArte('vago', { dia: n.vago_data, hora: n.vago_hora, servico: n.servico_nome, fixo: true });
     });
   }
-  function agoraHM() { const d = new Date(); return hoje() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function agoraHM() { return hoje() + ' ' + hm(agoraMin()); }   // v4.0.1: hora de Brasília
   $('btNotif').addEventListener('click', abrirNotificacoes);
   $('sNotif').addEventListener('click', abrirNotificacoes);
 
@@ -4272,7 +4362,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   const dinheiro = v => Number(v || 0).toFixed(2).replace('.', ',');
   function baixarCsv(r) {
-    const c = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const c = v => { const s = String(v == null ? '' : v).replace(/^\s*[=+@-]/, x => "'" + x);   // v4.0.1: um nome com "=" não vira fórmula no Excel
+      return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const L = [];
     const linha = arr => L.push(arr.map(c).join(';'));
     linha(['Extrato · ' + r.studio]); linha(['Período', textoPeriodo(r.inicio, r.fim)]); linha([]);
@@ -5730,17 +5821,28 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   function horaImp(x) {
     if (x == null || x === '') return '';
-    if (typeof x === 'number') { const f = x % 1; if (f > 0) { const m = Math.round(f * 1440); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } return ''; }
-    const m = String(x).match(/(\d{1,2})[:h](\d{2})/); return m && +m[1] < 24 ? pad(+m[1]) + ':' + m[2] : '';
+    if (typeof x === 'number') { const f = x % 1; if (f > 0) { const m = Math.round(f * 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } return ''; }
+    const m = String(x).match(/(\d{1,2})\s*(?::\s*(\d{2})|h\s*(\d{2})?)/i);   // v4.0.1: aceita também "14h" e "2:30 PM"
+    if (!m) return '';
+    let h = +m[1]; const mi = m[2] || m[3] || '00', pm = /\bp\.?m/i.test(x), am = /\ba\.?m/i.test(x);
+    if (pm && h < 12) h += 12; if (am && h === 12) h = 0;
+    return h < 24 && +mi < 60 ? pad(h) + ':' + mi : '';
   }
   async function enviarImportar(gravar) {
     let dados;
     try { dados = montarImp(); } catch (e) { $('impErro').textContent = e.message; return; }
     carregando(true, gravar ? 'Importando...' : 'Conferindo...');
     try {
-      const r = await api('importar', Object.assign({ gravar: !!gravar }, dados));
+      // v4.0.1: o servidor recebe até 3.000 linhas por vez. Planilha maior vai em partes, em vez de cortar o que sobra
+      const campo = dados.clientes ? 'clientes' : 'agendamentos', linhas = dados[campo], POR_VEZ = 3000;
+      let x = null;
+      for (let i = 0; i === 0 || i < linhas.length; i += POR_VEZ) {
+        if (linhas.length > POR_VEZ) carregando(true, (gravar ? 'Importando ' : 'Conferindo ') + Math.min(i + POR_VEZ, linhas.length) + ' de ' + linhas.length + '...');
+        const p = (await api('importar', { gravar: !!gravar, [campo]: linhas.slice(i, i + POR_VEZ) })).resumo;
+        if (!x) x = p;
+        else Object.keys(p).forEach(k => { x[k] = Array.isArray(p[k]) ? x[k].concat(p[k]).slice(0, 5) : num(x[k]) + num(p[k]); });
+      }
       carregando(false);
-      const x = r.resumo;
       if (gravar) {
         limparCache(); CL.lista = null; MN.clientes = null;
         abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Importação concluída</h3><p class="hint">' + x.clientes_novos + ' cliente(s) nova(s)' + (IMP.tipo === 'agendamentos' ? ', ' + x.ags_futuros + ' horário(s) na agenda e ' + x.ags_passados + ' no histórico' : '') + '.</p></div><div class="acts"><button class="go" data-fechar>Pronto</button></div>');

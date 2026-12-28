@@ -17,7 +17,7 @@
  * vão para a planilha (aba "Calculadora", pelo arquivo Calculadora.gs).
  *
  * No index.html do painel, esta linha vem logo DEPOIS da do painel.js:
- *   <script src="calculadora.js?v=60"></script>
+ *   <script src="calculadora.js?v=61"></script>
  */
 (function () {
   'use strict';
@@ -470,7 +470,8 @@
   function situacao(chave) {
     const c = D.calcs[chave];
     if (!c) return '';
-    const r = calcular(c);
+    const meu = meusServicos().find(s => s.id_servico === chave);          // vale o preço de hoje, não o do dia do cálculo
+    const r = calcular(meu ? Object.assign({}, c, { cobra: meu.preco }) : c);
     if (!r.cobra) return '';
     return r.cobra >= r.preco - 0.01 ? 'ok' : 'baixo';
   }

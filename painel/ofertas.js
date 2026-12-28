@@ -4,7 +4,7 @@
  *   1. aba Marketing: criar, ligar, desligar e apagar combos e promoções;
  *   2. vender um combo e acompanhar as clientes (sessões, prazo e pagamento);
  *   3. ficha da cliente: os combos dela;
- *   4. atendimento: qual é a sessão e o aviso para a próxima cliente.
+ *   4. atendimento: a sessão contada sozinha e o aviso para a próxima cliente.
  *
  * Este arquivo carrega ANTES do painel.js e conversa com ele por window.LumiPainel.
  * As contas ficam em ../calculo.js. Você não precisa mudar nada aqui.
@@ -38,8 +38,8 @@ window.LumiOfertas = (function () {
       + '.of-prev{border-radius:16px;background:var(--soft);border:1px solid var(--line);padding:14px 16px;font-size:15px}.of-prev b{font-weight:600}.of-prev p{margin:2px 0 0;color:var(--mute);font-size:14px}.of-prev .v{color:var(--green);font-weight:600}.of-prev .r{color:var(--red)}.of-mais summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px}.of-mais>.f{padding-top:6px}'
       + '.of-tipos{display:grid;gap:8px;margin-top:14px}.of-tipos button{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:13px 16px;color:var(--ink)}.of-tipos b{display:block;font-weight:600}.of-tipos span{display:block;color:var(--mute);font-size:14px;line-height:1.45}'
       + '.of-ses{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px}.of-ses .l{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.of-ses .l b{font-weight:600}.of-ses .l span{color:var(--mute);font-size:14px;white-space:nowrap}.of-pts{display:flex;gap:5px;margin:10px 0 4px}.of-pts i{flex:1;height:8px;border-radius:9px;background:var(--off)}.of-pts i.f{background:var(--green)}.of-pts i.m{background:var(--gold)}'
-      + '.of-at{display:grid;gap:10px}.of-at>div{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:15px}.of-at b{display:block;font-weight:600}.of-at small{display:block;color:var(--mute);font-size:13.5px}.of-at button{flex:none;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;padding:0 12px;color:var(--ink)}'
-      + '.of-dez{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.of-dez .opt{min-height:52px;padding:4px}.of-px{border-radius:16px;background:var(--ybg);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);padding:14px 16px;font-size:15px;text-align:left;margin-top:12px}.of-px b{font-weight:600}.of-px p{margin:2px 0 10px;color:var(--mute);font-size:14px}';
+      + '.of-at{display:grid;gap:14px}.of-at>div{font-size:15px;min-width:0}.of-at b{display:block;font-weight:600;overflow-wrap:break-word}.of-at small{display:block;color:var(--mute);font-size:13.5px}.of-at .of-pts{margin:8px 0 6px}.of-at .ct{color:var(--ink);font-weight:500;font-size:14px}'
+      + '.of-px{border-radius:16px;background:var(--ybg);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent);padding:14px 16px;font-size:15px;text-align:left;margin-top:12px}.of-px b{font-weight:600}.of-px p{margin:2px 0 10px;color:var(--mute);font-size:14px}';
     document.head.appendChild(s);
   }
 
@@ -552,10 +552,10 @@ window.LumiOfertas = (function () {
   }
 
   // ===============================================================
-  // 4. Agenda e atendimento: serviços do horário e qual é a sessão
+  // 4. Agenda e atendimento: serviços do horário e a contagem das sessões
   // ===============================================================
   const itensDe = a => Array.isArray(a.itens) ? a.itens : [];
-  const sessaoTxt = i => num(i.sessao) ? 'sessão ' + num(i.sessao) + (num(i.sessoes) ? ' de ' + num(i.sessoes) : '') : '';
+  const sessaoTxt = i => num(i.sessao) && num(i.sessoes) > 1 ? 'sessão ' + num(i.sessao) + ' de ' + num(i.sessoes) : '';
   /** "Drenagem (sessão 2 de 5) + Limpeza". Sem sessão, é o nome normal do agendamento. */
   function nomeServicos(a, semSessao) {
     const l = itensDe(a);
@@ -570,36 +570,22 @@ window.LumiOfertas = (function () {
     return l.map((i, k) => [l.length > 1 ? (k + 1) + 'º serviço' : 'Serviço', nomeItem(i) + (sessaoTxt(i) ? ', ' + sessaoTxt(i) : '') + ' · ' + (i.tipo === 'sessao' ? 'já pago' : brl(i.valor)) + (origem(i) && i.tipo !== 'sessao' ? ' (' + origem(i) + ')' : '')])
       .concat(l.length > 1 ? [['Tempo total', L().dur(num(a.duracao_min))]] : [['Tempo', L().dur(num(a.duracao_min))]]);
   }
-  /** Quadro do atendimento: cada serviço com a sessão. */
+  /** "Já fez 1. Depois desta, restam 3." O sistema conta sozinho pelos atendimentos. */
+  function contagem(i, feita) {
+    const antes = num(i.feitas), restam = num(i.restam), falta = restam > 1 ? 'restam ' + restam : restam ? 'resta 1' : '';
+    if (feita) return falta ? 'Já fez ' + (antes + 1) + ', ' + falta + '.' : 'Já fez todas.';
+    return (antes ? 'Já fez ' + antes + '. ' : num(i.sessao) === 1 ? 'Esta é a primeira. ' : '') + (falta ? 'Depois desta, ' + falta + '.' : 'Esta é a última.');
+  }
+  /** Quadro do atendimento: cada serviço e, nos combos, qual é a sessão, quantas já foram e quantas restam. */
   function htmlAt(a) {
     const l = itensDe(a); if (!l.length) return '';
     estilo();
-    return '<div class="at-sec"><div class="of-at">' + l.map((i, k) => '<div><span><b>' + e(nomeItem(i)) + '</b><small>' + e([sessaoTxt(i) ? sessaoTxt(i).replace(/^s/, 'S') : '', origem(i)].filter(Boolean).join(' · ') || (l.length > 1 ? brl(i.valor) : 'Serviço avulso')) + '</small></span>' +
-      (a.status === 'faltou' || a.status === 'cancelado' ? '' : '<button type="button" data-ses="' + k + '">' + (sessaoTxt(i) ? 'Mudar sessão' : 'Marcar sessão') + '</button>') + '</div>').join('') + '</div></div>';
-  }
-  function ligarAt(el, a, pronto) {
-    el.querySelectorAll('[data-ses]').forEach(b => b.onclick = () => escolherSessao(a, itensDe(a)[+b.dataset.ses], pronto));
-  }
-  function escolherSessao(a, i, pronto) {
-    const doCombo = !!i.id_compra, max = doCombo ? num(i.sessoes) : SESSOES_MAX, E = { n: num(i.sessao), de: num(i.sessoes) };
-    const dez = (nome, ate, on) => '<div class="of-dez" data-ch="' + nome + '">' + Array.from({ length: ate }, (_, k) => '<button type="button" class="opt' + (k + 1 === on ? ' on' : '') + '" data-v="' + (k + 1) + '" aria-pressed="' + (k + 1 === on) + '">' + (k + 1) + 'ª</button>').join('') + '</div>';
-    folha('<h3>Qual é a sessão?</h3><p class="hint">' + e(nomeItem(i)) + ' · ' + e(a.cliente_nome) + (doCombo ? '. Combo ' + e(i.combo) + ': as outras sessões se ajustam sozinhas.' : '') + '</p>' + dez('ses', max, E.n) +
-      (doCombo ? '' : '<div class="mini-h">De um total de</div>' + chips('de', [[0, 'Sem total']].concat([2, 3, 4, 5, 6, 8, 10].map(n => [n, n + ' sessões'])), x => x === E.de) + '<p class="hint" style="font-size:14px;margin:12px 0 0">Para o Lumi contar sozinho e a cliente marcar as próximas pelo site, registre a venda de um combo.</p>') +
-      '<p class="err" id="seErro"></p><div class="acts"><button class="go" data-ok>Salvar</button>' + (!doCombo && E.n ? '<button class="btn" data-tira>Tirar a sessão</button>' : '') + '<button class="lnk" data-fechar>Fechar</button></div>');
-    ligarChips('ses', v => { E.n = num(v); }); ligarChips('de', v => { E.de = num(v); });
-    const salvar = async (n, de) => {
-      L().carregando(true, 'Salvando...');
-      try {
-        const r = await L().api('marcarSessao', { id_agendamento: a.id_agendamento, id_servico: i.id_servico, sessao: n, sessoes: de });
-        a.itens = r.agendamento.itens; L().carregando(false); L().fecharSheet(); L().limparCache(); L().esquecerFichas(); V.em = 0; L().toast('Sessão marcada ✓'); pronto();
-      } catch (x) { L().carregando(false); if (x.tipo !== 'sessao') q('#seErro').textContent = x.message; }
-    };
-    q('[data-ok]').onclick = () => {
-      if (!E.n) { q('#seErro').textContent = 'Toque no número da sessão.'; return; }
-      if (!doCombo && E.de && E.n > E.de) { q('#seErro').textContent = 'A ' + E.n + 'ª não cabe em ' + E.de + ' sessões.'; return; }
-      salvar(E.n, doCombo ? 0 : E.de);
-    };
-    if (q('[data-tira]')) q('[data-tira]').onclick = () => salvar(0, 0);
+    const feita = a.status === 'concluido', valendo = feita || a.status === 'confirmado';
+    return '<div class="at-sec"><div class="of-at">' + l.map(i => {
+      const ses = sessaoTxt(i);
+      return '<div><b>' + e(nomeItem(i)) + '</b><small>' + e([ses.replace(/^s/, 'S'), origem(i)].filter(Boolean).join(' · ') || (l.length > 1 ? brl(i.valor) : 'Serviço avulso')) + '</small>' +
+        (ses && valendo && 'restam' in i ? '<div class="of-pts" aria-hidden="true">' + Array.from({ length: num(i.sessoes) }, (_, k) => '<i class="' + (k < num(i.feitas) || (feita && k === num(i.sessao) - 1) ? 'f' : k === num(i.sessao) - 1 ? 'm' : '') + '"></i>').join('') + '</div><small class="ct">' + contagem(i, feita) + '</small>' : '') + '</div>';
+    }).join('') + '</div></div>';
   }
 
   /** Depois de finalizar: a próxima cliente pode vir antes? E o combo acabou? */
@@ -617,5 +603,5 @@ window.LumiOfertas = (function () {
   function abrir(aba) { if (aba) V.aba = aba; L().trocarAba('marketing'); window.scrollTo(0, 0); }
 
   return { desenhar: desenhar, abrir: abrir, editarCombo: editarCombo, novaOferta: escolherTipo, vender: vender, abrirCompra: abrirCompra, htmlFicha: htmlFicha, ligarFicha: ligarFicha,
-    nomeServicos: nomeServicos, linhasAg: linhasAg, htmlAt: htmlAt, ligarAt: ligarAt, depoisDeFinalizar: depoisDeFinalizar, mudou: () => { V.em = 0; }, sair: () => { V.compras = null; V.em = 0; } };
+    nomeServicos: nomeServicos, linhasAg: linhasAg, htmlAt: htmlAt, depoisDeFinalizar: depoisDeFinalizar, mudou: () => { V.em = 0; }, sair: () => { V.compras = null; V.em = 0; } };
 })();
