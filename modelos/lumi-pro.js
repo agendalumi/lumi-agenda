@@ -71,7 +71,7 @@ window.LumiPro = (function () {
   // ---------------------------------------------------------------
   // "Allana Ribeiro Beauty Studio" -> ['Allana Ribeiro', 'Beauty Studio']
   // "Studio Bella Cílios"          -> ['Bella Cílios', 'Studio']
-  const APOIO = /^(beauty studio|lash studio|brow studio|nail studio|nail designer|lash designer|hair studio|lash bar|nail bar|beauty|studio|estúdio|estudio|lash|lashes|brows?|nails?|designer|espaço|espaco|atelier|ateliê|salão|salao|clínica|clinica|estética|estetica|beleza|spa|barbearia|hair)$/i;
+  const APOIO = /^(beauty studio|lash studio|brow studio|nail studio|nail designer|lash designer|hair studio|lash bar|nail bar|beauty|studio|estúdio|estudio|lash|lashes|brows?|nails?|designer|espaço|espaco|atelier|ateliê|salão|salao|clínica|clinica|estética|estetica|esteticista|depilação|depilacao|beleza|spa|barbearia|hair)$/i;
   function partirNome(nome) {
     const p = String(nome || '').trim().split(/\s+/).filter(Boolean), n = p.length;
     for (let k = Math.min(2, n - 1); k >= 1; k--) { const ini = p.slice(0, k).join(' '); if (APOIO.test(ini)) return [p.slice(k).join(' '), ini]; }
@@ -104,7 +104,7 @@ window.LumiPro = (function () {
   // 3. Números para os selos (só aparecem quando existem de verdade)
   // ---------------------------------------------------------------
   function nota(d) {
-    const v = (d && d.vitrine) || [];
+    const v = ((d && d.vitrine) || []).filter(x => Number(x.media) > 0);   // v4 mídias: antes e depois sem nota não entra na média
     if (!v.length) return null;
     const m = v.reduce((t, x) => t + (Number(x.media) || 0), 0) / v.length;
     return { media: m.toFixed(1).replace('.', ','), qtd: v.length };

@@ -10,8 +10,8 @@
      Serve para qualquer área: cílios, unhas, cabelo, estética...
      Não precisa mudar nada aqui: tudo vem do painel do studio. -->
 <link rel="manifest" href="../manifest.webmanifest">
-<link rel="icon" href="../icones/favicon-32.png">
-<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#f5f1ea">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../modelos/reserva.css?v=beta3">
+<link rel="stylesheet" href="../modelos/reserva.css?v=60">
 <style>
 /* ============ Modelo Editorial ============ */
 :root{color-scheme:light;
@@ -142,6 +142,7 @@ nav a.nl:hover{color:var(--brand)}
 .go{background:var(--brand)}
 .sum h4{font-size:24px!important}
 @media(max-width:560px){.dark .bk-panel{padding:16px 12px}.sum .go{padding:0 16px}}
+@media(max-width:340px){.sum .go{padding:0 8px;font-size:11.5px;letter-spacing:.03em}}
 /* Visite */
 .vst{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:30px clamp(18px,2.4vw,34px)}
 .vst .ad{grid-column:1/7}
@@ -222,16 +223,15 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
         <p class="err" id="ferr" role="alert"></p>
       </form></section>
     <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
-    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Entre com o WhatsApp e a data de nascimento do agendamento para ver os seus horários.</p>
       <form class="fm" id="fb" novalidate>
-        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
         <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
-        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <label>Data de nascimento<input type="date" id="bNasc"></label>
+        <button type="submit" class="abtn" id="bBusca">Entrar</button>
         <p class="err" id="berr" role="alert"></p>
       </form>
       <div id="bRes"></div></section>
   </div>
-  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
 </div>
 <aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
 </div>
@@ -250,8 +250,9 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
   <div class="fb"><span id="stRodape">Agenda</span><span>site feito com <b>Lumi Agenda</b></span></div>
 </div></footer>
 
-<script src="../modelos/lumi-site.js?v=beta3"></script>
-<script src="../modelos/lumi-pro.js?v=pro1"></script>
+<script src="../modelos/lumi-site.js?v=60"></script>
+<script src="../modelos/lumi-pro.js?v=60"></script>
+<script src="../modelos/nichos.js?v=60"></script>
 <script>
 (function () {
   // Cores do modelo Editorial (a dona escolhe no painel).
@@ -262,7 +263,8 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
     rosa:      ['Rosa antigo','#b4466a', '#f7f0ef', '#efe2e1', '#dccbca'],
     terracota: ['Terracota', '#b5532c', '#f6f0e8', '#eee3d5', '#dbcbb6'],
     oliva:     ['Oliva',     '#5b6b2e', '#f3f2ea', '#e7e6d9', '#d0cfbd'],
-    marinho:   ['Marinho',   '#1f3b73', '#f2f2ee', '#e5e6e1', '#cfd1cb']
+    marinho:   ['Marinho',   '#1f3b73', '#f2f2ee', '#e5e6e1', '#cfd1cb'],
+    petroleo:  ['Azul-petróleo', '#0b6b7c', '#f0f4f4', '#e1eaea', '#c8d6d7']
   };
   var PALETAS = {};
   Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][2] }; });
@@ -278,6 +280,7 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
     var L = LumiSite, P = LumiPro, $ = L.$, esc = L.esc, ic = P.icone;
     var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 10);
     L.aplicarPaleta(PALETAS, e.cor);
+    var N = LumiNichos, nicho = e.nicho || N.inferir(sv) || 'cilios', tx = N.textos(nicho, 'editorial');   // desenhos e frases do tipo do studio
     var nome = e.nome_studio || 'Agenda online';
     var partes = P.partirNome(nome), esp = L.especialidades(sv), cats = L.categorias(sv);
     var pessoa = P.primeiroNome(e.nome_pessoa), nt = P.nota(d), apartir = P.faixaPreco(sv);
@@ -293,7 +296,7 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
     $('stMeta2').textContent = partes[1] ? partes[1] : 'Confirmação na hora';
     $('stNome').innerHTML = nomeIt(partes[0], esc);
     if (partes[0].length > 14) $('stNome').style.fontSize = 'clamp(54px,11vw,170px)';
-    if (e.frase_destaque) $('stFrase').innerHTML = P.fraseComDestaque(e.frase_destaque, esc);
+    $('stFrase').innerHTML = e.frase_destaque ? P.fraseComDestaque(e.frase_destaque, esc) : N.comDestaque(tx.frase);
     var pts = [[sv.length, sv.length === 1 ? 'serviço no cardápio' : 'serviços no cardápio']];
     if (nt) pts.push([nt.media + '★', nt.qtd + ' avaliações de clientes']);
     if (apartir) pts.push([L.brl(apartir).replace(',00', ''), 'a partir de']);
@@ -311,14 +314,14 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
       var lista = sv.filter(function (s) { var sc = String(s.categoria || '').trim(); return c === 'Outros' ? !sc : (!c || sc === c); });
       return '<div class="rv"><div class="mcat"><h3>' + esc(c || 'Serviços') + '</h3><small class="cap">' + lista.length + (lista.length === 1 ? ' item' : ' itens') + '</small></div>'
         + lista.map(function (s) {
-          return '<a class="mi" href="#agendar"><b>' + esc(s.nome) + '</b><i></i><em>' + L.brl(s.preco) + '</em><span class="cap">' + L.dur(s.duracao_min) + '<u>Agendar →</u></span></a>';
+          return '<a class="mi" href="#agendar"><b>' + esc(s.nome) + '</b><i></i><em>' + L.brl(s.preco) + '</em><span class="cap">' + L.dur(s.duracao_min) + N.etiqueta(e, s) + '<u>Agendar →</u></span></a>';
         }).join('') + '</div>';
     }).join('');
     $('servicos').hidden = !sv.length;
 
     // Sobre: a primeira linha vira a citação, o resto vira texto
     var txt = L.linhas(e.sobre).slice(0, 7);
-    if (!txt.length) txt = ['Cada cliente é atendida com hora marcada, calma e atenção inteira.', 'Trabalho com materiais de qualidade e tudo higienizado a cada atendimento.', 'O resultado é pensado para o seu estilo, a sua rotina e o seu rosto.'];
+    if (!txt.length) txt = tx.sobre;
     $('stQuote').textContent = txt[0];
     var resto = txt.slice(1);
     $('stTxt').innerHTML = resto.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
@@ -350,7 +353,7 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
     $('stGig').style.fontSize = 'clamp(64px,' + Math.min(21, Math.round(150 / n)) + 'vw,330px)';
     $('stRodape').textContent = '© ' + nome;
 
-    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    // v4 mídias: vitrine de antes/depois (a partir do 1º atendimento autorizado)
     L.vitrine(d, { classe: 'sec', titulo: '<div class="shd"><div class="num cap"><b>★</b> / Clientes</div><h2>Últimos <em>atendimentos</em></h2></div>' });
     P.revelar('.rv');
   }
@@ -362,6 +365,7 @@ footer{padding:clamp(40px,6vw,70px) 0 26px;overflow:hidden}
   };
 })();
 </script>
-<script src="../agenda.js?v=38"></script>
+<script src="../calculo.js?v=60"></script>
+<script src="../agenda.js?v=60"></script>
 </body>
 </html>

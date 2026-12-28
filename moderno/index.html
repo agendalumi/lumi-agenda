@@ -8,15 +8,15 @@
      Visual do protótipo aprovado, agora com os dados reais do studio.
      Não precisa mudar nada aqui: tudo vem do painel do studio. -->
 <link rel="manifest" href="../manifest.webmanifest">
-<link rel="icon" href="../icones/favicon-32.png">
-<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#00a0a8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Agendar">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Caveat+Brush&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../modelos/reserva.css?v=beta3">
+<link rel="stylesheet" href="../modelos/reserva.css?v=60">
 <style>
 /* Modelo Moderno: alegre e marcante, cara de campanha de marca de beleza */
 :root{color-scheme:light;--heroBg:#00a0a8;--heroInk:#ffffff;--word:#33b3b9;--acc:#ffd21f;--onAcc:#111111;--lightBg:#ffffff;--lightInk:#111111;--darkBg:#111111;--darkInk:#ffffff;--darkMute:#b9b9c2;--lightMute:#5b5b66;--c0:#00a0a8;--i0:#ffffff;--c1:#ff2e7e;--i1:#ffffff;--c2:#ffd21f;--i2:#111111;--c3:#111111;--i3:#ffd21f;--c4:#9edbde;--i4:#111111;--c5:#ffb0ce;--i5:#111111;--brandL:#111111;--onBrandL:#ffffff;--offL:#f3f3f6;--lineL:#e2e2e8;--cardL:#ffffff;--float:#ffd21f;--fd:Unbounded,'Arial Black',sans-serif;--fs:'Caveat Brush',cursive;--hw:900;--r:22px;--rs:14px;--rp:99px;--green:#13854f;--gbg:#dff3e7;--ongreen:#fff}
@@ -40,7 +40,7 @@ nav .in{display:flex;align-items:center;gap:22px;min-height:70px;color:var(--her
 .logo{font:var(--hw) 22px var(--fd);color:inherit;text-decoration:none;margin-right:auto;letter-spacing:-.01em}
 .logo i{font-style:normal;color:var(--acc)}
 nav a.nl{color:inherit;opacity:.8;text-decoration:none;font-size:15px;font-weight:500}nav a.nl:hover{opacity:1}
-nav .pill{min-height:44px;padding:0 20px}
+nav .pill{flex:none}nav .logo{min-width:0}nav .pill{min-height:44px;padding:0 20px}
 @media(max-width:760px){nav a.nl{display:none}}
 .hero{background:var(--heroBg);color:var(--heroInk);min-height:min(100svh,940px);position:relative;overflow:hidden;display:grid;grid-template-rows:1fr auto;padding-top:70px}
 .word{position:absolute;left:50%;top:44%;font:var(--hw) clamp(120px,27vw,420px)/.8 var(--fd);color:var(--word);letter-spacing:-.04em;white-space:nowrap;transform:translate(calc(-50% - var(--sy,0)*.25px),-50%);pointer-events:none;user-select:none}
@@ -113,8 +113,8 @@ nav .pill{min-height:44px;padding:0 20px}
 <nav id="nav"><div class="in"><a class="logo" href="#topo" id="stLogo">Agenda</a><a class="nl" href="#servicos">Serviços</a><a class="nl" href="#sobre">Sobre</a><a class="nl" href="#trabalhos">Trabalhos</a><a class="pill acc" href="#agendar">Agendar</a></div></nav>
 <header class="hero" id="topo">
   <div class="word" aria-hidden="true" id="stPalavra"></div>
-  <div class="stage" id="stage"><div class="fl f1"><svg viewBox="0 0 160 210"><g fill="currentColor"><path d="M20 10 L34 6 L150 196 L140 202Z"/><path d="M40 4 L54 8 L148 200 L140 202Z" opacity=".75"/><rect x="18" y="0" width="40" height="14" rx="7"/></g></svg></div><div class="fl f2"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f3" id="flCilios"></div><div class="fl f4"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f5"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="currentColor"/></svg></div><div class="shadow"></div><div class="medal" id="stFoto"></div></div>
-  <div class="in hfoot"><div><p class="kick" id="stKick">Agenda online</p><h1 id="stFrase">Cílios que falam por você.<span class="sc">e sobrancelha no ponto</span></h1><p class="lead" id="stLead">Viu um horário livre? Toca e já é seu. Agenda aberta 24 horas e confirmação na hora.</p></div>
+  <div class="stage" id="stage"><div class="fl f1" id="flPeca"></div><div class="fl f2"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f3" id="flCilios"></div><div class="fl f4"><svg viewBox="-30 -30 60 60"><path d="M0 -28 Q5.04 -5.04 28 0 Q5.04 5.04 0 28 Q-5.04 5.04 -28 0 Q-5.04 -5.04 0 -28Z" fill="currentColor"/></svg></div><div class="fl f5"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="currentColor"/></svg></div><div class="shadow"></div><div class="medal" id="stFoto"></div></div>
+  <div class="in hfoot"><div><p class="kick" id="stKick">Agenda online</p><h1 id="stFrase">Seu horário é agora.<span class="sc">toca e já é seu</span></h1><p class="lead" id="stLead">Viu um horário livre? Toca e já é seu. Agenda aberta 24 horas e confirmação na hora.</p></div>
   <div class="hbtn"><a class="pill acc" href="#agendar">Agendar horário</a><a class="pill" href="#servicos">Ver serviços</a></div></div>
 </header>
 <section class="sec light" id="servicos" hidden><div class="in">
@@ -124,7 +124,7 @@ nav .pill{min-height:44px;padding:0 20px}
   <div class="rnav"><button id="rp" aria-label="Anterior">‹</button><button id="rn" aria-label="Próximo">›</button></div>
 </div></section>
 <section class="sec dark" id="sobre" hidden><div class="in about"><div class="badge" aria-hidden="true"><svg viewBox="0 0 200 200"><defs><path id="bc" d="M100 100 m-78 0 a78 78 0 1 1 156 0 a78 78 0 1 1 -156 0"/></defs><text><textPath href="#bc" id="stAnel"></textPath></text></svg><span><svg viewBox="-30 -30 60 60"><path d="M0 -26 Q4.68 -4.68 26 0 Q4.68 4.68 0 26 Q-4.68 4.68 -26 0 Q-4.68 -4.68 0 -26Z" fill="currentColor"/></svg></span></div><div><h2 class="tt">Sem fila, sem espera<span class="sc">do jeitinho que tem que ser</span></h2><ul class="ablist" id="stItens"></ul></div></div></section>
-<section class="sec light" id="trabalhos" hidden><div class="in"><div class="shead"><h2 class="tt">Trabalhos<span class="sc">direto da cadeira</span></h2></div><div class="gal" id="stGaleria"></div></div></section>
+<section class="sec light" id="trabalhos" hidden><div class="in"><div class="shead"><h2 class="tt">Trabalhos<span class="sc" id="scTrab">direto da cadeira</span></h2></div><div class="gal" id="stGaleria"></div></div></section>
 <section class="sec light bkz"><div class="in"><div class="shead"><h2 class="tt" id="agendar">Bora marcar?<span class="sc">leva menos de um minuto</span></h2></div>
 <div class="bk">
 <div>
@@ -147,16 +147,15 @@ nav .pill{min-height:44px;padding:0 20px}
         <p class="err" id="ferr" role="alert"></p>
       </form></section>
     <section class="scr" id="s3"><div class="ticket" id="ticket"></div><button class="again" id="again">Fazer outro agendamento</button></section>
-    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Digite o código do seu ticket e o WhatsApp que você usou no agendamento.</p>
+    <section class="scr" id="s4"><h3>Cancelar ou remarcar</h3><p class="hint">Entre com o WhatsApp e a data de nascimento do agendamento para ver os seus horários.</p>
       <form class="fm" id="fb" novalidate>
-        <label>Código do agendamento<input type="text" id="bCod" placeholder="Ex.: LM-AB12" autocapitalize="characters"></label>
         <label>WhatsApp<input type="tel" id="bFone" autocomplete="tel" inputmode="numeric" placeholder="(21) 98888-7777"></label>
-        <button type="submit" class="abtn" id="bBusca">Buscar agendamento</button>
+        <label>Data de nascimento<input type="date" id="bNasc"></label>
+        <button type="submit" class="abtn" id="bBusca">Entrar</button>
         <p class="err" id="berr" role="alert"></p>
       </form>
       <div id="bRes"></div></section>
   </div>
-  <button class="again" id="gerenciar" style="display:none">Já agendou? Cancelar ou remarcar</button>
 </div>
 <aside class="sum" id="sum" aria-live="polite"><div class="lst"><h4>Seu agendamento</h4><div id="lst"></div></div><div class="info" id="info"></div><button class="go" id="go" disabled>Continuar</button></aside>
 </div>
@@ -165,12 +164,12 @@ nav .pill{min-height:44px;padding:0 20px}
 <div class="lks" id="stLinks"></div></div>
 <div><h3 style="margin:0 0 8px;font:var(--hw) 22px var(--fd)">Horários</h3><table class="hrs"><tbody id="hrs"></tbody></table></div></div>
 <div class="bigfoot"><div class="w" aria-hidden="true" id="stPalavra2"></div><p><span id="stRodape"></span>site feito com <b>Lumi Agenda</b></p></div></section>
-<script src="../modelos/lumi-site.js?v=beta3"></script>
+<script src="../modelos/lumi-site.js?v=60"></script>
+<script src="../modelos/nichos.js?v=60"></script>
 <script>
 (function () {
   // Cores do modelo Moderno (a dona escolhe no painel)
-  var PALETAS = {"turquesa": {"nome": "Turquesa", "v": {"--heroBg": "#00a0a8", "--heroInk": "#ffffff", "--word": "#33b3b9", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#00a0a8", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#9edbde", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#00a0a8"}, "pink": {"nome": "Pink", "v": {"--heroBg": "#ff2e7e", "--heroInk": "#ffffff", "--word": "#ff5898", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff2e7e", "--i0": "#ffffff", "--c1": "#2b3dff", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#ffb0ce", "--i4": "#111111", "--c5": "#aeb5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#ff2e7e"}, "cobalto": {"nome": "Cobalto", "v": {"--heroBg": "#2b3dff", "--heroInk": "#ffffff", "--word": "#5564ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#2b3dff", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#aeb5ff", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#2b3dff"}, "laranja": {"nome": "Laranja", "v": {"--heroBg": "#ff5a1f", "--heroInk": "#ffffff", "--word": "#ff7b4c", "--acc": "#ffe14d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff5a1f", "--i0": "#ffffff", "--c1": "#6a3dff", "--i1": "#ffffff", "--c2": "#ffe14d", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffe14d", "--c4": "#ffc0aa", "--i4": "#111111", "--c5": "#c6b5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffe14d"}, "tema": "#ff5a1f"}, "roxo": {"nome": "Roxo", "v": {"--heroBg": "#6c2bff", "--heroInk": "#ffffff", "--word": "#8955ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#6c2bff", "--i0": "#ffffff", "--c1": "#ff8a00", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#c7aeff", "--i4": "#111111", "--c5": "#ffd39e", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#6c2bff"}};
-  var ITENS_PADRAO = ["Agenda online aberta 24 horas por dia.", "Hora marcada de verdade, sem atraso.", "Efeito marcante, sempre combinando com o seu rosto."];
+  var PALETAS = {"turquesa": {"nome": "Turquesa", "v": {"--heroBg": "#00a0a8", "--heroInk": "#ffffff", "--word": "#33b3b9", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#00a0a8", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#9edbde", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#00a0a8"}, "pink": {"nome": "Pink", "v": {"--heroBg": "#ff2e7e", "--heroInk": "#ffffff", "--word": "#ff5898", "--acc": "#ffd21f", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff2e7e", "--i0": "#ffffff", "--c1": "#2b3dff", "--i1": "#ffffff", "--c2": "#ffd21f", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffd21f", "--c4": "#ffb0ce", "--i4": "#111111", "--c5": "#aeb5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffd21f"}, "tema": "#ff2e7e"}, "cobalto": {"nome": "Cobalto", "v": {"--heroBg": "#2b3dff", "--heroInk": "#ffffff", "--word": "#5564ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#2b3dff", "--i0": "#ffffff", "--c1": "#ff2e7e", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#aeb5ff", "--i4": "#111111", "--c5": "#ffb0ce", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#2b3dff"}, "laranja": {"nome": "Laranja", "v": {"--heroBg": "#ff5a1f", "--heroInk": "#ffffff", "--word": "#ff7b4c", "--acc": "#ffe14d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#ff5a1f", "--i0": "#ffffff", "--c1": "#6a3dff", "--i1": "#ffffff", "--c2": "#ffe14d", "--i2": "#111111", "--c3": "#111111", "--i3": "#ffe14d", "--c4": "#ffc0aa", "--i4": "#111111", "--c5": "#c6b5ff", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#ffe14d"}, "tema": "#ff5a1f"}, "roxo": {"nome": "Roxo", "v": {"--heroBg": "#6c2bff", "--heroInk": "#ffffff", "--word": "#8955ff", "--acc": "#c8ff3d", "--onAcc": "#111111", "--lightBg": "#ffffff", "--lightInk": "#111111", "--darkBg": "#111111", "--darkInk": "#ffffff", "--darkMute": "#b9b9c2", "--lightMute": "#5b5b66", "--c0": "#6c2bff", "--i0": "#ffffff", "--c1": "#ff8a00", "--i1": "#ffffff", "--c2": "#c8ff3d", "--i2": "#111111", "--c3": "#111111", "--i3": "#c8ff3d", "--c4": "#c7aeff", "--i4": "#111111", "--c5": "#ffd39e", "--i5": "#111111", "--brandL": "#111111", "--onBrandL": "#ffffff", "--offL": "#f3f3f6", "--lineL": "#e2e2e8", "--cardL": "#ffffff", "--float": "#c8ff3d"}, "tema": "#6c2bff"}, "petroleo": {"nome": "Azul-petróleo", "v": {"--heroBg": "#0092ad", "--heroInk": "#ffffff", "--word": "#33a8bd", "--acc": "#c4f1f7", "--onAcc": "#06303a", "--lightBg": "#ffffff", "--lightInk": "#0b1f24", "--darkBg": "#06303a", "--darkInk": "#ffffff", "--darkMute": "#a9c6cc", "--lightMute": "#4d6268", "--c0": "#0092ad", "--i0": "#ffffff", "--c1": "#075b6d", "--i1": "#ffffff", "--c2": "#c4f1f7", "--i2": "#06303a", "--c3": "#06303a", "--i3": "#c4f1f7", "--c4": "#8fd6e3", "--i4": "#06303a", "--c5": "#e3f6f9", "--i5": "#075b6d", "--brandL": "#06303a", "--onBrandL": "#ffffff", "--offL": "#eff7f9", "--lineL": "#d5e5e9", "--cardL": "#ffffff", "--float": "#c4f1f7"}, "tema": "#0092ad"}};
   var ANEL = "AGENDA ONLINE 24H · SEM FILA · ";
   var R = document.documentElement, nav = document.getElementById('nav');
   var rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -189,12 +188,14 @@ nav .pill{min-height:44px;padding:0 20px}
     rail.querySelectorAll('.card').forEach(function (c) { c.classList.toggle('hide', b.dataset.c !== 'todos' && c.dataset.cat !== b.dataset.c); });
     rail.scrollTo({ left: 0 });
   });
-  document.getElementById('flCilios').innerHTML = LumiSite.svgCilios();
 
   function preencher(d) {
     var L = LumiSite, $ = L.$, esc = L.esc;
     var e = d.estudio || {}, sv = d.servicos || [], gal = (d.galeria || []).slice(0, 8);
     L.aplicarPaleta(PALETAS, e.cor);
+    var N = LumiNichos, nicho = e.nicho || N.inferir(sv) || 'cilios', tx = N.textos(nicho, 'moderno');   // desenhos e frases do tipo do studio
+    var fl = N.flutuantes(nicho); $('flPeca').innerHTML = fl[0]; $('flCilios').innerHTML = fl[1];
+    if (tx.trabalhos) $('scTrab').textContent = tx.trabalhos;
     var nome = e.nome_studio || 'Agenda online';
     $('stLogo').innerHTML = L.logo(nome);
     $('stPalavra').textContent = $('stPalavra2').textContent = L.palavra(nome);
@@ -202,20 +203,21 @@ nav .pill{min-height:44px;padding:0 20px}
     var esp = L.especialidades(sv);
     $('stKick').textContent = [e.nome_pessoa, esp].filter(Boolean).join(' · ') || nome;
     if (e.frase_destaque) $('stFrase').textContent = e.frase_destaque;
+    else $('stFrase').innerHTML = esc(tx.frase) + '<span class="sc">' + esc(tx.cursiva) + '</span>';
     $('stFoto').innerHTML = e.foto_profissional
       ? L.img(e.foto_profissional, 'Foto de ' + (e.nome_pessoa || nome), 'class="ph" width="900" height="900"')
-      : L.svgCilios();
+      : N.principal(nicho);
     // Serviços em cartões
     var cats = L.categorias(sv);
     $('chips').innerHTML = cats.length > 1 ? '<button class="chip on" data-c="todos">Todos</button>' + cats.map(function (c) { return '<button class="chip" data-c="' + L.chaveCat(c) + '">' + esc(c) + '</button>'; }).join('') : '';
     rail.innerHTML = sv.map(function (s, i) {
-      var topo = s.foto_url ? L.img(s.foto_url, s.nome) : (L.ehSobrancelha(s) ? L.svgSobrancelha() : L.svgCilios());
+      var topo = s.foto_url ? L.img(s.foto_url, s.nome) : N.doServico(nicho, s);
       return '<article class="card" data-cat="' + L.chaveCat(s.categoria) + '"><div class="ctop c' + (i % 6) + '">' + topo + '</div>' +
-        '<div class="cbody"><h3>' + esc(s.nome) + '</h3><p>' + L.dur(s.duracao_min) + '</p><div class="crow"><b>' + L.brl(s.preco) + '</b><a class="plus" href="#agendar" aria-label="Agendar ' + esc(s.nome) + '">+</a></div></div></article>';
+        '<div class="cbody"><h3>' + esc(s.nome) + '</h3><p>' + L.dur(s.duracao_min) + N.etiqueta(e, s) + '</p><div class="crow"><b>' + L.brl(s.preco) + '</b><a class="plus" href="#agendar" aria-label="Agendar ' + esc(s.nome) + '">+</a></div></div></article>';
     }).join('');
     $('servicos').hidden = !sv.length;
     // Sobre
-    var itens = L.linhas(e.sobre).slice(0, 4); if (!itens.length) itens = ITENS_PADRAO;
+    var itens = L.linhas(e.sobre).slice(0, 4); if (!itens.length) itens = tx.sobre;
     $('stItens').innerHTML = itens.map(function (t, i) { return '<li><i>' + (i + 1) + '</i>' + esc(t) + '</li>'; }).join('');
     $('stAnel').textContent = (L.palavra(nome).slice(0, 16) + ' · ' + ANEL).toUpperCase();
     $('sobre').hidden = !sv.length && !e.sobre;
@@ -233,7 +235,7 @@ nav .pill{min-height:44px;padding:0 20px}
     L.horarios($('hrs'), d.disponibilidade);
     $('local').hidden = false;
     $('stRodape').textContent = nome + ' · ';
-    // Beta: vitrine de antes/depois (só com 5+ avaliações autorizadas)
+    // v4 mídias: vitrine de antes/depois (a partir do 1º atendimento autorizado)
     L.vitrine(d, { classe: 'sec dark', titulo: '<div class="shead"><h2 class="tt">Últimos atendimentos<span class="sc">antes e depois de verdade</span></h2></div>' });
   }
 
@@ -243,6 +245,7 @@ nav .pill{min-height:44px;padding:0 20px}
   };
 })();
 </script>
-<script src="../agenda.js?v=38"></script>
+<script src="../calculo.js?v=60"></script>
+<script src="../agenda.js?v=60"></script>
 </body>
 </html>

@@ -17,7 +17,7 @@
  * vão para a planilha (aba "Calculadora", pelo arquivo Calculadora.gs).
  *
  * No index.html do painel, esta linha vem logo DEPOIS da do painel.js:
- *   <script src="calculadora.js?v=1"></script>
+ *   <script src="calculadora.js?v=60"></script>
  */
 (function () {
   'use strict';
@@ -81,7 +81,8 @@
   // ---------------------------------------------------------------
   // 2. Modelos de serviço por área (o material é só um EXEMPLO)
   //    Cada material: [nome, preço da embalagem, rende quantos atendimentos]
-  //    Os nomes dos serviços são os mesmos do painel, para casar com os da dona.
+  //    Os nomes dos serviços são os mesmos do painel (../modelos/nichos.js), para casar com os da dona.
+  //    A tela só mostra as áreas do tipo do studio: cílios, depilação ou estética.
   // ---------------------------------------------------------------
   const DESC = ['Descartáveis (luva, máscara, algodão)', 40, 25];
   const AREAS = [
@@ -133,27 +134,65 @@
       ['Maquiagem de noiva', 120, [['Produtos de pele (base, corretivo, pó)', 600, 80], ['Olhos e boca', 400, 80], ['Cílios postiços premium', 30, 1], ['Fixador', 90, 40], ['Esponjas e descartáveis', 40, 25]]],
       ['Aula de automaquiagem', 120, [['Produtos usados na aula', 600, 60], ['Apostila impressa', 10, 1], ['Esponjas e descartáveis', 40, 25]]]
     ]],
-    ['Depilação', 'depil', [
-      ['Depilação com cera', 30, [['Cera', 45, 10], ['Espátulas e lenço', 30, 30], ['Pós-depilatório', 40, 30], DESC]],
-      ['Buço', 15, [['Cera', 45, 40], ['Espátulas', 20, 60], ['Pós-depilatório', 40, 80]]],
-      ['Axilas', 15, [['Cera', 45, 30], ['Espátulas', 20, 50], ['Pós-depilatório', 40, 60]]],
-      ['Meia perna', 30, [['Cera', 45, 10], ['Espátulas e lenço', 30, 30], ['Pós-depilatório', 40, 30], DESC]],
-      ['Perna inteira', 45, [['Cera', 45, 6], ['Espátulas e lenço', 30, 20], ['Pós-depilatório', 40, 20], DESC]],
-      ['Virilha', 30, [['Cera', 45, 12], ['Espátulas e lenço', 30, 30], ['Pós-depilatório', 40, 30], DESC]],
-      ['Depilação a laser', 30, [['Gel condutor', 60, 30], ['Calmante pós-laser', 80, 30], DESC]]
+    ['Depilação facial', 'depil', [
+      ['Buço', 15, [['Cera', 45, 40], ['Espátulas', 20, 80], ['Pré e pós-depilatório', 40, 80]]],
+      ['Queixo', 15, [['Cera', 45, 40], ['Espátulas', 20, 80], ['Pré e pós-depilatório', 40, 80]]],
+      ['Rosto completo', 30, [['Cera', 45, 20], ['Espátulas e lenço', 30, 60], ['Pré e pós-depilatório', 40, 60], DESC]],
+      ['Nariz', 10, [['Cera', 45, 50], ['Espátulas', 20, 80], ['Pré e pós-depilatório', 40, 80]]],
+      ['Orelhas', 15, [['Cera', 45, 50], ['Espátulas', 20, 80], ['Pré e pós-depilatório', 40, 80]]],
+      ['Contorno da barba', 20, [['Cera', 45, 30], ['Espátulas', 20, 60], ['Pré e pós-depilatório', 40, 80]]]
+    ]],
+    ['Depilação corporal', 'depil', [
+      ['Axilas', 15, [['Cera', 45, 30], ['Espátulas', 20, 60], ['Pré e pós-depilatório', 40, 80]]],
+      ['Braços', 30, [['Cera', 45, 12], ['Espátulas e lenço', 30, 36], ['Pré e pós-depilatório', 40, 36], DESC]],
+      ['Meia perna', 30, [['Cera', 45, 10], ['Espátulas e lenço', 30, 30], ['Pré e pós-depilatório', 40, 30], DESC]],
+      ['Perna inteira', 45, [['Cera', 45, 6], ['Espátulas e lenço', 30, 18], ['Pré e pós-depilatório', 40, 18], DESC]],
+      ['Coxas', 30, [['Cera', 45, 10], ['Espátulas e lenço', 30, 30], ['Pré e pós-depilatório', 40, 30], DESC]],
+      ['Barriga', 20, [['Cera', 45, 18], ['Espátulas e lenço', 30, 54], ['Pré e pós-depilatório', 40, 54], DESC]],
+      ['Lombar', 15, [['Cera', 45, 22], ['Espátulas e lenço', 30, 60], ['Pré e pós-depilatório', 40, 66], DESC]],
+      ['Peito e abdômen', 45, [['Cera', 45, 6], ['Espátulas e lenço', 30, 18], ['Pré e pós-depilatório', 40, 18], DESC]],
+      ['Costas', 40, [['Cera', 45, 6], ['Espátulas e lenço', 30, 18], ['Pré e pós-depilatório', 40, 18], DESC]],
+      ['Ombros', 20, [['Cera', 45, 16], ['Espátulas e lenço', 30, 48], ['Pré e pós-depilatório', 40, 48], DESC]],
+      ['Glúteos', 20, [['Cera', 45, 16], ['Espátulas e lenço', 30, 48], ['Pré e pós-depilatório', 40, 48], DESC]],
+      ['Pés e dedos', 10, [['Cera', 45, 50], ['Espátulas', 20, 80], ['Pré e pós-depilatório', 40, 80]]]
+    ]],
+    ['Depilação íntima', 'depil', [
+      ['Virilha simples', 20, [['Cera', 45, 18], ['Espátulas e lenço', 30, 54], ['Pré e pós-depilatório', 40, 54], DESC]],
+      ['Virilha cavada', 30, [['Cera', 45, 12], ['Espátulas e lenço', 30, 36], ['Pré e pós-depilatório', 40, 36], DESC]],
+      ['Virilha completa', 40, [['Cera', 45, 9], ['Espátulas e lenço', 30, 27], ['Pré e pós-depilatório', 40, 27], DESC]],
+      ['Perianal', 15, [['Cera', 45, 24], ['Espátulas e lenço', 30, 60], ['Pré e pós-depilatório', 40, 72], DESC]]
+    ]],
+    ['Depilação a laser', 'depil', [
+      ['Laser buço', 15, [['Gel condutor', 60, 80], ['Calmante pós-laser', 80, 80], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser axilas', 20, [['Gel condutor', 60, 60], ['Calmante pós-laser', 80, 60], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser virilha', 30, [['Gel condutor', 60, 40], ['Calmante pós-laser', 80, 40], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser meia perna', 40, [['Gel condutor', 60, 20], ['Calmante pós-laser', 80, 20], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser perna inteira', 60, [['Gel condutor', 60, 12], ['Calmante pós-laser', 80, 12], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser barba', 30, [['Gel condutor', 60, 40], ['Calmante pós-laser', 80, 40], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser costas', 40, [['Gel condutor', 60, 14], ['Calmante pós-laser', 80, 14], ['Lâmina para preparar', 3, 1], DESC]],
+      ['Laser peito e abdômen', 45, [['Gel condutor', 60, 14], ['Calmante pós-laser', 80, 14], ['Lâmina para preparar', 3, 1], DESC]]
     ]],
     ['Estética facial', 'facial', [
       ['Limpeza de pele', 90, [['Produtos da limpeza (sabonete, esfoliante, máscara)', 280, 20], ['Agulhas e lancetas', 20, 10], ['Gaze, algodão e lenço', 40, 20], DESC]],
       ['Peeling', 60, [['Ácido do peeling', 220, 20], ['Neutralizante e calmante', 90, 25], ['Gaze e pincel', 30, 20], DESC]],
       ['Microagulhamento', 90, [['Cartucho ou dermaroller', 30, 1], ['Ativos (sérum)', 160, 10], ['Anestésico', 90, 15], ['Gaze e filme', 30, 15], DESC]],
       ['Revitalização facial', 60, [['Ativos e máscara', 200, 15], ['Gaze e algodão', 30, 25], DESC]],
-      ['Dermaplaning', 45, [['Lâminas', 60, 10], ['Calmante e protetor', 90, 30], DESC]]
+      ['Dermaplaning', 45, [['Lâminas', 60, 10], ['Calmante e protetor', 90, 30], DESC]],
+      ['Hidratação facial', 60, [['Máscara e sérum', 160, 15], ['Sabonete e tônico', 80, 40], ['Gaze e algodão', 30, 25], DESC]],
+      ['Radiofrequência facial', 50, [['Gel condutor', 45, 40], ['Sérum e protetor', 90, 30], ['Gaze e algodão', 30, 25], DESC]]
     ]],
     ['Estética corporal', 'corporal', [
       ['Drenagem linfática', 60, [['Creme ou óleo', 60, 20], ['Lençol descartável', 40, 50]]],
-      ['Massagem relaxante', 60, [['Óleo de massagem', 55, 20], ['Lençol descartável', 40, 50], ['Essências', 40, 40]]],
       ['Massagem modeladora', 60, [['Creme redutor', 75, 15], ['Lençol descartável', 40, 50]]],
-      ['Radiofrequência', 50, [['Gel condutor', 45, 20], ['Lençol descartável', 40, 50]]]
+      ['Radiofrequência corporal', 50, [['Gel condutor', 45, 20], ['Lençol descartável', 40, 50]]],
+      ['Esfoliação corporal', 50, [['Esfoliante', 70, 12], ['Hidratante', 50, 20], ['Lençol descartável', 40, 50]]],
+      ['Pós-operatório', 60, [['Creme ou óleo', 60, 20], ['Gel condutor', 45, 20], ['Lençol descartável', 40, 50], DESC]]
+    ]],
+    ['Massagens', 'massagem', [
+      ['Massagem relaxante', 60, [['Óleo de massagem', 55, 20], ['Lençol descartável', 40, 50], ['Essências', 40, 40]]],
+      ['Pedras quentes', 75, [['Óleo de massagem', 55, 20], ['Pedras (desgaste)', 180, 200], ['Lençol descartável', 40, 50]]],
+      ['Reflexologia', 45, [['Creme para os pés', 40, 30], ['Lençol descartável', 40, 50]]],
+      ['Ventosaterapia', 40, [['Ventosas (desgaste)', 160, 200], ['Óleo de massagem', 55, 30], ['Lençol descartável', 40, 50]]]
     ]],
     ['Barbearia', 'barba', [
       ['Corte masculino', 40, [['Lâminas', 20, 20], ['Pomada e finalizador', 50, 40], ['Shampoo', 40, 40]]],
@@ -169,6 +208,19 @@
     for (const a of AREAS) for (const s of a[2]) if (norm(s[0]) === n) return { area: a[0], nome: s[0], min: s[1], mat: s[2] };
     return null;
   }
+  /** Tipo do studio (cilios, depilacao ou estetica) e as áreas que aparecem para ele. */
+  const nicho = () => { const N = window.LumiNichos, e = (ME && ME.estabelecimento) || {}; return !N ? '' : N.valido(e.nicho) ? e.nicho : N.inferir((ME && ME.servicos) || []) || 'cilios'; };
+  const areasDoNicho = () => { const k = nicho(), l = k ? window.LumiNichos.de(k).areas : null; return l ? l.map(n => AREAS.find(a => a[0] === n)).filter(Boolean) : AREAS; };
+  /** Na depilação pode haver dois serviços com o mesmo nome: um feminino e um masculino. */
+  const comPublico = s => nicho() === 'depilacao' && /^(feminino|masculino)$/.test(s.publico) && meusServicos().filter(x => norm(x.nome) === norm(s.nome)).length > 1 ? s.nome + ' (' + s.publico.slice(0, 4) + '.)' : s.nome;
+  /** Público de um serviço novo da depilação: o do catálogo, dentro de quem o studio atende. */
+  function publicoNovo(nome, lista) {
+    if (nicho() !== 'depilacao') return 'ambos';
+    const tem = p => lista.some(s => s.publico === p || !s.publico || s.publico === 'ambos'), f = tem('feminino'), m = tem('masculino');
+    if (f !== m) return f ? 'feminino' : 'masculino';
+    let para = ''; window.LumiNichos.de('depilacao').ramos.forEach(c => c[2].forEach(s => { if (norm(s[0]) === norm(nome)) para = s[2]; }));
+    return para === 'f' ? 'feminino' : para === 'm' ? 'masculino' : 'ambos';
+  }
   const copiaMat = m => (m || []).map(x => [x[0], x[1], x[2]]);
 
   // ---------------------------------------------------------------
@@ -180,7 +232,7 @@
     ganho: 3000,       // quanto quer ganhar por mês (só para achar a hora)
     horas: 0,          // horas que atende de verdade no mês (0 = calcular pelos horários)
     hora: 40,          // valor da hora (0 = ganho / horas)
-    fixos: { aluguel: 0, contas: 0, sistema: 69.9, impostos: 0, outros: 0 },
+    fixos: { aluguel: 0, contas: 0, sistema: 59.9, impostos: 0, outros: 0 },
     atend: 0,          // atendimentos no mês (0 = estimar)
     taxa: 3, margem: 20,
     calcs: {}          // um cálculo por serviço
@@ -297,7 +349,7 @@
     if (meu) {
       const mod = modeloPorNome(meu.nome);
       S = {
-        chave: chave, id: meu.id_servico, nome: meu.nome, area: meu.categoria || (mod && mod.area) || '',
+        chave: chave, id: meu.id_servico, nome: comPublico(meu), area: meu.categoria || (mod && mod.area) || '',
         min: num(meu.duracao_min) || (mod && mod.min) || 60,
         cobra: num(meu.preco),
         mat: salvo && salvo.mat ? copiaMat(salvo.mat) : copiaMat(mod && mod.mat)
@@ -427,13 +479,13 @@
     const meus = meusServicos();
     let h = '<div class="c-sub">1. Qual serviço?</div>';
     const areas = (meus.length ? ['<button type="button" class="opt' + (AREA === '' ? ' on' : '') + '" data-area="">Meus serviços</button>'] : [])
-      .concat(AREAS.map(a => '<button type="button" class="opt' + (AREA === a[0] ? ' on' : '') + '" data-area="' + esc(a[0]) + '">' + esc(a[0]) + '</button>'));
+      .concat(areasDoNicho().map(a => '<button type="button" class="opt' + (AREA === a[0] ? ' on' : '') + '" data-area="' + esc(a[0]) + '">' + esc(a[0]) + '</button>'));
     h += '<div class="chips areas">' + areas.join('') + '</div>';
     let lista;
     if (AREA === '' && meus.length) {
-      lista = meus.map(s => { const k = chaveDe(s, s.nome), st = situacao(k); return '<button type="button" class="opt' + (S && S.chave === k ? ' on' : '') + '" data-sv="' + esc(k) + '">' + esc(s.nome) + (st ? '<span class="pt ' + st + '"></span>' : '') + '</button>'; });
+      lista = meus.map(s => { const k = chaveDe(s, s.nome), st = situacao(k); return '<button type="button" class="opt' + (S && S.chave === k ? ' on' : '') + '" data-sv="' + esc(k) + '">' + esc(comPublico(s)) + (st ? '<span class="pt ' + st + '"></span>' : '') + '</button>'; });
     } else {
-      const a = AREAS.find(x => x[0] === AREA) || AREAS[0];
+      const a = areasDoNicho().find(x => x[0] === AREA) || areasDoNicho()[0];
       lista = a[2].map(s => {
         const meu = meus.find(m => norm(m.nome) === norm(s[0]));
         const k = meu ? meu.id_servico : 'm:' + norm(s[0]), st = situacao(k);
@@ -656,11 +708,11 @@
   async function servicosAtuais() {
     const r = await api('meusDados', {});
     ME = r;
-    return (r.servicos || []).map(s => ({
-      id_servico: s.id_servico, nome: s.nome, categoria: s.categoria || '', duracao_min: s.duracao_min,
-      preco: s.preco, foto_url: s.foto_url || '', ativo: s.ativo || 'sim'
-    }));
+    return (r.servicos || []).map(s => Object.assign({}, s));
   }
+  /** Só o serviço que mudou vai inteiro: os outros ficam como estão salvos (público, dias de retorno, preço agendado...). */
+  const salvarLista = (lista, mudou) => api('salvarServicos', {
+    servicos: lista.map(s => s === mudou ? s : { id_servico: s.id_servico, igual: true }), vistos: lista.filter(s => s.id_servico).map(s => s.id_servico) });
 
   function atualizarPainel() {
     // O painel busca os dados de novo (preços novos aparecem em Ajustes e no link)
@@ -677,7 +729,7 @@
       const s = lista.find(x => x.id_servico === S.id);
       if (!s) throw new Error('Não achei este serviço. Atualize o painel e tente de novo.');
       s.preco = String(r.preco);
-      await api('salvarServicos', { servicos: lista });
+      await salvarLista(lista, s);
       S.cobra = r.preco;
       guardarCalc();
       salvarNuvem(false);
@@ -701,8 +753,9 @@
     try {
       const lista = await servicosAtuais();
       if (lista.some(x => norm(x.nome) === norm(S.nome))) throw new Error('Você já tem um serviço com esse nome. Escolha em "Meus serviços".');
-      lista.push({ nome: S.nome, categoria: S.area, duracao_min: String(min), preco: String(r.preco), foto_url: '', ativo: 'sim' });
-      const j = await api('salvarServicos', { servicos: lista });
+      const criado = { nome: S.nome, categoria: S.area, duracao_min: String(min), preco: String(r.preco), foto_url: '', ativo: 'sim', publico: publicoNovo(S.nome, lista) };
+      lista.push(criado);
+      const j = await salvarLista(lista, criado);
       const novo = (j.servicos || []).find(x => norm(x.nome) === norm(S.nome));
       const antes = S.chave;
       if (novo) {
@@ -734,7 +787,7 @@
     const local = lerLocal();
     D = juntarPadrao(local);
     if (!local && ME.estabelecimento && num(ME.estabelecimento.valor_mensal)) D.fixos.sistema = num(ME.estabelecimento.valor_mensal);
-    AREA = meusServicos().length ? '' : (AREAS[0][0]);
+    AREA = meusServicos().length ? '' : areasDoNicho()[0][0];
     S = null;
     mostrarHora = false;
     $('sheetIn').innerHTML = '';

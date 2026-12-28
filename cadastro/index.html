@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Crie sua agenda online · Lumi Agenda</title>
 <!-- Lumi Agenda · v3.3: cadastro pelo site (…/cadastro/ ou …/cadastro/?c=CUPOM) -->
-<meta name="description" content="Agenda online para studios de cílios e sobrancelha. Crie sua conta e teste grátis.">
-<link rel="icon" href="../icones/favicon-32.png">
-<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<meta name="description" content="Agenda online para studios de cílios, depilação e estética. Crie sua conta e teste grátis.">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#17151c">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* Celulares antigos (sem light-dark) usam as cores claras */
+:root{color-scheme:light;--bg:#f6f3ee;--card:#ffffff;--soft:#f7f5f2;--ink:#17151c;--mute:#6b6772;--line:#e7e2da;--gold:#c9922a;--gbr:#fbf1da;--night:#17151c;--onnight:#f6f2ea;--red:#c0392b;--green:#0f7a4b}
+@supports (color:light-dark(#fff,#000)){
 :root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#0f0e12);--card:light-dark(#ffffff,#1a191e);--soft:light-dark(#f7f5f2,#141317);--ink:light-dark(#17151c,#f3f0ea);--mute:light-dark(#6b6772,#a7a3ad);--line:light-dark(#e7e2da,#2c2a32);--gold:light-dark(#c9922a,#f1c75e);--gbr:light-dark(#fbf1da,#2e2614);--night:#17151c;--onnight:#f6f2ea;--red:light-dark(#c0392b,#ff7a6b);--green:light-dark(#0f7a4b,#43d394)}
+}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
@@ -24,7 +28,7 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 .wrap{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 48px}
 .marca{display:flex;align-items:center;gap:8px;font:700 18px Outfit,sans-serif;margin-bottom:18px}
-.marca i{width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.marca i{flex:none;width:28px;height:28px;background:url(../icones/lumi-192.png?v=2) center/cover;border-radius:22%;box-shadow:0 0 0 1px #3b2a2d1f}
 .marca a{margin-left:auto;font:500 14px Inter,sans-serif;color:var(--mute)}
 .hero{border-radius:26px;padding:26px 22px;background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--gold) 34%,var(--night)) 0%,var(--night) 62%);color:var(--onnight);box-shadow:0 20px 50px -24px #0008}
 .hero small{display:inline-block;font-weight:600;font-size:13px;color:var(--night);background:var(--gold);border-radius:999px;padding:4px 12px;margin-bottom:14px}
@@ -85,6 +89,7 @@ button{cursor:pointer}
 .esc{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;border-radius:12px;min-height:44px;font:700 15px Outfit,sans-serif;border:1.5px solid #e9b94966;color:#f1c75e}
 .on .esc{background:linear-gradient(90deg,#f1c75e,#e9b949);color:#1d1b22;border-color:transparent}
 .lado{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}
+.lado.um{grid-template-columns:1fr}.lado.um .pl-c{padding:18px 16px 14px}.lado.um .pl-c li{font-size:13px}
 .pl-c{background:#1c1b21;border:1.5px solid #2f2d35;border-radius:18px;padding:16px 13px 12px;display:flex;flex-direction:column}
 .pl-c.on{border-color:#43d394;box-shadow:0 0 0 1px #43d394 inset}
 .pl-c ul{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid #2f2d35;display:flex;flex-direction:column;gap:6px;flex:1}
@@ -118,7 +123,7 @@ details.termos p,details.termos li{margin:6px 0;line-height:1.5}
 .estado{text-align:center;padding:36px 18px}
 .estado h1{font-size:26px;margin-bottom:8px}
 .estado p{color:var(--mute);margin:0 0 6px}
-.estado .ok{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:light-dark(#e3f3ea,#11291c);color:var(--green);font-size:30px;font-weight:700}
+.estado .ok{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:#e3f3ea;background:light-dark(#e3f3ea,#11291c);color:var(--green);font-size:30px;font-weight:700}
 .robo{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 </style>
 </head>
@@ -140,14 +145,14 @@ details.termos p,details.termos li{margin:6px 0;line-height:1.5}
     <form class="card f" id="form" novalidate autocomplete="on">
       <div><h2>Seus dados</h2><p class="hint">Leva 1 minutinho. Você já entra no painel no fim.</p></div>
       <label>Seu nome e sobrenome<input class="inp" id="nome" autocomplete="name" maxlength="80" placeholder="Ex.: Carla Mendes" required></label>
-      <label>Nome do studio<input class="inp" id="studio" autocomplete="organization" maxlength="60" placeholder="Ex.: Studio Bella Cílios" required></label>
+      <label>Nome do studio<input class="inp" id="studio" autocomplete="organization" maxlength="60" placeholder="Ex.: Studio Bella" required></label>
       <label>WhatsApp com DDD (vai ser o seu login)<input class="inp" id="whats" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="(21) 99999-9999" required></label>
       <label>E-mail (para recuperar a senha)<input class="inp" id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="voce@gmail.com" required></label>
       <label>Cidade (opcional)<input class="inp" id="cidade" autocomplete="address-level2" maxlength="80" placeholder="Ex.: Rio de Janeiro"></label>
       <label>Crie uma senha (mínimo 6 letras ou números)<span class="ver"><input class="inp" id="senha" type="password" autocomplete="new-password" maxlength="60" required><button type="button" id="verSenha" aria-label="Mostrar senha">Mostrar</button></span></label>
       <input class="robo" id="site" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
 
-      <div><h2 style="margin-top:6px">Escolha o plano</h2><p class="hint" id="dicaPlano">Você testa tudo do Ultimate grátis. A primeira mensalidade só vence no fim do teste e você paga pelo painel, no Pix ou no cartão de crédito.</p></div>
+      <div><h2 style="margin-top:6px">Escolha o plano</h2><p class="hint" id="dicaPlano">Você testa tudo do Ultimate grátis. A primeira mensalidade só vence no fim do teste e você escolhe no painel: cartão de crédito, que cobra sozinho todo mês, ou Pix.</p></div>
       <div class="planos" id="planos"></div>
 
       <div><h2 style="margin-top:6px">Cupom</h2><p class="hint">Se alguém te indicou, coloque o cupom aqui (opcional).</p></div>
@@ -159,7 +164,7 @@ details.termos p,details.termos li{margin:6px 0;line-height:1.5}
         <ul>
           <li>O Lumi Agenda guarda os dados do seu studio e das suas clientes (nome, WhatsApp, data de nascimento e agendamentos) só para fazer a agenda funcionar. Não vendemos nem passamos esses dados para ninguém.</li>
           <li>Você é a responsável pelos dados das suas clientes e pode pedir para corrigir ou apagar a qualquer momento.</li>
-          <li>O teste grátis não cobra nada. Depois dele, o plano escolhido é cobrado todo mês (ou no período escolhido). Você pode cancelar quando quiser, sem multa.</li>
+          <li>O teste grátis não cobra nada. Depois dele, o plano escolhido tem uma mensalidade: no Pix, você paga cada mês pelo painel; no cartão de crédito, a cobrança é automática todo mês, só se você ligar no painel. Você pode cancelar quando quiser, sem multa.</li>
           <li>Com mais de 3 dias de atraso, o link de agendamento é pausado (sem apagar nada) e volta na hora em que o pagamento é confirmado.</li>
           <li>Os pagamentos online são feitos pelo Mercado Pago. O Lumi Agenda não guarda dados de cartão.</li>
         </ul>
@@ -181,8 +186,9 @@ details.termos p,details.termos li{margin:6px 0;line-height:1.5}
 // Lumi Agenda · Cadastro pelo site
 // O link é .../cadastro/ (sem cupom) ou .../cadastro/?c=CUPOM.
 // A conta nasce com o teste grátis do Ultimate e a dona já entra no
-// painel. A primeira mensalidade vence no fim do teste; ela paga pelo
-// painel (botão "Pagar mensalidade", Pix ou cartão no Mercado Pago).
+// painel. A primeira mensalidade vence no fim do teste; no painel ela
+// liga a cobrança automática no cartão ou paga no Pix (Mercado Pago).
+// v4.0: só planos mensais, e o Free fechado para studios novos.
 // A linha LUMI_API precisa ser a MESMA URL dos outros arquivos.
 // =====================================================================
 const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4BufqYPvdptlnyi8Oi2pvlagY2pfqDOXYFjHv3XUiSxHIuAFGuA/exec';
@@ -193,8 +199,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const soDig = v => String(v || '').replace(/\D/g, '');
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C0 = (new URLSearchParams(location.search).get('c') || '').trim().toUpperCase();
-  const D = { precos: { free: 0, basico: 49.9, completo: 99.9 }, nomes: { free: 'Free', basico: 'Standard', completo: 'Ultimate' }, periodos: null, dias: 7, cupom: null, plano: 'completo', periodo: 'anual', perUlt: 'anual' };
-  // v3.3b: nome curto de cada período no seletor do Ultimate
+  const D = { precos: { free: 0, basico: 39.9, completo: 59.9 }, nomes: { free: 'Free', basico: 'Standard', completo: 'Ultimate' }, periodos: null, freeAberto: false, dias: 7, cupom: null, plano: 'completo', periodo: 'mensal', perUlt: 'mensal' };
+  // Nome curto de cada período no seletor do Ultimate (ele só aparece se houver mais de um período no servidor)
   const PER_CURTO = { anual: '1 ano', semestral: '6 meses', trimestral: '3 meses', mensal: 'Mensal' };
   const PER_ORDEM = ['anual', 'semestral', 'trimestral', 'mensal'];
   const DESC = {
@@ -253,7 +259,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const card = p => '<div role="button" tabindex="0" aria-pressed="' + (D.plano === p) + '" class="pl pl-c' + (D.plano === p ? ' on' : '') + '" data-p="' + p + '">' +
       '<div class="nm">' + esc(D.nomes[p] || p) + '</div><div class="sb">' + (p === 'free' ? 'Para experimentar' : 'O essencial, sem limites') + '</div>' +
       '<div class="pr"><s>R$</s><b>' + (D.precos[p] ? reais(D.precos[p]) : '0') + '</b><i>/mês</i></div><span class="dy">' + (D.precos[p] ? '≈ ' + porDia(D.precos[p]) + ' por dia' : 'Grátis para sempre') + '</span>' +
-      '<ul>' + LISTA[p].map(x => '<li' + (x[1] ? ' class="k"' : '') + '>' + esc(x[0]) + '</li>').join('') + '</ul>' + escolher(p, D.nomes[p] || p) + '</div>';
+      '<ul>' + LISTA[p].map(x => '<li' + (x[1] ? ' class="k"' : '') + '>' + esc(x[0]) + '</li>').join('') + '</ul>' + escolher(p, esc(D.nomes[p] || p)) + '</div>';
     $('planos').innerHTML =
       '<div role="button" tabindex="0" aria-pressed="' + (D.plano === 'completo') + '" class="pl pl-u' + (D.plano === 'completo' ? ' on' : '') + '" data-p="completo"><div class="in">' + seletor +
         '<div class="uh"><div><div class="nm">' + esc(D.nomes.completo || 'Ultimate') + '</div><div class="sb">Para quem quer lotar a agenda</div></div>' +
@@ -261,10 +267,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         '<span class="dy">≈ ' + porDia(m) + ' por dia, menos que um café</span>' +
         (n > 1 ? '<span class="tot">' + brl(m * n) + (n === 12 ? ' por ano' : ' a cada ' + n + ' meses') + (eco > 0 ? ' · <em>economize ' + eco + '%</em>' : '') + '</span>' : '') +
         '<div class="feat">' + FEAT_U.map(f => '<div class="fe"><div class="ic"><svg viewBox="0 0 24 24">' + f[0] + '</svg></div><div><h3>' + f[1] + '</h3><p>' + f[2] + '</p></div></div>').join('') + '</div>' +
-        '<div class="plus">E ainda <b>tudo do Standard</b>, sem limites</div>' + escolher('completo', D.nomes.completo || 'Ultimate') + testeU +
+        '<div class="plus">E ainda <b>tudo do Standard</b>, sem limites</div>' + escolher('completo', esc(D.nomes.completo || 'Ultimate')) + testeU +
       '</div></div>' +
-      '<div class="lado">' + card('free') + card('basico') + '</div>' +
-      '<p class="ft">Standard inclui tudo do Free, sem limites e sem o selo. Valor por dia calculado em 30 dias.</p>';
+      '<div class="lado' + (D.freeAberto ? '' : ' um') + '">' + (D.freeAberto ? card('free') : '') + card('basico') + '</div>' +
+      '<p class="ft">' + (D.freeAberto ? 'Standard inclui tudo do Free, sem limites e sem o selo. ' : '') + 'Valor por dia calculado em 30 dias.</p>';
     $('planos').querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); D.perUlt = b.dataset.per; D.plano = 'completo'; desenharPlanos(); }));
     desenharResumo();
   }
@@ -356,7 +362,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     desenharPlanos();
     try {
       const r = await apiGet(Object.assign({ acao: 'cupomCadastro' }, C0 ? { codigo: C0 } : {}));
-      D.precos = r.precos || D.precos; D.nomes = r.nomes_planos || D.nomes; D.periodos = r.periodos || null; D.dias = r.dias_teste || D.dias; D.cupom = r.cupom || null;
+      D.precos = r.precos || D.precos; D.nomes = r.nomes_planos || D.nomes; D.periodos = r.periodos || null; D.freeAberto = !!r.free_aberto; D.dias = r.dias_teste || D.dias; D.cupom = r.cupom || null;
       const w = soDig(r.whatsapp_lumi);
       if (w) $('ajuda').href = 'https://api.whatsapp.com/send?phone=' + (w.length <= 11 ? '55' + w : w) + '&text=' + encodeURIComponent('Oi! Estou criando minha conta no Lumi Agenda e preciso de ajuda.');
       else $('ajuda').hidden = true;
@@ -364,7 +370,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } catch (e) {
       if (C0) { $('cupomMsg').className = 'msg err'; $('cupomMsg').textContent = e.message + ' Você pode criar a conta sem cupom.'; }
       // sem o cupom, tenta pegar só os preços
-      try { const r = await apiGet({ acao: 'cupomCadastro' }); D.precos = r.precos || D.precos; D.periodos = r.periodos || null; D.dias = r.dias_teste || D.dias; } catch (x) { /* usa os preços padrão */ }
+      try { const r = await apiGet({ acao: 'cupomCadastro' }); D.precos = r.precos || D.precos; D.periodos = r.periodos || null; D.freeAberto = !!r.free_aberto; D.dias = r.dias_teste || D.dias; } catch (x) { /* usa os preços padrão */ }
       mostrarCupom();
     }
     desenharPlanos();

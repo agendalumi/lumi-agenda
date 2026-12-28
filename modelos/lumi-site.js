@@ -45,6 +45,7 @@ window.LumiSite = (function () {
     const p = paletas[chave] || paletas[Object.keys(paletas)[0]];
     const R = document.documentElement;
     Object.keys(p.v).forEach(k => R.style.setProperty(k, p.v[k]));
+    R.dataset.cor = paletas[chave] ? chave : '';   // para ajustes finos no CSS de cada modelo
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc && p.tema) tc.content = p.tema;
   }
@@ -60,7 +61,6 @@ window.LumiSite = (function () {
     else { el.style.visibility = 'hidden'; }
   }
 
-  /** Desenho de cílios (usado quando ainda não há foto). */
   /** Desenho de cílios (o mesmo dos protótipos), usado quando ainda não há foto. */
   function svgCilios() {
     return '<svg viewBox="0 0 300 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M30 170 Q150 110 270 170" stroke-width="6"/><g stroke-width="4.2"><path d="M49.2 161.2 Q23.4 147.6 16.5 134.1"/><path d="M63.6 155.6 Q35.1 138.1 30.9 120.7"/><path d="M78.0 150.8 Q47.6 129.5 47.1 108.2"/><path d="M92.4 146.9 Q61.3 122.0 65.0 97.1"/><path d="M106.8 143.9 Q76.1 115.8 84.6 87.8"/><path d="M121.2 141.7 Q92.1 111.3 105.6 80.8"/><path d="M135.6 140.4 Q109.2 108.5 127.5 76.5"/><path d="M150.0 140.0 Q127.2 107.5 150.0 75.0"/><path d="M164.4 140.4 Q190.8 108.5 172.5 76.5"/><path d="M178.8 141.7 Q207.9 111.3 194.4 80.8"/><path d="M193.2 143.9 Q223.9 115.8 215.4 87.8"/><path d="M207.6 146.9 Q238.7 122.0 235.0 97.1"/><path d="M222.0 150.8 Q252.4 129.5 252.9 108.2"/><path d="M236.4 155.6 Q264.9 138.1 269.1 120.7"/><path d="M250.8 161.2 Q276.6 147.6 283.5 134.1"/></g></g></svg>';
@@ -80,8 +80,11 @@ window.LumiSite = (function () {
 
   /** "cílios e sobrancelhas" a partir das categorias (ou dos serviços). */
   function especialidades(servicos) {
-    const cats = categorias(servicos).map(c => c.toLowerCase());
+    let cats = categorias(servicos).map(c => c.toLowerCase());
     if (!cats.length) return '';
+    // "depilação facial, depilação corporal e depilação a laser" vira "depilação facial, corporal e a laser"
+    const ja = {};
+    cats = cats.map(c => { const p = c.split(' ')[0], r = p.length < c.length && ja[p] ? c.slice(p.length + 1) : c; ja[p] = true; return r; });
     return cats.length === 1 ? cats[0] : cats.slice(0, -1).join(', ') + ' e ' + cats[cats.length - 1];
   }
 
@@ -117,7 +120,7 @@ window.LumiSite = (function () {
 
   // ---------------------------------------------------------------
   // Beta · Vitrine "Últimos atendimentos" (antes/depois + comentário)
-  // Só aparece com 5 avaliações ou mais autorizadas pelas clientes
+  // v4 mídias: aparece já com o 1º atendimento autorizado, com ou sem nota
   // (o servidor já manda no máximo as 10 últimas).
   // ---------------------------------------------------------------
   const ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.2 1 6-5.35-2.8-5.35 2.8 1-6L3.3 9.6l6-.9z"/></svg>';
@@ -139,7 +142,7 @@ window.LumiSite = (function () {
       + '.vt-est{display:flex;gap:2px}.vt-est svg{width:16px;height:16px;fill:#e2a72e}.vt-est svg.off{fill:none;stroke:#c9c3b8;stroke-width:1.5}'
       + '.vt-txt q{font-size:15px;line-height:1.5;quotes:"\\201C" "\\201D"}'
       + '.vt-txt small{color:var(--mute);font-size:13px}.vt-txt small b{color:var(--ink);font-weight:600}'
-      + '.vt-nav{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}'
+      + '.vt-nav[hidden]{display:none}.vt-nav{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}'
       + '.vt-nav button{width:44px;height:44px;border-radius:var(--rp,99px);border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}'
       + '.dark .vt-card,.dark .vt-nav button{background:rgba(255,255,255,.06);color:inherit;border-color:rgba(255,255,255,.14)}.dark .vt-txt small b{color:inherit}.dark .vt-fotos{background:rgba(255,255,255,.14)}'
       + '@media (min-width:1000px){.vt-track{grid-auto-columns:calc((100% - 32px)/3)}}'
@@ -162,14 +165,14 @@ window.LumiSite = (function () {
     const lista = (d && d.vitrine) || [];
     const velha = $('vitrine'); if (velha) velha.remove();
     clearInterval(vitrineTimer);
-    if (lista.length < 5) return;
+    if (!lista.length) return;
     const alvo = $('agendar') && $('agendar').closest('section'); if (!alvo) return;
     cssVitrine();
     const cards = lista.map(v => {
       const fotos = [['antes', 'Antes'], ['depois', 'Depois']].filter(f => v[f[0]]);
       return '<article class="vt-card">'
         + (fotos.length ? '<div class="vt-fotos' + (fotos.length === 1 ? ' um' : '') + '">' + fotos.map(f => '<figure>' + img(v[f[0]], f[1] + ' · ' + (v.servico || '')) + '<figcaption>' + f[1] + '</figcaption></figure>').join('') + '</div>' : '')
-        + '<div class="vt-txt">' + estrelas(v.media)
+        + '<div class="vt-txt">' + (v.media ? estrelas(v.media) : '')   // sem nota = a cliente ainda não avaliou
         + (v.comentario ? '<q>' + esc(v.comentario) + '</q>' : '')
         + '<small><b>' + esc(v.nome || 'Cliente') + '</b>' + (v.servico ? ' · ' + esc(v.servico) : '') + '</small></div></article>';
     }).join('');
@@ -178,7 +181,7 @@ window.LumiSite = (function () {
     sec.setAttribute('aria-label', 'Últimos atendimentos');
     sec.innerHTML = '<div class="in">' + ((op && op.titulo) || '<h2>Últimos atendimentos</h2>')
       + '<div class="vt-wrap"><div class="vt-track" id="vtTrack" tabindex="0">' + cards + '</div>'
-      + '<div class="vt-nav"><button type="button" id="vtAnt" aria-label="Anterior">‹</button><button type="button" id="vtProx" aria-label="Próximo">›</button></div></div></div>';
+      + '<div class="vt-nav"' + (lista.length > 1 ? '' : ' hidden') + '><button type="button" id="vtAnt" aria-label="Anterior">‹</button><button type="button" id="vtProx" aria-label="Próximo">›</button></div></div></div>';
     alvo.before(sec);
     const tr = $('vtTrack');
     const passo = () => { const c = tr.querySelector('.vt-card'); return c ? c.getBoundingClientRect().width + 16 : 300; };

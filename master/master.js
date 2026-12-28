@@ -4,6 +4,8 @@
  * ver números e alertas, cadastrar studios, dar baixa no Pix, cobrar
  * pelo WhatsApp, mudar plano/modelo/cor/status, gerar senha nova e
  * excluir um studio para sempre.
+ * v4.0: só planos mensais, Free fechado para studios novos e cobrança
+ * automática no cartão (situação e botão de desligar em Detalhes).
  * v3.1: o Ultimate pode ser trimestral, semestral ou anual (botões
  * "Período" no cadastro e no detalhe do studio).
  * v3.2: Indicações. Todo studio tem um cupom (ex.: BELLA). A tela
@@ -66,23 +68,27 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   //    ou mudar um plano, mude só lá. Aqui fica apenas o nome bonito.
   // ---------------------------------------------------------------
   const NOMES_PLANOS = { free: 'Free', basico: 'Standard', completo: 'Ultimate', premium: 'Premium' };
-  let PLANOS = { free: 0, basico: 49.90, completo: 99.90 };      // reserva, caso a API ainda não mande a lista
+  let PLANOS = { free: 0, basico: 39.90, completo: 59.90 };      // reserva, caso a API ainda não mande a lista
   const nomePlano = p => NOMES_PLANOS[p] || (p ? p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' ') : '–');
   const planoComSite = p => p && p !== 'basico' && p !== 'free';   // planos acima do Básico usam os modelos de site
   const precoPlano = p => num(PLANOS[p]) > 0 ? brl(PLANOS[p]) + '/mês' : 'Grátis';
   // Períodos do Ultimate (vêm da API, constante PERIODOS no Codigo.gs). Os outros planos são sempre mensais.
-  let PERIODOS = {
-    mensal: { nome: 'Mensal', meses: 1 },
-    trimestral: { nome: 'Trimestral', meses: 3, preco_mes: 89.90 },
-    semestral: { nome: 'Semestral', meses: 6, preco_mes: 79.90 },
-    anual: { nome: 'Anual', meses: 12, preco_mes: 69.90 }
-  };
+  // v4.0: hoje só existe o mensal, e a escolha de período não aparece. Se você acrescentar outro lá, ela volta sozinha.
+  let PERIODOS = { mensal: { nome: 'Mensal', meses: 1 } };
   let PLANO_COM_PERIODOS = 'completo';
-  const temPeriodos = p => p === PLANO_COM_PERIODOS;
+  let FREE_ABERTO = false;   // v4.0: o Free não aceita studios novos (constante FREE_ABERTO no Codigo.gs)
+  /** Planos que você pode escolher. O Free só aparece para o studio que já está nele. */
+  const planosParaEscolher = atual => Object.keys(PLANOS).filter(p => p !== 'free' || FREE_ABERTO || atual === 'free');
+  const temPeriodos = p => p === PLANO_COM_PERIODOS && Object.keys(PERIODOS).length > 1;
+  // v4.0: cobrança automática no cartão (o Mercado Pago cobra e a baixa é sozinha)
+  const autoDe = e => (e && e.cobranca_auto) || { ligada: false };
+  const BANDEIRAS = { visa: 'Visa', master: 'Mastercard', elo: 'Elo', amex: 'American Express', hipercard: 'Hipercard' };
+  const nomeCartao = a => (BANDEIRAS[a.cartao] || 'Cartão') + (a.final ? ' final ' + a.final : '');
+  const tagAuto = e => !autoDe(e).ligada ? '' : autoDe(e).erro ? '<span class="tag r">Cartão recusado</span>' : '<span class="tag g">Cartão automático</span>';
   const periodoDe = e => e && temPeriodos(e.plano) && PERIODOS[e.periodo] ? e.periodo : 'mensal';
   const mesesDe = e => (PERIODOS[periodoDe(e)] || { meses: 1 }).meses;
   const precoMesPeriodo = (plano, per) => per !== 'mensal' && PERIODOS[per] && temPeriodos(plano) ? num(PERIODOS[per].preco_mes) : num(PLANOS[plano]);
-  /** Texto do botão de período: "R$ 69,90/mês" e embaixo "R$ 838,80 a cada 12 meses". */
+  /** Texto do botão de período: o valor por mês e, nos períodos longos, o valor de cada cobrança. */
   const opcoesPeriodo = plano => Object.keys(PERIODOS).map(k => {
     const m = PERIODOS[k].meses, v = precoMesPeriodo(plano, k);
     return [k, PERIODOS[k].nome, brl(v) + '/mês' + (m > 1 ? ' · ' + brl(v * m) : '')];
@@ -91,6 +97,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   function lerPeriodos(j) {
     if (j && j.periodos && Object.keys(j.periodos).length) PERIODOS = j.periodos;
     if (j && j.plano_com_periodos) PLANO_COM_PERIODOS = j.plano_com_periodos;
+    if (j && 'free_aberto' in j) FREE_ABERTO = !!j.free_aberto;
   }
   const nomePeriodo = e => periodoDe(e) === 'mensal' ? '' : PERIODOS[periodoDe(e)].nome;
   // Nos 7 dias de teste, todo studio usa o Completo (a API manda em_teste)
@@ -100,7 +107,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     : brl(e.valor_mensal) + '/mês (' + brl(num(e.valor_mensal) * mesesDe(e)) + ' a cada ' + mesesDe(e) + ' meses)';
   const MODELOS = { delicado: 'Delicado', luxo: 'Luxo', moderno: 'Moderno', requinte: 'Requinte', aurora: 'Aurora', editorial: 'Editorial' };
   const linkPainel = e => String(e.link || '').split('/?')[0] + '/painel/';
-  const CORES = { grafite: ['#1d1b22', 'Grafite'], rosa: ['#c2416b', 'Rosa'], lilas: ['#7448c8', 'Lilás'], vinho: ['#8a2040', 'Vinho'], azul: ['#2853c9', 'Azul'] };
+  const CORES = { grafite: ['#1d1b22', 'Grafite'], rosa: ['#c2416b', 'Rosa'], lilas: ['#7448c8', 'Lilás'], vinho: ['#8a2040', 'Vinho'], azul: ['#2853c9', 'Azul'], petroleo: ['#0a7487', 'Azul-petróleo'] };
+  // Tipo do studio (nicho). A dona escolhe no painel dela; aqui dá para ajudar.
+  const NICHOS = { cilios: 'Cílios e sobrancelha', depilacao: 'Depilação', estetica: 'Estética' };
   const STATUS = { teste: 'Em teste', ativo: 'Ativo', vitalicio: 'Vitalício', bloqueado: 'Bloqueado', suspenso: 'Suspenso', cancelado: 'Cancelado' };
   const STATUS_DICA = { teste: 'Teste grátis', ativo: 'Pagando', vitalicio: 'Nunca paga mensalidade', suspenso: 'Pausa manual', cancelado: 'Encerrado (dados guardados)' };
 
@@ -163,7 +172,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     },
     salvar(j) {
       try { localStorage.setItem(this.k, JSON.stringify({ tk: TOKEN.slice(-16), lista: j.estabelecimentos || [], planos: j.planos || null, regras_indicacao: j.regras_indicacao || null,
-        periodos: j.periodos || null, plano_com_periodos: j.plano_com_periodos || null, em: Date.now() })); }
+        periodos: j.periodos || null, plano_com_periodos: j.plano_com_periodos || null, free_aberto: !!j.free_aberto, em: Date.now() })); }
       catch (e) { /* aparelho sem espaço: tudo bem */ }
     },
     apagar() { try { localStorage.removeItem(this.k); } catch (e) { /* tudo bem */ } }
@@ -330,16 +339,18 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     const alertas = vivos.filter(e => e.status !== 'suspenso' && ['vence_hoje', 'atrasado', 'bloqueado'].indexOf((e.pagamento || {}).situacao) >= 0)
       .sort((a, b) => situacao(b).peso - situacao(a).peso);
     $('alertas').innerHTML = alertas.map(e => {
-      const s = situacao(e), p = e.pagamento;
-      const txt = p.situacao === 'bloqueado' ? 'Link bloqueado. Volta na hora quando você der baixa.'
+      const s = situacao(e), p = e.pagamento, au = autoDe(e);
+      const txt = au.ligada ? (au.erro ? 'O cartão foi recusado. ' + au.erro + ' Ela já foi avisada para trocar o cartão ou pagar no Pix.' : 'Cobrança automática no cartão. A baixa é sozinha, você não precisa fazer nada.')
+        : p.situacao === 'bloqueado' ? 'Link bloqueado. Volta na hora quando você der baixa.'
         : p.situacao === 'atrasado' ? 'Bloqueia sozinho com mais de 3 dias de atraso.' : 'Mensalidade vence hoje.';
       return '<div class="alerta ' + (s.cls === 'r' ? 'r' : 'y') + '"><div class="grow"><b>' + esc(e.nome_studio) + ' · ' + brl(p.valor) + '</b>' + esc(txt) + '</div>' +
-        '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Dar baixa</button></div>';
+        (au.ligada ? '<button class="btn" type="button" data-abrir="' + esc(e.id_estabelecimento) + '">Detalhes</button>' : '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Dar baixa</button>') + '</div>';
     }).join('');
 
     // Filtros
     const conta = f => LISTA.filter(filtroFn(f)).length;
-    const FILTROS = [['todos', 'Todos'], ['atraso', 'Atrasados'], ['teste', 'Em teste'], ['ativo', 'Ativos'], ['free', 'Free'], ['parados', 'Suspensos/cancelados']];
+    const FILTROS = [['todos', 'Todos'], ['atraso', 'Atrasados'], ['teste', 'Em teste'], ['ativo', 'Ativos'], ['free', 'Free'], ['parados', 'Suspensos/cancelados']].filter(f => f[0] !== 'free' || FREE_ABERTO || conta('free'));
+    if (FILTRO === 'free' && !FILTROS.some(f => f[0] === 'free')) FILTRO = 'todos';
     $('filtros').innerHTML = FILTROS.map(f => '<button type="button" class="chip' + (FILTRO === f[0] ? ' on' : '') + '" data-filtro="' + f[0] + '">' + f[1] + ' (' + conta(f[0]) + ')</button>').join('');
     desenharLista();
   }
@@ -374,18 +385,18 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     if (MODO === 'lista') { $('listaStudios').innerHTML = htmlListaCompacta(lista); return; }
     $('listaStudios').innerHTML = lista.map(e => {
       const s = situacao(e), p = e.pagamento || {};
-      const temPendente = !!p.id_pagamento && e.status !== 'cancelado';
+      const au = autoDe(e), temPendente = !!p.id_pagamento && e.status !== 'cancelado', cobrar = temPendente && s.peso >= 3 && (!au.ligada || !!au.erro);
       const ini = String(e.nome_studio || '?').replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
       return '<article class="st"><div class="cab"><div class="av" aria-hidden="true">' + esc(ini) + '</div><div class="grow"><h3>' + esc(e.nome_studio) + '</h3>' +
         '<div class="sub">' + esc(e.nome_pessoa) + ' · ' + esc(fone(e.telefone)) + '</div>' +
         '<div class="tags"><span class="tag ' + s.cls + '">' + esc(s.txt) + '</span><span class="tag n">' + esc(nomePlano(e.plano)) + (nomePeriodo(e) ? ' ' + esc(nomePeriodo(e).toLowerCase()) : '') + (planoComSite(e.plano) ? ' · ' + esc(MODELOS[e.modelo] || 'modelo a escolher') : '') + '</span>' +
-        tagTeste(e) + tagIndicacao(e) + '</div></div></div>' +
+        tagTeste(e) + tagAuto(e) + tagIndicacao(e) + '</div></div></div>' +
         '<div class="info"><div><span>' + (nomePeriodo(e) ? 'Plano ' + esc(nomePeriodo(e).toLowerCase()) : 'Mensalidade') + '</span> ' + esc(mensalidade(e)) + '</div>' +
         (p.proximo_vencimento ? '<div><span>Vencimento</span> ' + fmtDMA(p.proximo_vencimento) + '</div>' : '') +
         (sim(e.implementacao_gratis) ? '<div><span>Implementação grátis</span></div>' : '') + '</div>' +
         '<div class="acoes">' +
-        (temPendente ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Dar baixa no Pix</button>' : '') +
-        (temPendente && s.peso >= 3 ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
+        (temPendente && !au.ligada ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Dar baixa no Pix</button>' : '') +
+        (cobrar ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
         '<button class="btn" type="button" data-abrir="' + esc(e.id_estabelecimento) + '">Detalhes</button>' +
         '<button class="btn" type="button" data-links="' + esc(e.id_estabelecimento) + '">Links</button>' +
         '</div></article>';
@@ -397,15 +408,15 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     return '<div class="lin cab"><span></span><span>Studio</span><span class="c3">Situação</span><span class="c4">Mensalidade</span><span class="c5">Vencimento</span><span></span></div>' +
       lista.map(e => {
         const s = situacao(e), p = e.pagamento || {};
-        const temPendente = !!p.id_pagamento && e.status !== 'cancelado';
+        const au = autoDe(e), temPendente = !!p.id_pagamento && e.status !== 'cancelado', cobrar = temPendente && s.peso >= 3 && (!au.ligada || !!au.erro);
         const ini = String(e.nome_studio || '?').replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
         return '<div class="lin"><div class="av" aria-hidden="true">' + esc(ini) + '</div>' +
           '<div><b>' + esc(e.nome_studio) + '</b><small>' + esc(e.nome_pessoa) + ' · ' + esc(nomePlano(e.plano)) + (nomePeriodo(e) ? ' ' + esc(nomePeriodo(e).toLowerCase()) : '') + '</small></div>' +
           '<div class="c3"><span class="tag ' + s.cls + '">' + esc(s.txt) + '</span></div>' +
           '<div class="c4">' + (e.status === 'vitalicio' ? 'Vitalício' : e.plano === 'free' ? 'Free' : brl(e.valor_mensal) + (nomePeriodo(e) ? '<small>' + esc(nomePeriodo(e)) + '</small>' : '')) + '</div>' +
-          '<div class="c5">' + (p.proximo_vencimento ? fmtDMA(p.proximo_vencimento) : '–') + '</div>' +
-          '<div class="ac">' + (temPendente ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Baixa</button>' : '') +
-          (temPendente && s.peso >= 3 ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
+          '<div class="c5">' + (p.proximo_vencimento ? fmtDMA(p.proximo_vencimento) : '–') + (au.ligada ? '<small>' + (au.erro ? 'cartão recusado' : 'no cartão') + '</small>' : '') + '</div>' +
+          '<div class="ac">' + (temPendente && !au.ligada ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '">Baixa</button>' : '') +
+          (cobrar ? '<a class="btn wa" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar</a>' : '') +
           '<button class="btn" type="button" data-abrir="' + esc(e.id_estabelecimento) + '">Detalhes</button>' +
           '<button class="btn" type="button" data-links="' + esc(e.id_estabelecimento) + '">Links</button></div></div>';
       }).join('');
@@ -436,6 +447,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   function linkCobranca(e) {
     const p = e.pagamento || {};
     const oQue = nomePeriodo(e) ? 'do seu plano ' + nomePeriodo(e).toLowerCase() : 'da mensalidade';
+    if (autoDe(e).ligada) return wa(e.telefone, 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Tudo bem? A mensalidade do Lumi Agenda (' + e.nome_studio + '), de ' + brl(p.valor) + ', não passou no seu cartão. ' +
+      'Você troca o cartão ou paga no Pix em 1 minuto pelo seu painel, no botão "Resolver agora": ' + String(e.link).split('/?')[0] + '/painel/' +
+      (p.situacao === 'bloqueado' ? '\n\nSeu link de agendamento está pausado e volta na hora em que o pagamento entrar.' : ''));
     const msg = 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Tudo bem? Passando para lembrar ' + oQue + ' do Lumi Agenda (' + e.nome_studio + '): ' +
       brl(p.valor) + ', com vencimento em ' + fmtDMA(p.proximo_vencimento) + '.' +
       // Enquanto você não colocar a sua chave lá no alto (CHAVE_PIX), a mensagem manda pagar pelo painel
@@ -501,7 +515,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   });
 
   function desenharNovo() {
-    $('nPlano').innerHTML = Object.keys(PLANOS).map(p => '<button type="button" class="opt' + (NOVO.plano === p ? ' on' : '') + '" data-v="' + esc(p) + '">' + esc(nomePlano(p)) + '<small>' + esc(precoPlano(p)) + '</small></button>').join('');
+    $('nPlano').innerHTML = planosParaEscolher().map(p => '<button type="button" class="opt' + (NOVO.plano === p ? ' on' : '') + '" data-v="' + esc(p) + '">' + esc(nomePlano(p)) + '<small>' + esc(precoPlano(p)) + '</small></button>').join('');
     // Período: só aparece quando o plano escolhido é o Ultimate
     $('nPeriodoCampo').hidden = !temPeriodos(NOVO.plano);
     if (!temPeriodos(NOVO.plano)) NOVO.periodo = 'mensal';
@@ -564,7 +578,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     try {
       const j = await api('masterPagamentos', { id_estabelecimento: id });
       ATUAL = Object.assign({}, e, { _pags: j.pagamentos || [], _saldo: j.saldo_indicacao || null });
-      EDIT = { plano: e.plano, periodo: periodoDe(e), modelo: e.modelo, cor: e.cor || 'grafite', status: e.status, implementacao_gratis: sim(e.implementacao_gratis) ? 'sim' : 'nao', cupom_especial: sim(e.cupom_especial) ? 'sim' : 'nao' };
+      EDIT = { nicho: e.nicho || '', plano: e.plano, periodo: periodoDe(e), modelo: e.modelo, cor: e.cor || 'grafite', status: e.status, implementacao_gratis: sim(e.implementacao_gratis) ? 'sim' : 'nao', cupom_especial: sim(e.cupom_especial) ? 'sim' : 'nao' };
       desenharDetalhe(); mostrar('telaStudio');
     } catch (err) { if (err.tipo !== 'sessao') toast(err.message, 4000); }
     finally { carregando(false); }
@@ -578,7 +592,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   function desenharDetalhe() {
     const e = ATUAL, s = situacao(e);
     const inp = (id, rot, val, extra) => '<label>' + rot + '<input class="inp" id="' + id + '" value="' + esc(val) + '" ' + (extra || '') + '></label>';
-    const pend = e._pags.filter(p => p.situacao === 'pendente');
+    const pend = e._pags.filter(p => p.situacao === 'pendente'), au = autoDe(e);
     $('detalhe').innerHTML =
       '<button class="lnk" type="button" id="dVoltar">← Voltar</button>' +
       '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:4px"><div style="flex:1"><h2 style="font-size:24px">' + esc(e.nome_studio) + '</h2>' +
@@ -589,23 +603,28 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<div class="opts" style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="' + esc(wa(e.telefone, 'Oi, ' + primeiroNome(e.nome_pessoa) + '!')) + '">WhatsApp da dona</a>' +
       '<button class="btn red" type="button" id="dSenha">Gerar senha nova</button></div></div>' +
 
-      '<div class="secao"><h3>Pagamentos</h3><div class="pags">' +
+      '<div class="secao"><h3>Pagamentos</h3>' + (!au.ligada ? '' : '<div class="res" style="margin-bottom:10px"><div><span>Cobrança automática</span><b>' + (au.erro ? 'Cartão recusado' : 'Ligada') + '</b></div>' +
+        '<div><span>Cartão</span><b>' + esc(nomeCartao(au)) + '</b></div>' + (au.proxima ? '<div><span>Próxima cobrança</span><b>' + brl(au.valor) + ' em ' + fmtDMA(au.proxima).slice(0, 5) + '</b></div>' : '') + '</div>' +
+        '<p class="hint" style="margin:0 0 10px">' + (au.erro ? esc(au.erro) + ' Ela já foi avisada. ' : 'O Mercado Pago cobra e a baixa é sozinha. ') + 'Se ela pagar de outro jeito, desligue primeiro para não cobrar duas vezes.</p>' +
+        '<button class="btn red" type="button" id="dAutoOff" style="margin-bottom:12px">Desligar cobrança automática</button>') + '<div class="pags">' +
       (e._pags.length ? e._pags.map(p => '<div class="pag"><div class="grow"><b>' + brl(p.valor) + '</b> · venc. ' + fmtDMA(p.vencimento) +
         '<small>' + (p.situacao === 'pago' ? 'Pago em ' + fmtDMA(p.data_baixa) : 'Pendente') + (p.observacao ? ' · ' + esc(p.observacao) : '') + '</small></div>' +
-        (p.situacao === 'pendente' ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '" data-pag="' + esc(p.id_pagamento) + '">Dar baixa</button>' : '<span class="tag g">Pago</span>') +
+        (p.situacao === 'pendente' && au.ligada ? '<span class="tag n">No cartão</span>' : p.situacao === 'pendente' ? '<button class="btn pix" type="button" data-baixa="' + esc(e.id_estabelecimento) + '" data-pag="' + esc(p.id_pagamento) + '">Dar baixa</button>' : '<span class="tag g">Pago</span>') +
         '</div>').join('') : '<div class="empty">Nenhum pagamento ainda.</div>') +
-      '</div>' + (pend.length && s.peso >= 3 ? '<a class="btn wa" style="margin-top:10px" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar no WhatsApp</a>' : '') + '</div>' +
+      '</div>' + (pend.length && s.peso >= 3 && (!au.ligada || au.erro) ? '<a class="btn wa" style="margin-top:10px" target="_blank" rel="noopener" href="' + esc(linkCobranca(e)) + '">Cobrar no WhatsApp</a>' : '') + '</div>' +
 
       '<div class="secao"><h3>Plano e visual</h3><div class="f">' +
-      '<div class="campo"><span>Plano</span>' + botoes('plano', Object.keys(PLANOS).map(p => [p, nomePlano(p), precoPlano(p)])) +
+      '<div class="campo"><span>Tipo do studio</span>' + botoes('nicho', Object.keys(NICHOS).map(k => [k, NICHOS[k]])) +
+      '<p class="hint" style="margin:0">' + (e.nicho ? 'Define os serviços sugeridos, os textos e desenhos do site, os cuidados, as artes e a ficha.' : 'A dona ainda não escolheu. O painel pergunta no primeiro acesso.') + '</p></div>' +
+      '<div class="campo"><span>Plano</span>' + botoes('plano', planosParaEscolher(e.plano).map(p => [p, nomePlano(p), precoPlano(p)])) +
       '<p class="hint" style="margin:0">' + (EDIT.plano === 'free' && e.plano !== 'free' ? 'Ao salvar, as mensalidades pendentes são apagadas e o link volta para o padrão com o selo do Lumi Agenda. Nada da conta dela é apagado.'
         : EDIT.plano !== 'free' && e.plano === 'free' ? 'Ao salvar, nasce a primeira mensalidade de ' + esc(precoPlano(EDIT.plano)) + '.'
-        : 'Free: até 30 agendamentos por mês e 5 serviços, com selo. Standard: sem limite, clientes ilimitadas, finanças e avisos. Ultimate: site, Mercado Pago, story, cupom e avaliação.') + '</p></div>' +
+        : (e.plano === 'free' || FREE_ABERTO ? 'Free: até 30 agendamentos por mês e 5 serviços, com selo. ' : '') + 'Standard: sem limite, clientes ilimitadas, finanças e avisos. Ultimate: site, Mercado Pago, story, cupom e avaliação.') + '</p></div>' +
       (temPeriodos(EDIT.plano)
         ? '<div class="campo"><span>Período</span>' + botoes('periodo', opcoesPeriodo(EDIT.plano)) +
           '<p class="hint" style="margin:0">' + (EDIT.periodo !== periodoDe(e) || EDIT.plano !== e.plano
             ? 'Ao salvar, a cobrança pendente passa a ' + brl(precoMesPeriodo(EDIT.plano, EDIT.periodo) * PERIODOS[EDIT.periodo].meses) + ' (mesmo vencimento). Depois da baixa, a próxima vence ' + (PERIODOS[EDIT.periodo].meses > 1 ? PERIODOS[EDIT.periodo].meses + ' meses' : '1 mês') + ' depois.'
-            : 'Trimestral, semestral e anual são só do Ultimate: uma cobrança vale o período todo e o link nunca é bloqueado antes do vencimento.') + '</p></div>'
+            : 'Os períodos mais longos são só do Ultimate: uma cobrança vale o período todo e o link nunca é bloqueado antes do vencimento.') + '</p></div>'
         : '') +
       (planoComSite(EDIT.plano)
         ? '<div class="campo"><span>Modelo do site</span>' + botoes('modelo', [['padrao', 'A dona escolhe', 'no painel dela']].concat(Object.keys(MODELOS).map(m => [m, MODELOS[m]]))) +
@@ -615,7 +634,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
 
       '<div class="secao"><h3>Situação</h3><div class="f">' +
       botoes('status', ['teste', 'ativo', 'vitalicio', 'suspenso', 'cancelado'].map(k => [k, STATUS[k], STATUS_DICA[k]])) +
-      '<p class="hint" style="margin:0">O bloqueio por atraso é automático (mais de 3 dias) e sai sozinho quando você dá baixa. “Vitalício” nunca gera mensalidade, nunca atrasa e nunca é bloqueado (as mensalidades pendentes são apagadas ao salvar). “Suspenso” e “Cancelado” tiram o link do ar sem apagar nada.</p>' +
+      '<p class="hint" style="margin:0">O bloqueio por atraso é automático (mais de 3 dias) e sai sozinho quando você dá baixa. “Vitalício” nunca gera mensalidade, nunca atrasa e nunca é bloqueado (as mensalidades pendentes são apagadas ao salvar). “Suspenso” e “Cancelado” tiram o link do ar sem apagar nada. Os três desligam a cobrança automática no cartão.</p>' +
       '<div class="campo"><span>Implementação grátis</span>' + botoes('implementacao_gratis', [['sim', 'Sim'], ['nao', 'Não']]) + '</div></div></div>' +
       htmlSecaoIndicacao(e) +
 
@@ -638,6 +657,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     if (ev.target.closest('#dVoltar')) { ATUAL = null; mostrar('telaInicio'); desenharInicio(); return; }
     if (ev.target.closest('#dSenha')) { gerarSenha(); return; }
     if (ev.target.closest('#dExcluir')) { excluirStudio(); return; }
+    if (ev.target.closest('#dAutoOff')) { desligarAuto(); return; }
     if (ev.target.closest('#dUsarSaldo')) { usarSaldo(ATUAL.id_estabelecimento); return; }
     if (ev.target.closest('#dAplicarPromo')) { aplicarCupomStudio(); return; }
     const b = ev.target.closest('[data-campo] [data-v]');
@@ -647,6 +667,20 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     if (campo === 'plano' && !temPeriodos(EDIT.plano)) EDIT.periodo = 'mensal';
     guardarRascunho(); desenharDetalhe(); restaurarRascunho();
   });
+
+  /** v4.0: desliga a cobrança automática no Mercado Pago. A próxima mensalidade volta para o Pix. */
+  async function desligarAuto() {
+    const e = ATUAL; if (!e) return;
+    const r = await perguntar('Desligar a cobrança automática de ' + e.nome_studio + '?', 'Nada mais é cobrado no ' + esc(nomeCartao(autoDe(e))) + '. A próxima mensalidade volta a ser paga no Pix, e ela pode ligar o cartão de novo pelo painel.', 'Desligar');
+    if (!r) return;
+    carregando(true, 'Desligando no Mercado Pago…');
+    try {
+      await api('masterAutoDesligar', { id_estabelecimento: e.id_estabelecimento });
+      toast('Cobrança automática desligada ✓', 3500);
+      await carregarLista();
+    } catch (err) { if (err.tipo !== 'sessao') toast(err.message, 5000); }
+    finally { carregando(false); }
+  }
 
   // Ao trocar um botão, a tela é redesenhada: guardamos o que já foi digitado
   let RASCUNHO = {};
@@ -672,6 +706,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     if ($('dIndCupom') && soCupom($('dIndCupom').value) !== String(e.indicado_cupom || '')) campos.indicado_cupom = $('dIndCupom').value;
     if (EDIT.periodo !== periodoDe(e)) campos.periodo = EDIT.periodo;   // e o valor do período novo
     if (!campos.plano && !campos.periodo && num($('dValor').value) !== num(e.valor_mensal)) campos.valor_mensal = num($('dValor').value);
+    if (EDIT.nicho && EDIT.nicho !== (e.nicho || '')) campos.nicho = EDIT.nicho;
     if (planoComSite(EDIT.plano)) { if (EDIT.modelo !== e.modelo) campos.modelo = EDIT.modelo; }
     else if (EDIT.cor !== (e.cor || 'grafite')) campos.cor = EDIT.cor;
     if (EDIT.status === 'vitalicio' && e.status !== 'vitalicio') {
@@ -756,7 +791,13 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     return 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Seu cupom de indicação do Lumi Agenda é ' + c + '.\n\n' +
       (cupomEsp ? 'Você ganhou o cupom master: quem entrar com o seu cupom ganha ' + String(REGRAS_IND.especial.texto) + '.\n\n'
         : num(REGRAS_IND.normal.desconto) ? 'Quem entrar com o seu cupom ganha ' + String(REGRAS_IND.normal.texto).toLowerCase() + '.\n\n' : '') +
-      'A cada 5 indicações que assinarem, você ganha desconto na sua mensalidade.\n\nLink para mandar para as amigas: ' + link;
+      textoPremio(e._saldo) + '\n\nLink para mandar para as amigas: ' + link;
+  }
+
+  /** Regra do prêmio com os valores de hoje: 5 no Ultimate = metade de uma mensalidade, 10 = uma inteira. */
+  function textoPremio(s) {
+    const n = (s && s.por_premio) || 5, pct = (s && s.pct) || 10, vale = k => brl(num(PLANOS.completo) * pct / 100 * k);
+    return 'Cada indicação conta quando o studio paga a primeira mensalidade cheia, sem desconto. Com ' + n + ' no Ultimate você ganha ' + vale(n) + ' para abater na sua mensalidade, e com ' + n * 2 + ' ganha ' + vale(n * 2) + '.';
   }
 
   /** Detalhes do studio > Indicação. */
@@ -772,7 +813,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<p class="hint" style="margin:0">' + (EDIT.cupom_especial === 'sim'
         ? 'Quem entrar com o cupom ' + esc(cup50 || 'dela') + ' ganha ' + esc(String(REGRAS_IND.especial.texto)) + '. Desabilitar depois não tira o desconto de quem já entrou.'
         : 'Com o cupom normal, quem ela indicar ganha ' + esc(String(REGRAS_IND.normal.texto).toLowerCase()) + '. Habilite o master só nos studios que você escolher (também dá na aba Cupons).') + '</p></div>' +
-      (sal ? '<div class="res"><div><span>Indicações que já pagaram</span><b>' + sal.indicacoes_pagas + '</b></div>' +
+      (sal ? '<div class="res"><div><span>Indicações que já contaram</span><b>' + sal.indicacoes_pagas + '</b></div>' +
         '<div><span>Para o próximo saldo</span><b>' + sal.na_fila + ' de ' + sal.por_premio + ' (faltam ' + sal.faltam + ')</b></div>' +
         '<div><span>Saldo ganho / usado</span><b>' + brl(sal.ganho) + ' / ' + brl(sal.usado) + '</b></div>' +
         '<div><span>Saldo para usar</span><b>' + brl(sal.saldo) + '</b></div></div>' +
@@ -788,8 +829,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   async function usarSaldo(id) {
     const e = ATUAL; if (!e || !e._saldo) return;
     const pend = e._pags.filter(p => p.situacao === 'pendente').sort((a, b) => a.vencimento < b.vencimento ? -1 : 1)[0];
+    const piso = autoDe(e).ligada ? 1 : 0;   // no cartão automático o Mercado Pago não cobra R$ 0
     const r = await perguntar('Usar o saldo de indicação?', 'A cobrança de ' + brl(pend.valor) + ' (venc. ' + fmtDMA(pend.vencimento) + ') fica ' +
-      brl(Math.max(0, num(pend.valor) - e._saldo.saldo)) + '. ' + (e._saldo.saldo >= num(pend.valor) ? 'Ela já fica <b>paga</b> e o que sobrar do saldo continua guardado.' : 'O saldo de ' + brl(e._saldo.saldo) + ' é usado inteiro.'), 'Usar o saldo');
+      brl(Math.max(piso, num(pend.valor) - e._saldo.saldo)) + '. ' + (piso && e._saldo.saldo > num(pend.valor) - piso ? 'No cartão automático a cobrança mínima é ' + brl(piso) + '. O que sobrar do saldo continua guardado.' : e._saldo.saldo >= num(pend.valor) ? 'Ela já fica <b>paga</b> e o que sobrar do saldo continua guardado.' : 'O saldo de ' + brl(e._saldo.saldo) + ' é usado inteiro.'), 'Usar o saldo');
     if (!r) return;
     carregando(true, 'Abatendo…');
     try {
@@ -834,7 +876,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
         (s && s.saldo > 0 ? '<span class="tag g">Saldo ' + brl(s.saldo) + '</span>' : '') + '</div></div></div>' +
         '<div class="nums"><div class="ouro"><span>Líquido</span><b>' + brl(n.liquido) + '</b></div><div><span>Indicou</span><b>' + n.indicados + '</b></div>' +
         '<div><span>Continuam</span><b>' + n.continuam + '</b></div><div><span>Meses pagos</span><b>' + n.meses_pagos + '</b></div></div>' +
-        (s ? '<p class="hint" style="margin:0 0 10px;font-size:13.5px">' + s.na_fila + ' de ' + s.por_premio + ' indicações pagas para o próximo saldo' + (s.ganho ? ' · já ganhou ' + brl(s.ganho) : '') + '</p>' : '') +
+        (s ? '<p class="hint" style="margin:0 0 10px;font-size:13.5px">' + s.na_fila + ' de ' + s.por_premio + ' indicações para o próximo saldo' + (s.ganho ? ' · já ganhou ' + brl(s.ganho) : '') + '</p>' : '') +
         '<div class="acoes"><button class="btn" type="button" data-indic="' + esc(i.id_estabelecimento) + '">Ver indicadas</button>' +
         (i.existe ? '<button class="btn" type="button" data-abrir="' + esc(i.id_estabelecimento) + '">Detalhes do studio</button>' : '') + '</div></article>';
     }).join('');
@@ -857,16 +899,16 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<div><span>Saldo que ela usou</span><b>' + brl(n.desconto_dado) + '</b></div><div><span>Por mês hoje</span><b>' + brl(n.por_mes_hoje) + '</b></div></div>' +
       '<p class="hint" style="margin:0">Indicou <b>' + n.indicados + '</b> studio(s): <b>' + n.continuam + '</b> continuam' + (n.em_teste ? ', ' + n.em_teste + ' ainda no teste grátis' : '') +
       (n.com_especial ? ', ' + n.com_especial + ' com o cupom master' : '') + '. ' + n.meses_pagos + ' meses pagos no total. O líquido conta tudo o que as indicadas já pagaram, mesmo quem saiu, menos o saldo de desconto que ela já usou.</p>' +
-      (s ? '<div class="secao"><h3>Saldo dela</h3><div class="res"><div><span>Indicações que já pagaram</span><b>' + s.indicacoes_pagas + '</b></div>' +
+      (s ? '<div class="secao"><h3>Saldo dela</h3><div class="res"><div><span>Indicações que já contaram</span><b>' + s.indicacoes_pagas + '</b></div>' +
         '<div><span>Para o próximo saldo</span><b>' + s.na_fila + ' de ' + s.por_premio + ' (faltam ' + s.faltam + ')</b></div>' +
         '<div><span>Ganhou / usou</span><b>' + brl(s.ganho) + ' / ' + brl(s.usado) + '</b></div><div><span>Saldo para usar</span><b>' + brl(s.saldo) + '</b></div></div>' +
-        '<p class="hint" style="margin:8px 0 0">A cada ' + s.por_premio + ' indicações que pagaram a 1ª mensalidade, ela ganha ' + s.pct + '% da mensalidade de cada uma (5 no Ultimate = ' + brl(num(PLANOS.completo) * s.pct / 100 * s.por_premio) + '). Ela usa pelo painel, ou você usa em Detalhes do studio.</p></div>' : '') +
+        '<p class="hint" style="margin:8px 0 0">A indicação conta quando o studio paga a 1ª mensalidade cheia, sem desconto. A cada ' + s.por_premio + ', ela ganha ' + s.pct + '% da mensalidade de cada uma (' + s.por_premio + ' no Ultimate = ' + brl(num(PLANOS.completo) * s.pct / 100 * s.por_premio) + ', ' + s.por_premio * 2 + ' = ' + brl(num(PLANOS.completo) * s.pct / 100 * s.por_premio * 2) + '). Ela usa pelo painel, ou você usa em Detalhes do studio.</p></div>' : '') +
       '<div class="secao"><h3>Studios que ela indicou</h3><div class="pags">' +
       (i.studios.length ? i.studios.map(x => {
         const sit = x.existe ? (x.continua ? (x.em_teste ? ['Em teste', 'n'] : (SIT_IND[x.situacao] || ['Em dia', 'g'])) : [STATUS[x.status] || x.status, 'n']) : ['Excluído', 'n'];
         return '<div class="pag"><div class="grow"><b>' + esc(x.nome_studio) + '</b>' +
           '<small>' + (x.cupom ? 'Cupom ' + esc(x.cupom) + ' · ' : '') + (x.existe ? esc(nomePlano(x.plano)) + (x.periodo && x.periodo !== 'mensal' ? ' ' + esc(x.periodo) : '') + ' · desde ' + fmtDMA(x.desde) + ' · ' : '') +
-          (x.meses_pagos ? x.meses_pagos + ' mes' + (x.meses_pagos === 1 ? '' : 'es') + ' pago' + (x.meses_pagos === 1 ? '' : 's') : 'ainda não pagou') + '</small></div>' +
+          (x.meses_pagos ? x.meses_pagos + ' mes' + (x.meses_pagos === 1 ? '' : 'es') + ' pago' + (x.meses_pagos === 1 ? '' : 's') : 'ainda não pagou') + (x.contou ? ' · já contou' : x.meses_pagos ? ' · falta a mensalidade cheia' : '') + '</small></div>' +
           '<div style="text-align:right"><b>' + brl(x.total) + '</b><div><span class="tag ' + sit[1] + '">' + esc(sit[0]) + '</span></div></div></div>';
       }).join('') : '<div class="empty">Ainda ninguém entrou com o cupom dela.</div>') + '</div></div>' +
       '<div class="secao"><h3>Mês a mês (pago pelas indicadas)</h3>' + (i.meses.length ? '<div class="mesl">' + i.meses.map(m =>
@@ -889,7 +931,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<div class="campo"><span>Cupom comum (todos os studios, ex.: BELLA)</span><div class="opts" id="rgNormal">' +
       opc.sort((a, b) => a - b).map(v => '<button type="button" class="opt' + (v === n ? ' on' : '') + '" data-v="' + v + '">' + (v ? v + '%' : 'Sem desconto') + '</button>').join('') + '</div></div>' +
       '<p class="hint" style="margin:10px 0 0">Cupom master (nos studios que você habilita na aba Cupons e nos seus cupons master): <b>' + esc(e.texto) + '</b>.<br>' +
-      'Quem indica ganha saldo a cada ' + (IND_DADOS && IND_DADOS.indicadores[0] && IND_DADOS.indicadores[0].saldo ? IND_DADOS.indicadores[0].saldo.por_premio : 5) + ' indicações que pagaram. Mudar o % não muda quem já entrou.</p>';
+      'Quem indica ganha saldo a cada ' + (IND_DADOS && IND_DADOS.indicadores[0] && IND_DADOS.indicadores[0].saldo ? IND_DADOS.indicadores[0].saldo.por_premio : 5) + ' indicações que pagaram a primeira mensalidade cheia. Mudar o % não muda quem já entrou.</p>';
   }
   document.addEventListener('click', async ev => {
     const b = ev.target.closest('#rgNormal [data-v]'); if (!b) return;
@@ -999,7 +1041,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     if (p.valido_ate) { c.fillStyle = E.mute; c.font = '600 44px Inter, sans-serif'; c.fillText('Válido até ' + fmtDMA(p.valido_ate).slice(0, 5), W / 2, y); }
     // rodapé
     c.fillStyle = E.texto; c.font = '600 44px Inter, sans-serif';
-    c.fillText('Agenda online para studios', W / 2, H - 215); c.fillText('de cílios e sobrancelha', W / 2, H - 158);
+    c.fillText('Agenda online para studios', W / 2, H - 215); c.fillText('de cílios, depilação e estética', W / 2, H - 158);
     const w = IND_DADOS && IND_DADOS.whatsapp_lumi;
     c.fillStyle = E.mute; c.font = '500 40px Inter, sans-serif';
     c.fillText(w ? 'Chame no WhatsApp ' + fone(w.length > 11 ? w.slice(2) : w) : 'Chame a gente no WhatsApp', W / 2, H - 80);
@@ -1118,7 +1160,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   async function marcarStudioCupom(id, campo) {
     const s = CUP.studios.find(x => x.id_estabelecimento === id); if (!s) return;
     if (campo === 'master' && !s.master) {
-      const ok = await perguntar('Habilitar o cupom master?', 'Quem se cadastrar com o cupom ' + (s.cupom || 'de ' + s.nome_studio) + ' vai ganhar ' + REGRAS_IND.especial.texto + '. Dá para desabilitar quando quiser.', 'Habilitar');
+      const ok = await perguntar('Habilitar o cupom master?', 'Quem se cadastrar com o cupom ' + esc(s.cupom || 'de ' + s.nome_studio) + ' vai ganhar ' + esc(REGRAS_IND.especial.texto) + '. Dá para desabilitar quando quiser.', 'Habilitar');
       if (!ok) return;
     }
     carregando(true, 'Salvando…');
@@ -1202,25 +1244,26 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   const linkVd = () => VD.link + (VD_CUPOM ? '?c=' + encodeURIComponent(VD_CUPOM) : '');
   function textoVd() {
     const c = (VD.cupons || []).find(x => x.codigo === VD_CUPOM);
-    return 'Oi! Conheça o Lumi Agenda, a agenda online para studios de cílios e sobrancelha. 💛\n\nSuas clientes marcam sozinhas pelo link, o sinal cai no Pix e a confirmação é automática.' +
+    return 'Oi! Conheça o Lumi Agenda, a agenda online para studios de cílios, depilação e estética. 💛\n\nSuas clientes marcam sozinhas pelo link, o sinal cai no Pix e a confirmação é automática.' +
       (c ? '\n\nCom o cupom ' + c.codigo + ': ' + c.texto + '.' : '') + '\n\nVeja tudo e assine por aqui:\n' + linkVd();
   }
   function desenharVendas() {
     const linha = (ok, t) => '<div class="' + (ok ? '' : 'nao') + '"><i>' + (ok ? '✓' : '!') + '</i><span>' + t + '</span></div>';
-    $('vdLink').innerHTML = '<h3 style="font-size:18px">Seu link para divulgar</h3><p class="hint" style="margin:4px 0 0">Coloque na bio do Instagram, nos stories e nas mensagens. A pessoa conhece o sistema, escolhe o plano, paga e já recebe o login.</p>' +
+    $('vdLink').innerHTML = '<h3 style="font-size:18px">Seu link para divulgar</h3><p class="hint" style="margin:4px 0 0">Coloque na bio do Instagram, nos stories e nas mensagens. A pessoa conhece o sistema, escolhe o plano, coloca o cartão ou paga no Pix e já recebe o login.</p>' +
       '<div class="vd-link">' + esc(linkVd().replace(/^https:\/\//, '')) + '</div>' +
       ((VD.cupons || []).length ? '<div class="campo" style="margin-bottom:14px"><span>Link já com cupom?</span><div class="opts">' + [{ codigo: '', texto: '' }].concat(VD.cupons).map(c =>
         '<button type="button" class="opt' + (c.codigo === VD_CUPOM ? ' on' : '') + '" data-vcupom="' + esc(c.codigo) + '">' + (c.codigo ? esc(c.codigo) + '<small>' + esc(c.curto) + '</small>' : 'Sem cupom<small>preço normal</small>') + '</button>').join('') + '</div></div>' : '') +
       '<div class="vd-acts"><button class="go" type="button" data-vcopiar>Copiar link</button><button class="btn wa" type="button" data-vwhats>Enviar no WhatsApp</button><a class="btn" href="' + esc(linkVd()) + '" target="_blank" rel="noopener">Ver a página</a></div>' +
       '<div class="vd-st">' + linha(VD.pagamento_ligado, VD.pagamento_ligado ? 'Pix ligado: o pagamento cai na sua conta e o login sai na hora.' : 'Pagamento desligado. Na planilha: menu Lumi Agenda &gt; Mercado Pago: receber assinaturas e mensalidades (chaves).') +
-        (VD.pagamento_ligado ? linha(VD.cartao_ligado, VD.cartao_ligado ? 'Cartão ligado: digitado dentro do Lumi, sempre à vista.' : 'Cartão abre na página do Mercado Pago. Para ser dentro do Lumi, cole também a Public Key no mesmo menu da planilha.') : '') + '</div>' +
-      // Teste de verdade: cupom sorteado que vence hoje e deixa o Standard em R$ 1
+        (VD.pagamento_ligado ? linha(VD.cartao_ligado, VD.cartao_ligado ? 'Cartão automático ligado: 7 dias grátis e depois cobra sozinho todo mês.' : 'Cartão automático desligado. Para ligar, cole também a Public Key no mesmo menu da planilha.') : '') + '</div>' +
+      // Teste de verdade: cupom sorteado que vence hoje e deixa o Standard em cerca de R$ 1 (no cartão, a primeira cobrança sai hoje)
       (!VD.pagamento_ligado ? '' : '<div class="vd-teste">' + (VD_TESTE ?
-        '<b>Link de teste pronto. Vale só hoje.</b><p>Abra numa janela anônima e assine o ' + esc(VD_TESTE.plano) + ' por ' + brl(VD_TESTE.valor) + '. Pague com o app de outro banco e use um e-mail diferente do da sua conta do Mercado Pago.</p>' +
+        '<b>Link de teste pronto. Vale só hoje.</b><p>Abra numa janela anônima e assine o ' + esc(VD_TESTE.plano) + ' por ' + brl(VD_TESTE.valor) + ', no cartão ou no Pix. Use um e-mail diferente do da sua conta do Mercado Pago.</p>' +
+        '<p>No cartão, a cobrança de ' + brl(VD_TESTE.valor) + ' sai ainda hoje. <b>Depois do teste, exclua o studio</b> (ou desligue a cobrança automática em Detalhes) para não cobrar o valor normal no mês que vem.</p>' +
         '<div class="vd-link">' + esc(VD_TESTE.link.replace(/^https:\/\//, '')) + '</div><button class="btn" type="button" data-vcopiarteste>Copiar link de teste</button>'
-        : '<b>Antes de divulgar, faça uma assinatura de verdade</b><p>O link de teste deixa o plano em R$ 1,00 e para de funcionar hoje à meia-noite.</p><button class="btn" type="button" data-vteste>Testar com R$ 1</button>') + '</div>');
+        : '<b>Antes de divulgar, faça uma assinatura de verdade</b><p>O link de teste deixa a primeira mensalidade em cerca de R$ 1 e para de funcionar hoje à meia-noite.</p><button class="btn" type="button" data-vteste>Testar com R$ 1</button>') + '</div>');
     const l = VD.assinaturas || [], pagas = l.filter(a => a.situacao === 'paga'), abertas = l.filter(a => a.situacao !== 'paga');
-    $('vdFiltros').innerHTML = [['todas', 'Todas', l.length], ['paga', 'Pagaram', pagas.length], ['aberta', 'Não terminaram', abertas.length]].map(f =>
+    $('vdFiltros').innerHTML = [['todas', 'Todas', l.length], ['paga', 'Assinaram', pagas.length], ['aberta', 'Não terminaram', abertas.length]].map(f =>
       '<button type="button" class="chip' + (VD_FILTRO === f[0] ? ' on' : '') + '" data-vfiltro="' + f[0] + '">' + f[1] + ' (' + f[2] + ')</button>').join('');
     const ver = VD_FILTRO === 'paga' ? pagas : VD_FILTRO === 'aberta' ? abertas : l;
     $('vdLista').innerHTML = ver.length ? ver.map(a => {
@@ -1228,7 +1271,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       const msg = paga ? 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Seja bem-vinda! 💛 Conseguiu entrar no painel?'
         : 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Vi que você começou a assinar e não terminou. Posso te ajudar? 💛';
       return '<div class="cup-st"><div class="grow"><b>' + esc(a.nome_studio) + '</b><small>' + esc(a.nome_pessoa) + ' · ' + esc(NOMES_PLANOS[a.plano] || a.plano) + (per && a.periodo !== 'mensal' ? ' ' + esc(per.nome.toLowerCase()) : '') + ' · ' + brl(a.valor) + (a.cupom ? ' · ' + esc(a.cupom) : '') + '</small>' +
-        '<small>' + (paga ? '<span class="tag g">Pagou' + (a.forma ? ' · ' + esc(a.forma) : '') + '</span> ' : '<span class="tag y">Não terminou</span> ') + esc(fmtDMA(quando.slice(0, 10))) + ' às ' + esc(quando.slice(11, 16)) + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</small></div>' +
+        '<small>' + (paga ? '<span class="tag g">' + (a.forma === 'cartão automático' ? 'Cartão automático' : 'Pagou' + (a.forma ? ' · ' + esc(a.forma) : '')) + '</span> ' : '<span class="tag y">Não terminou</span> ') + esc(fmtDMA(quando.slice(0, 10))) + ' às ' + esc(quando.slice(11, 16)) + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</small></div>' +
         '<div class="cup-acts"><a class="btn" href="' + esc(wa(a.whatsapp, msg)) + '" target="_blank" rel="noopener">WhatsApp</a>' + (paga ? '<button class="btn" type="button" data-reenviar="' + esc(a.id_assinatura) + '">Reenviar acesso</button>' : '') + '</div></div>';
     }).join('') : '<div class="empty">' + (l.length ? 'Ninguém neste filtro.' : 'Ninguém ainda. Divulgue o link acima e quem começar a assinar aparece aqui.') + '</div>';
   }

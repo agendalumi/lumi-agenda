@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lumi Agenda · Agenda online para studios de cílios e sobrancelha</title>
-<!-- Lumi Agenda · v3.4: página de vendas (…/assinar/ ou …/assinar/?c=CUPOM) -->
-<meta name="description" content="Suas clientes agendam sozinhas, pagam o sinal no Pix e recebem a confirmação na hora. Assine em poucos minutos e comece hoje.">
+<title>Lumi Agenda · Agenda online para studios de cílios, depilação e estética</title>
+<!-- Lumi Agenda · v4.0: página de vendas (…/assinar/ ou …/assinar/?c=CUPOM) -->
+<meta name="description" content="Suas clientes agendam sozinhas, pagam o sinal no Pix e recebem a confirmação na hora. Teste por 7 dias grátis e comece hoje.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="Lumi Agenda">
 <meta property="og:title" content="Lumi Agenda: sua agenda cheia, sem responder “tem horário?”">
-<meta property="og:description" content="Agendamento pelo link, sinal no Pix, site próprio e artes prontas para studios de cílios e sobrancelha.">
+<meta property="og:description" content="Agendamento pelo link, sinal no Pix, site próprio e artes prontas para studios de cílios, depilação e estética.">
 <meta property="og:url" content="https://agendalumi.github.io/lumi-agenda/assinar/">
-<meta property="og:image" content="https://agendalumi.github.io/lumi-agenda/assinar/img/capa.jpg">
+<meta property="og:image" content="https://agendalumi.github.io/lumi-agenda/assinar/img/capa.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="../icones/favicon-32.png">
-<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="../icones/apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#131117">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +64,7 @@ a{color:inherit}
 .nav{position:absolute;z-index:20;left:0;right:0;top:0;color:var(--claro);padding-top:env(safe-area-inset-top,0px)}
 .nav .dentro{display:flex;align-items:center;gap:26px;height:72px}
 .marca{display:flex;align-items:center;gap:9px;font:700 19px Outfit,sans-serif;text-decoration:none;letter-spacing:-.01em;margin-right:auto}
-.marca i{width:10px;height:10px;border-radius:50%;background:var(--ouro);box-shadow:0 0 14px 2px #f1c75e99}
+.marca i{flex:none;width:28px;height:28px;background:url(../icones/lumi-192.png?v=2) center/cover;border-radius:22%;box-shadow:0 0 0 1px #3b2a2d1f}
 .nav a:not(.marca){font-size:15px;font-weight:500;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 .nav .so{display:none!important}
 .nav .conta{border:1px solid #ffffff3d;border-radius:99px;padding:0 16px}
@@ -251,6 +251,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .pl-t{background:none;border-style:dashed;border-color:#ffffff33}
 .pl-t p{color:var(--mclaro);font-size:15.5px;margin:6px 0 12px}
 .pl-t .li{color:var(--ouro)}
+.autoriza{background:#f3f8f4;color:#14533a;border-radius:16px;padding:14px 16px;font-size:15.5px;line-height:1.5;margin-bottom:16px}
 .garantia{margin-top:22px;color:var(--mclaro);font-size:14.5px;line-height:1.55;max-width:60em}
 @media(min-width:600px){.pl-u .in{padding:28px 30px 30px}.feat{grid-template-columns:1fr 1fr;gap:18px 22px}.pl-c,.pl-t{padding:28px 28px 26px}}
 @media(min-width:980px){.cartoes{grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:20px}.pl-u .in{padding:34px 40px 38px;height:100%}.pl-u{align-self:start}}
@@ -412,7 +413,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
     <div class="dentro">
       <div>
         <h1>Chega de responder <span class="balao">tem horário?<small>23:47</small></span></h1>
-        <p class="sub">Suas clientes de cílios e sobrancelha agendam sozinhas pelo seu link, pagam o sinal no Pix e recebem a confirmação na hora. Você só cuida do atendimento.</p>
+        <p class="sub">Suas clientes agendam sozinhas pelo seu link, pagam o sinal no Pix e recebem a confirmação na hora. Você só cuida do atendimento.</p>
         <div class="acoes"><a class="bt ouro" href="#planos">Ver planos e assinar</a><a class="li" data-teste href="../cadastro/"><span>Testar grátis por <span data-dias>7</span> dias</span></a></div>
       </div>
       <div class="palco" aria-hidden="true">
@@ -420,7 +421,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
         <svg class="leque" id="lequeTopo" viewBox="0 0 940 570"></svg>
         <div class="cel tras sobe" style="--b:#fbeeea"><div class="tela"><div class="barra">10:40<i></i></div><img src="img/passo-1.webp" alt="" width="620" height="1342" loading="lazy"></div></div>
         <div class="cel sobe"><div class="tela"><div class="barra">10:40<i></i></div><img src="img/painel-hoje.webp" alt="" width="620" height="1342" fetchpriority="high"></div></div>
-        <div class="aviso"><img src="../icones/lumi-192.png" alt=""><span><b>Novo agendamento! Sinal recebido</b>Juliana agendou Volume russo · 26/12 às 14:00 · sinal R$&nbsp;30,00</span><time>agora</time></div>
+        <div class="aviso"><img src="../icones/lumi-192.png?v=2" alt=""><span><b>Novo agendamento! Sinal recebido</b>Juliana agendou Volume russo · 26/12 às 14:00 · sinal R$&nbsp;30,00</span><time>agora</time></div>
       </div>
     </div>
   </section>
@@ -443,7 +444,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
       <div class="conta ver">
         <div class="regua"><div><label for="rF">Faltas por semana</label><output id="oF">2</output></div><input type="range" id="rF" min="1" max="10" step="1" value="2"></div>
         <div class="regua"><div><label for="rV">Valor médio do atendimento</label><output id="oV">R$ 120</output></div><input type="range" id="rV" min="40" max="400" step="10" value="120"></div>
-        <div class="perde"><b id="oT">R$ 1.040</b><span>que deixam de entrar todo mês</span><p>O Lumi com sinal no Pix custa <b id="oL">R$ 69,90 por mês</b> no plano de 1 ano.</p></div>
+        <div class="perde"><b id="oT">R$ 1.040</b><span>que deixam de entrar todo mês</span><p>O Lumi com sinal no Pix custa <b id="oL">R$ 59,90 por mês</b>.</p></div>
       </div>
     </div>
   </section>
@@ -470,7 +471,7 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
   <section class="mes">
     <div class="dentro">
       <div class="cab ver"><h2>E o studio inteiro na sua mão</h2><p>Quanto entrou, quanto falta para a meta, quem vem hoje e quem sumiu. No celular e no computador.</p></div>
-      <div class="mesa ver"><div class="pc"><img src="img/financas-computador.webp" alt="Painel no computador com as finanças do mês" width="1500" height="944" loading="lazy"></div>
+      <div class="mesa ver"><div class="pc"><img src="img/financas-computador.webp?v=2" alt="Painel no computador com as finanças do mês" width="1500" height="944" loading="lazy"></div>
         <div class="cel"><div class="tela"><div class="barra">10:40<i></i></div><img src="img/painel-financas.webp" alt="Finanças do mês no celular" width="620" height="1342" loading="lazy"></div></div></div>
       <ul class="tudo">
         <li><b>Finanças e meta do mês</b><span>Recebido, a receber, despesas e fechamento do dia.</span></li>
@@ -488,10 +489,10 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
 
   <section class="planos" id="planos">
     <div class="dentro">
-      <div class="cab ver"><h2>Escolha, pague e comece hoje</h2><p>Aprovou o pagamento, o seu login aparece na tela e vai também para o seu e-mail.</p></div>
+      <div class="cab ver"><h2>Escolha o plano e comece hoje</h2><p><span data-com-auto>No cartão de crédito, os primeiros <span data-dias>7</span> dias são grátis e depois a mensalidade é cobrada sozinha. Se preferir, pague no Pix.</span><span data-sem-auto hidden>Aprovou o pagamento, o seu login aparece na tela e vai também para o seu e-mail.</span></p></div>
       <div class="cupomok" id="cupomOk" hidden></div>
       <div class="cartoes" id="cartoes"></div>
-      <p class="garantia">Sem fidelidade e sem multa. Cada pagamento é um só, à vista: nada é cobrado sozinho no seu cartão. Se desistir em até 7 dias depois da compra, devolvemos o valor.</p>
+      <p class="garantia">Sem fidelidade e sem multa. <span data-com-auto>Você desliga a cobrança automática quando quiser, direto no painel. </span>Se desistir em até 7 dias depois do primeiro pagamento, devolvemos o valor.</p>
     </div>
   </section>
 
@@ -499,11 +500,11 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
     <div class="dentro">
       <div class="cab"><h2>Antes de assinar</h2><p>Não achou a sua dúvida? <a data-zap href="#">Fale com a gente no WhatsApp</a>.</p></div>
       <div>
-        <details><summary>Em quanto tempo começo a usar?</summary><p>Na hora. Com o pagamento aprovado, o login e a senha aparecem na tela e chegam no seu e-mail. No painel você responde algumas perguntas com botões (dias, horários, serviços) e o seu link já pode ir para a bio.</p></details>
-        <details><summary>Como funciona a renovação?</summary><p>Nada é renovado sozinho. Perto do vencimento você recebe um aviso no aplicativo e por e-mail, e paga pelo painel em um toque, no Pix ou no cartão de crédito.</p></details>
-        <details><summary>E se eu atrasar?</summary><p>Você tem 3 dias depois do vencimento. Passou disso, só o link de agendamento fica pausado. Nada é apagado, e ele volta na hora em que o pagamento entra.</p></details>
-        <details><summary>O cartão é de crédito ou débito? Posso parcelar?</summary><p>É cartão de crédito, à vista, em uma vez só. Débito não passa. Para pagar com o saldo da conta, use o Pix. É por isso que o plano de 1 ano sai bem mais barato por mês. Se preferir pagar aos poucos, escolha o mensal ou o de 3 meses.</p></details>
-        <details><summary>Posso cancelar?</summary><p>Quando quiser, sem multa: é só não renovar. E nos primeiros 7 dias depois da compra você pode desistir e receber o dinheiro de volta.</p></details>
+        <details><summary>Em quanto tempo começo a usar?</summary><p>Na hora. Assim que o cartão ou o Pix é aprovado, o login e a senha aparecem na tela e chegam no seu e-mail. No painel você responde algumas perguntas com botões (dias, horários, serviços) e o seu link já pode ir para a bio.</p></details>
+        <details><summary>Como funciona a cobrança?</summary><p><span data-com-auto>No cartão de crédito, você coloca o cartão uma vez e a mensalidade é cobrada sozinha todo mês. A primeira cobrança só vem depois dos dias grátis. </span>No Pix, você paga cada mês pelo painel, em um toque: perto do vencimento chega um aviso no aplicativo e por e-mail.</p></details>
+        <details><summary>E se eu atrasar ou o cartão não passar?</summary><p>A gente avisa e você tem 3 dias depois do vencimento para pagar no Pix ou trocar o cartão. Passou disso, só o link de agendamento fica pausado. Nada é apagado, e ele volta na hora em que o pagamento entra.</p></details>
+        <details><summary>O cartão é de crédito ou débito?</summary><p>É cartão de crédito. Débito e pré-pago não passam. Para pagar com o saldo da conta, use o Pix. <span data-com-auto>Quando você coloca o cartão, o banco pode mostrar uma cobrança bem pequena, só para conferir se ele funciona. Ela é devolvida em seguida.</span></p></details>
+        <details><summary>Posso cancelar?</summary><p>Quando quiser, sem multa. <span data-com-auto>No cartão, você desliga a cobrança automática no painel e nada mais é cobrado. </span>No Pix, é só não pagar o mês seguinte. E nos primeiros 7 dias depois do primeiro pagamento você pode desistir e receber o dinheiro de volta.</p></details>
         <details><summary>O sinal das minhas clientes passa por vocês?</summary><p>Não. O Pix vai direto para a sua conta do Mercado Pago. O Lumi só confere se foi pago para confirmar o horário.</p></details>
         <details><summary>Preciso de computador?</summary><p>Não. O Lumi funciona inteiro no celular e pode ficar na tela inicial, como um aplicativo. No computador ele abre pelo navegador, com a mesma conta.</p></details>
         <details><summary>Já uso outro sistema. Perco minhas clientes?</summary><p>Não. Você traz as clientes e os agendamentos de uma planilha, ou escolhe direto dos contatos do celular.</p></details>
@@ -515,10 +516,10 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
   <section class="fim">
     <svg class="leque" id="lequeFim" viewBox="0 0 1100 660" aria-hidden="true"></svg>
     <div class="dentro"><h2>A próxima cliente pode marcar enquanto você atende</h2><a class="bt ouro" href="#planos">Quero começar hoje</a><br><a class="li" data-teste href="../cadastro/">Testar grátis primeiro</a></div>
-    <footer class="rodape"><div class="dentro"><span>Lumi Agenda</span><a data-zap href="#">WhatsApp</a><a href="../painel/">Entrar no painel</a><button type="button" data-termos>Termos e privacidade</button></div><p class="dentro vend" data-vendedor hidden></p></footer>
+    <footer class="rodape"><div class="dentro"><span>Lumi Agenda</span><a data-zap href="#">WhatsApp</a><a href="../painel/">Entrar no painel</a><button type="button" data-termos>Termos e privacidade</button><a href="../privacidade/">Política de privacidade</a></div><p class="dentro vend" data-vendedor hidden></p></footer>
   </section>
   </main>
-  <div class="fixo some" id="fixo"><div><b id="fixoP">R$ 69,90/mês</b><span id="fixoT">Ultimate, 1 ano à vista</span></div><a class="bt ouro" href="#planos">Assinar</a></div>
+  <div class="fixo some" id="fixo"><div><b id="fixoP">R$ 59,90/mês</b><span id="fixoT">Ultimate, 7 dias grátis</span></div><a class="bt ouro" href="#planos">Assinar</a></div>
 </div>
 
 <!-- =============== PAGAMENTO =============== -->
@@ -541,17 +542,17 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
           <label>Cidade (opcional)<input class="inp" id="cidade" name="city" autocomplete="address-level2" maxlength="80"></label>
           <input class="robo" id="site" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
           <fieldset class="formas"><legend>Como você quer pagar?</legend>
-            <label class="op"><input type="radio" name="forma" value="pix" checked><span><b>Pix</b><span>Aprova em segundos</span></span><svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><path d="M8 8l4 4 4-4M8 16l4-4 4 4"/></svg></label>
-            <label class="op"><input type="radio" name="forma" value="cartao"><span><b>Cartão de crédito</b><span>À vista, em uma vez</span></span><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></label>
+            <label class="op"><input type="radio" name="forma" value="cartao" checked><span><b>Cartão de crédito</b><span id="opCartao">7 dias grátis, depois cobra sozinho todo mês</span></span><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></label>
+            <label class="op"><input type="radio" name="forma" value="pix"><span><b>Pix</b><span>Você paga agora e depois todo mês, pelo painel</span></span><svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><path d="M8 8l4 4 4-4M8 16l4-4 4 4"/></svg></label>
           </fieldset>
           <label class="ac"><input type="checkbox" id="aceite"><span>Li e aceito os <a href="#termos" data-termos>termos de uso e a política de privacidade</a>.</span></label>
           <span class="er" id="er-aceite"></span>
-          <button class="bt ouro" type="submit" id="enviar">Ir para o pagamento</button>
+          <button class="bt ouro" type="submit" id="enviar">Continuar</button>
         </form>
       </section>
       <section class="cx" id="etapa2" hidden>
         <h2 tabindex="-1" id="tit2">Pagamento</h2>
-        <div class="abas" id="abas" role="tablist"><button type="button" role="tab" data-forma="pix">Pix</button><button type="button" role="tab" data-forma="cartao">Cartão de crédito</button></div>
+        <div class="abas" id="abas" role="tablist"><button type="button" role="tab" data-forma="cartao">Cartão de crédito</button><button type="button" role="tab" data-forma="pix">Pix</button></div>
         <div class="recado" id="recado2" role="alert"></div>
         <div id="area"></div>
         <p class="seguro"><span id="segTxt">Pagamento processado pelo Mercado Pago. </span><button type="button" class="li" style="padding:0;min-height:32px;font-size:14px" data-dados>Corrigir meus dados</button></p>
@@ -567,22 +568,24 @@ body[data-tela=pagar] .venda,body[data-tela=pronto] .venda,body:not([data-tela=p
   <ul>
     <li>O Lumi Agenda guarda os dados do seu studio e das suas clientes (nome, WhatsApp, data de nascimento e agendamentos) só para fazer a agenda funcionar. Não vendemos nem passamos esses dados para ninguém.</li>
     <li>Você é a responsável pelos dados das suas clientes e pode pedir para corrigir ou apagar a qualquer momento (LGPD).</li>
-    <li>O valor é pago à vista e vale pelo período escolhido. Não existe cobrança automática: para continuar, você paga a renovação pelo painel.</li>
-    <li>Você pode cancelar quando quiser, sem multa. Se desistir em até 7 dias depois da primeira compra, devolvemos o valor pago (Código de Defesa do Consumidor, artigo 49).</li>
+    <li>Os planos são mensais. <b>No cartão de crédito a cobrança é automática:</b> a mensalidade é cobrada todo mês no cartão que você cadastrar, até você cancelar. O valor e o dia da primeira cobrança aparecem antes de você confirmar, e se o preço mudar avisamos por e-mail antes de cobrar.</li>
+    <li>No Pix não existe cobrança automática: você paga cada mês pelo painel.</li>
+    <li>Você pode cancelar quando quiser, sem multa. A cobrança automática é desligada no painel, em Ajustes, e nada mais é cobrado. Se desistir em até 7 dias depois do primeiro pagamento, devolvemos o valor pago (Código de Defesa do Consumidor, artigo 49).</li>
     <li>Com mais de 3 dias de atraso, o link de agendamento é pausado, sem apagar nada, e volta na hora em que o pagamento é confirmado.</li>
     <li>Os pagamentos são feitos pelo Mercado Pago. O Lumi Agenda não guarda dados de cartão.</li>
     <li data-vendedor="Quem vende: " hidden></li>
   </ul><button type="button" class="bt tinta" style="width:100%" data-fechar>Entendi</button></div></dialog>
 
-<script src="../cartao-mp.js?v=2" defer></script>
+<script src="../cartao-mp.js?v=60" defer></script>
 <script>
 // =====================================================================
 // Lumi Agenda · Página de vendas (apresentação, valores e pagamento)
 // Link para divulgar: .../assinar/  ou  .../assinar/?c=CUPOM
 //
 // Como funciona o pagamento:
-//   1. "Ir para o pagamento" guarda o pedido na aba Assinaturas.
-//   2. Pix ou cartão são pagos aqui mesmo, sem sair da página.
+//   1. "Continuar" guarda o pedido na aba Assinaturas.
+//   2. Cartão: liga a cobrança automática de todo mês, com os dias grátis
+//      antes da primeira. Pix: paga este mês agora. Tudo sem sair da página.
 //   3. Aprovou: o servidor cria o studio e a página mostra o login e a
 //      senha. O mesmo acesso vai por e-mail.
 // A linha LUMI_API precisa ser a MESMA URL dos outros arquivos.
@@ -617,10 +620,12 @@ const VENDEDOR = {
 
   // Preços de reserva: valem só até a resposta da API chegar
   const D = {
-    precos: { basico: 49.9, completo: 99.9 }, nomes: { basico: 'Standard', completo: 'Ultimate' }, dias: 7, zap: '21970677639',
-    periodos: { mensal: { nome: 'Mensal', meses: 1 }, trimestral: { nome: 'Trimestral', meses: 3, preco_mes: 89.9 }, semestral: { nome: 'Semestral', meses: 6, preco_mes: 79.9 }, anual: { nome: 'Anual', meses: 12, preco_mes: 69.9 } },
-    cupom: null, pag: { ligado: true, cartao: '' }, plano: 'completo', perUlt: 'anual'
+    precos: { basico: 39.9, completo: 59.9 }, nomes: { basico: 'Standard', completo: 'Ultimate' }, dias: 7, zap: '21970677639',
+    periodos: { mensal: { nome: 'Mensal', meses: 1 } },
+    cupom: null, pag: { ligado: true, cartao: '' }, plano: 'completo', perUlt: 'mensal', veio: false
   };
+  // Hoje só existe o mensal. Se um dia os períodos longos voltarem no servidor
+  // (PERIODOS, no Codigo.gs), o seletor de tempo aparece aqui sozinho.
   const ORDEM = ['anual', 'semestral', 'trimestral', 'mensal'], CURTO = { anual: '1 ano', semestral: '6 meses', trimestral: '3 meses', mensal: '1 mês' };
 
   // ---------- API ----------
@@ -648,6 +653,18 @@ const VENDEDOR = {
     return { mes: precoMes(pl, per), meses: mesesDe(per), cheio: cheio, valor: cupomVale(pl, per) ? Math.round(cheio * (100 - D.cupom.desconto)) / 100 : cheio };
   }
   const diasBonus = (pl, per) => D.cupom && D.cupom.dias_teste && (!D.cupom.so_ultimate_mensal || cupomVale(pl, per)) ? D.cupom.dias_teste : D.dias;
+  /** O cartão cobra sozinho todo mês? Só quando a chave pública do Mercado Pago está ligada no servidor. */
+  const auto = () => (!D.veio || !!D.pag.cartao) && mesesDe(periodo(D.plano)) === 1;
+  const formaAgora = () => { if (P.etapa === 2) return P.forma; const f = $('form').querySelector('[name=forma]:checked'); return f ? f.value : 'cartao'; };
+  /** Dia da primeira cobrança no cartão. Dia 29, 30 ou 31 vira dia 1, para cobrar sempre na mesma data. O servidor confirma no pedido. */
+  function primeiraCobranca(pl, per) {
+    if (P.t && P.inicio) return P.inicio;
+    const d = new Date(); d.setDate(d.getDate() + diasBonus(pl, per)); if (d.getDate() > 28) d.setMonth(d.getMonth() + 1, 1);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  const hojeIso = () => { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  /** Quantas mensalidades têm o desconto do cupom (0 = todas). */
+  const vezesCupom = () => D.cupom && D.cupom.tipo !== 'promo' ? Number(D.cupom.cobrancas) : 1;
   const tempo = n => n === 12 ? '1 ano' : n === 1 ? '1 mês' : n + ' meses';
 
   const ICO = {
@@ -662,22 +679,25 @@ const VENDEDOR = {
   function desenharPlanos() {
     const per = ORDEM.filter(k => D.periodos[k]); if (per.indexOf(D.perUlt) < 0) D.perUlt = per[0] || 'mensal';
     const u = conta('completo', D.perUlt), b = conta('basico', 'mensal'), eco = Math.round((1 - u.mes / D.precos.completo) * 100);
-    const comCupom = c => c.valor < c.cheio ? '<br><em>Com o cupom ' + esc(D.cupom.codigo) + ', você paga ' + brl(c.valor) + ' agora</em>' : '';
+    const mensal = pl => auto() ? '<em>' + diasBonus(pl, pl === 'completo' ? D.perUlt : 'mensal') + ' dias grátis no cartão</em>, sem fidelidade' : 'Mensal, sem fidelidade';
+    const comCupom = c => c.valor < c.cheio ? '<br><em>Com o cupom ' + esc(D.cupom.codigo) + ', ' + (per.length > 1 ? 'você paga ' + brl(c.valor) + ' agora' : 'a 1ª mensalidade sai por ' + brl(c.valor)) + '</em>' : '';
     const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.per : '';
     $('cartoes').innerHTML = '<article class="pl-u"><div class="in">' +
-      '<div class="per" role="radiogroup" aria-label="Tempo do plano Ultimate">' + per.map(k => '<button type="button" role="radio" aria-checked="' + (k === D.perUlt) + '" data-per="' + k + '">' + CURTO[k] + '</button>').join('') + '</div>' +
+      (per.length > 1 ? '<div class="per" role="radiogroup" aria-label="Tempo do plano Ultimate">' + per.map(k => '<button type="button" role="radio" aria-checked="' + (k === D.perUlt) + '" data-per="' + k + '">' + CURTO[k] + '</button>').join('') + '</div>' : '') +
       '<h3 class="nm">' + esc(D.nomes.completo) + '</h3><p class="sb">Para quem quer a agenda cheia</p>' +
       '<div class="preco"><s>R$</s><b>' + reais(u.mes) + '</b><i>por mês</i></div>' +
-      '<p class="avista">' + (u.meses > 1 ? brl(u.cheio) + ' à vista, vale por ' + tempo(u.meses) + (eco > 0 ? '. <em>Você economiza ' + eco + '%</em>' : '') : 'Pago mês a mês') + comCupom(u) + '</p>' +
+      '<p class="avista">' + (u.meses > 1 ? brl(u.cheio) + ' à vista, vale por ' + tempo(u.meses) + (eco > 0 ? '. <em>Você economiza ' + eco + '%</em>' : '') : mensal('completo')) + comCupom(u) + '</p>' +
       '<ul class="feat">' + FEAT.map(f => '<li><svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[f[0]] + '</svg><div><b>' + f[1] + '</b><span>' + f[2] + '</span></div></li>').join('') + '</ul>' +
       '<p class="mais">E ainda <b>tudo do ' + esc(D.nomes.basico) + '</b>.</p><button type="button" class="bt ouro" data-assinar="completo">Assinar o ' + esc(D.nomes.completo) + '</button></div></article>' +
       '<div class="lateral"><article class="pl-c"><h3 class="nm">' + esc(D.nomes.basico) + '</h3><p class="sb">O essencial, sem limites</p>' +
-      '<div class="preco"><s>R$</s><b>' + reais(b.mes) + '</b><i>por mês</i></div>' + (comCupom(b) ? '<p class="avista">' + comCupom(b).slice(4) + '</p>' : '') +
+      '<div class="preco"><s>R$</s><b>' + reais(b.mes) + '</b><i>por mês</i></div>' + '<p class="avista">' + mensal('basico') + comCupom(b) + '</p>' +
       '<ul>' + LISTA.map(x => '<li>' + x + '</li>').join('') + '</ul><button type="button" class="bt fio" data-assinar="basico">Assinar o ' + esc(D.nomes.basico) + '</button></article>' +
-      '<article class="pl-t"><h3 class="nm">Quer experimentar antes?</h3><p>São ' + D.dias + ' dias com tudo do ' + esc(D.nomes.completo) + ', sem pagar nada agora. Depois você assina ou continua no plano grátis, com até 30 agendamentos por mês.</p><a class="li" data-teste href="' + linkTeste() + '">Criar conta grátis</a></article></div>';
+      '<article class="pl-t"><h3 class="nm">Quer experimentar antes?</h3><p>São ' + D.dias + ' dias com tudo do ' + esc(D.nomes.completo) + ', sem cadastrar cartão. No fim, você escolhe se quer assinar.</p><a class="li" data-teste href="' + linkTeste() + '">Testar sem cartão</a></article></div>';
     if (foco) { const x = $('cartoes').querySelector('[data-per="' + foco + '"]'); if (x) x.focus({ preventScroll: true }); }
     const m = conta('completo', per[0]);
-    $('fixoP').textContent = brl(u.mes) + '/mês'; $('fixoT').textContent = D.nomes.completo + ', ' + tempo(u.meses) + (u.meses > 1 ? ' à vista' : '');
+    $('fixoP').textContent = brl(u.mes) + '/mês'; $('fixoT').textContent = D.nomes.completo + ', ' + (u.meses > 1 ? tempo(u.meses) + ' à vista' : auto() ? diasBonus('completo', D.perUlt) + ' dias grátis' : 'mensal');
+    todos('[data-com-auto]').forEach(e => { e.hidden = !auto(); }); todos('[data-sem-auto]').forEach(e => { e.hidden = auto(); });
+    $('opCartao').textContent = auto() ? diasBonus(D.plano, periodo(D.plano)) + ' dias grátis, depois cobra sozinho todo mês' : 'À vista, só este mês';
     $('oL').textContent = brl(m.mes) + ' por mês';
     todos('[data-dias]').forEach(e => { e.textContent = D.dias; });
     todos('[data-teste]').forEach(a => { a.href = linkTeste(); });
@@ -688,12 +708,16 @@ const VENDEDOR = {
   const linkTeste = () => '../cadastro/' + (D.cupom ? '?c=' + encodeURIComponent(D.cupom.codigo) : '');
 
   function desenharResumo() {
-    const pl = D.plano, per = periodo(pl), c = conta(pl, per), v = P.valor != null && P.t ? P.valor : c.valor, fechado = P.etapa === 2;
+    const pl = D.plano, per = periodo(pl), c = conta(pl, per), fechado = P.etapa === 2, v = fechado && P.valor != null ? P.valor : c.valor, noAuto = formaAgora() === 'cartao' && auto() && !P.link;
+    const linhas = noAuto ? { total: 0, rotulo: 'Você paga hoje' } : { total: v, rotulo: 'Total de hoje' }, quando = primeiraCobranca(pl, per);
+    if (noAuto && quando <= hojeIso()) linhas.total = v;
     const antes = $('cupomTxt') ? $('cupomTxt').value : (D.cupom ? D.cupom.codigo : C0), msg = $('cupomMsg') ? [$('cupomMsg').className, $('cupomMsg').textContent] : null, abre = !!antes || ($('cupomLin') && !$('cupomLin').hidden);
-    $('resumo').innerHTML = '<div class="lin"><span class="nm">' + esc(D.nomes[pl]) + ', ' + tempo(c.meses) + '</span><button type="button" class="li" data-voltar>Trocar</button></div>' +
-      '<dl>' + (v < c.cheio - .004 ? '<div><dt>Valor do plano</dt><dd>' + brl(c.cheio) + '</dd></div><div><dt>Cupom ' + esc(D.cupom ? D.cupom.codigo : '') + '</dt><dd>- ' + brl(c.cheio - v) + '</dd></div>' : '') +
-      '<div class="total"><dt>Total à vista</dt><dd>' + brl(v) + '</dd></div></dl>' +
-      '<p class="vale">Vale por ' + tempo(c.meses) + ' e mais ' + diasBonus(pl, per) + ' dias de presente. Sem cobrança automática depois.</p>' +
+    $('resumo').innerHTML = '<div class="lin"><span class="nm">' + esc(D.nomes[pl]) + ', ' + (c.meses > 1 ? tempo(c.meses) : 'mensal') + '</span><button type="button" class="li" data-voltar>Trocar</button></div>' +
+      '<dl>' + (v < c.cheio - .004 ? '<div><dt>Mensalidade</dt><dd>' + brl(c.cheio) + '</dd></div><div><dt>Cupom ' + esc(D.cupom ? D.cupom.codigo : '') + '</dt><dd>- ' + brl(c.cheio - v) + '</dd></div>' : '') +
+      (noAuto ? '<div><dt>' + (linhas.total ? 'Primeira cobrança hoje' : 'Primeira cobrança em ' + dataBr(quando).slice(0, 5)) + '</dt><dd>' + brl(v) + '</dd></div>' + (v < c.cheio - .004 ? '<div><dt>Depois, por mês</dt><dd>' + brl(vezesCupom() === 0 ? v : c.cheio) + '</dd></div>' : '') : '') +
+      '<div class="total"><dt>' + linhas.rotulo + '</dt><dd>' + brl(linhas.total) + '</dd></div></dl>' +
+      '<p class="vale">' + (noAuto ? (linhas.total ? '' : diasBonus(pl, per) + ' dias grátis para começar. ') + 'Depois a mensalidade é cobrada sozinha no cartão. Você cancela quando quiser, no painel.'
+        : 'Vale por ' + tempo(c.meses) + ' e mais ' + diasBonus(pl, per) + ' dias de presente. Depois você paga pelo painel' + (c.meses > 1 ? '.' : ', mês a mês.')) + '</p>' +
       (fechado ? '' : '<button type="button" class="li temcup" id="temCupom"' + (abre ? ' hidden' : '') + '>Tenho um cupom</button><div class="cup" id="cupomLin"' + (abre ? '' : ' hidden') + '><input class="inp" id="cupomTxt" aria-label="Cupom de desconto" placeholder="Cupom de desconto" maxlength="20" autocomplete="off" autocapitalize="characters"><button type="button" id="cupomBt">Aplicar</button></div><p class="cupmsg" id="cupomMsg" role="status"></p>');
     if (!fechado) {
       $('cupomTxt').value = antes || ''; if (msg) { $('cupomMsg').className = msg[0]; $('cupomMsg').textContent = msg[1]; }
@@ -701,7 +725,7 @@ const VENDEDOR = {
       $('cupomBt').onclick = () => aplicarCupom(); $('cupomTxt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupom(); } };
     }
   }
-  const textoCupom = c => c.so_ultimate_mensal ? c.desconto + '% de desconto no ' + D.nomes.completo + ' de 1 mês e ' + c.dias_teste + ' dias de presente' : c.texto;
+  const textoCupom = c => c.so_ultimate_mensal ? c.desconto + '% de desconto na primeira mensalidade do ' + D.nomes.completo + ' e ' + c.dias_teste + ' dias grátis' : c.texto;
   async function aplicarCupom() {
     const t = $('cupomTxt').value.trim().toUpperCase(), diz = (x, ruim) => { $('cupomMsg').className = 'cupmsg' + (ruim ? ' ruim' : ''); $('cupomMsg').textContent = x; };
     if (!t) { D.cupom = null; diz(''); desenharPlanos(); return true; }
@@ -711,7 +735,7 @@ const VENDEDOR = {
     try {
       D.cupom = (await apiGet({ acao: 'cupomCadastro', codigo: t })).cupom; ok = true;
       const pl = D.plano, per = periodo(pl);
-      if (D.cupom && !cupomVale(pl, per) && D.cupom.so_ultimate_mensal) diz('Este cupom vale no ' + D.nomes.completo + ' de 1 mês. Troque o plano para usar.', true); else diz(D.cupom ? textoCupom(D.cupom) : '');
+      if (D.cupom && !cupomVale(pl, per) && D.cupom.so_ultimate_mensal) diz('Este cupom vale só no ' + D.nomes.completo + ' mensal. Troque o plano para usar.', true); else diz(D.cupom ? textoCupom(D.cupom) : '');
     } catch (e) { D.cupom = null; diz(e.api ? e.message : 'Não consegui conferir o cupom. Tente de novo.', true); }
     const m = [$('cupomMsg').className, $('cupomMsg').textContent];
     desenharPlanos(); $('cupomMsg').className = m[0]; $('cupomMsg').textContent = m[1];
@@ -721,7 +745,7 @@ const VENDEDOR = {
   // ---------- Pedido ----------
   // t = código do pedido (só abre este pedido). Fica guardado no aparelho para
   // a pessoa não perder o acesso se o navegador fechar enquanto ela paga.
-  const P = { t: '', valor: null, etapa: 1, forma: 'pix', pix: null, preso: false };
+  const P = { t: '', valor: null, inicio: '', etapa: 1, forma: 'cartao', pix: null, preso: false };
   const CHAVE = 'lumi_assinatura';
   const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ t: P.t, em: Date.now(), plano: D.plano, periodo: periodo(D.plano), forma: P.forma })); } catch (e) { /* segue sem guardar */ } };
   const esquecer = () => { try { localStorage.removeItem(CHAVE); } catch (e) { /* ok */ } };
@@ -737,7 +761,7 @@ const VENDEDOR = {
   function etapa(n) {
     P.etapa = n; $('etapa1').hidden = n !== 1; $('etapa2').hidden = n !== 2;
     todos('li', $('trilha')).forEach((li, i) => { li.className = i + 1 === n ? 'on' : i + 1 < n ? 'ok' : ''; if (i + 1 === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
-    if (n === 1) { pararPix(); tirarCartao(); }
+    if (n === 1) { pararPix(); tirarCartao(); P.inicio = ''; P.link = false; }
     desenharResumo();
   }
   function assinar(plano) {
@@ -778,17 +802,17 @@ const VENDEDOR = {
     ev.preventDefault(); $('recado1').textContent = '';
     if (!conferirCampos()) return;
     const bt = $('enviar'); if (bt.disabled) return;
-    bt.disabled = true; bt.textContent = 'Preparando o pagamento...';
+    bt.disabled = true; bt.textContent = 'Só um instante...';
     try {
       const txt = $('cupomTxt').value.trim().toUpperCase();
       if (txt !== (D.cupom ? D.cupom.codigo : '') && !(await aplicarCupom())) { $('resumo').scrollIntoView({ block: 'center' }); return; }
-      const pl = D.plano, per = periodo(pl), forma = new FormData($('form')).get('forma') || 'pix';
+      const pl = D.plano, per = periodo(pl), forma = new FormData($('form')).get('forma') || 'cartao';
       const usaCupom = D.cupom && (!D.cupom.so_ultimate_mensal || (pl === 'completo' && per === 'mensal'));
       const r = await api({ acao: 'assinar', nome_pessoa: $('nome').value.trim(), nome_studio: $('studio').value.trim(), whatsapp: soDig($('whats').value), email: $('email').value.trim(), cidade: $('cidade').value.trim(),
         plano: pl, periodo: per, cupom: usaCupom ? D.cupom.codigo : '', aceite: true, forma: forma, t: P.t || undefined, site: $('site').value });
       P.t = r.t || P.t; P.forma = forma; guardar();
       if (r.situacao === 'paga') return pronto(r);
-      P.valor = r.valor; P.pix = r.pix || null; P.pixErro = r.pix_erro || '';
+      P.valor = r.valor; P.inicio = r.auto_inicio || ''; P.pix = r.pix || null; P.pixErro = r.pix_erro || ''; P.forma = forma;
       etapa(2); abrirForma(forma); scrollTo(0, 0); $('tit2').focus({ preventScroll: true });
     } catch (e) {
       const m = { nome: 'nome', studio: 'studio', whats: 'whats', email: 'email', aceite: 'aceite' }[e.tipo];
@@ -798,8 +822,10 @@ const VENDEDOR = {
           : e.tipo === 'sem_pagamento' ? ' <a href="' + zap('Oi! Quero assinar o Lumi Agenda.') + '" target="_blank" rel="noopener">Abrir o WhatsApp</a>' : '');
         $('recado1').scrollIntoView({ block: 'center' });
       }
-    } finally { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; }
+    } finally { bt.disabled = false; bt.textContent = 'Continuar'; }
   });
+
+  todos('[name=forma]').forEach(i => i.addEventListener('change', () => { P.escolheu = true; desenharResumo(); }));
 
   // ---------- Pagamento ----------
   let volta = 0, relogio = 0, cartao = null;
@@ -807,9 +833,11 @@ const VENDEDOR = {
   function tirarCartao() { if (cartao) { try { cartao.desmontar(); } catch (e) { /* já saiu */ } cartao = null; } }
   function prender(sim) { P.preso = sim; $('abas').hidden = sim; todos('[data-dados],[data-voltar]').forEach(b => { b.hidden = sim; }); }
   function abrirForma(forma) {
-    P.forma = forma; guardar(); pararPix(); tirarCartao(); prender(false); $('recado2').textContent = '';
+    P.forma = forma; P.link = false; guardar(); pararPix(); tirarCartao(); prender(false); $('recado2').textContent = '';
     todos('[data-forma]').forEach(b => b.setAttribute('aria-selected', b.dataset.forma === forma));
-    $('tit2').textContent = forma === 'pix' ? 'Pague no Pix' : 'Pague no cartão de crédito';
+    const f = $('form').querySelector('[name=forma][value=' + forma + ']'); if (f) f.checked = true;
+    $('tit2').textContent = forma === 'pix' ? 'Pague no Pix' : auto() ? 'Coloque o seu cartão' : 'Pague no cartão de crédito';
+    desenharResumo();
     $('segTxt').hidden = forma === 'cartao' && !!D.pag.cartao;
     if (forma === 'pix') { P.pix ? mostrarPix() : P.pixErro ? falhouPix(P.pixErro) : gerarPix(); } else mostrarCartao();
   }
@@ -862,14 +890,22 @@ const VENDEDOR = {
   }
   // Voltou do app do banco: confere na hora
   document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.tela === 'pagar' && P.etapa === 2 && P.forma === 'pix' && P.pix) conferirPix(true); });
-  function pedidoPerdido(msg) { P.t = ''; P.valor = null; P.pix = null; esquecer(); etapa(1); tela('pagar'); $('recado1').textContent = msg; }
+  function pedidoPerdido(msg) { P.t = ''; P.valor = null; P.inicio = ''; P.pix = null; esquecer(); etapa(1); tela('pagar'); $('recado1').textContent = msg; }
 
-  function mostrarCartao() {
-    if (!D.pag.cartao || !window.LumiCartao) return cartaoLa('');
+  /** O que a pessoa está autorizando, logo acima do cartão: quanto, quando e como parar. */
+  function textoAutoriza() {
+    const pl = D.plano, per = periodo(pl), c = conta(pl, per), dia = primeiraCobranca(pl, per), jaHoje = dia <= hojeIso(), v = P.valor != null ? P.valor : c.valor;
+    return (jaHoje ? 'A primeira cobrança, de <b>' + brl(v) + '</b>, sai hoje.' : '<b>Nada é cobrado hoje.</b> A primeira cobrança é de <b>' + brl(v) + ' em ' + dataBr(dia) + '</b>.') +
+      ' Depois, <b>' + brl(vezesCupom() === 0 ? v : c.cheio) + ' por mês</b> neste cartão, até você cancelar no painel. Ao tocar em “Começar agora”, você autoriza essa cobrança.';
+  }
+  async function mostrarCartao() {
     const v = volta;
+    if (!D.veio) { $('area').innerHTML = carregando('Abrindo o cartão...'); await pr; if (v !== volta) return; }   // a chave do cartão ainda não chegou
+    if (!D.pag.cartao || !window.LumiCartao || !auto()) return cartaoLa('');
+    $('area').innerHTML = '<p class="autoriza">' + textoAutoriza() + '</p><div></div>';
     cartao = LumiCartao.montar({
-      el: $('area'), chave: D.pag.cartao, valor: P.valor, email: $('email').value.trim(), escuro: false,
-      enviar: dados => api({ acao: 'assinarCartao', t: P.t, cartao: dados }),
+      el: $('area').lastChild, chave: D.pag.cartao, valor: P.valor, email: $('email').value.trim(), escuro: false, automatico: true, botao: 'Começar agora',
+      enviar: dados => api({ acao: 'assinarAuto', t: P.t, aceite: true, cartao: dados }),
       conferir: () => api({ acao: 'conferirAssinatura', t: P.t, cartao: true }),
       ocupado: sim => { if (v === volta) prender(sim); },
       aoPagar: r => { cartao = null; pronto(r); },
@@ -878,8 +914,9 @@ const VENDEDOR = {
   }
   /** Sem o formulário aqui dentro: abre o cartão na página do Mercado Pago e volta para cá sozinho. */
   function cartaoLa(msg) {
+    P.link = true; $('tit2').textContent = 'Pague no cartão de crédito'; desenharResumo();
     $('recado2').textContent = msg || '';
-    $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">Só cartão de crédito, à vista. Ele abre na página segura do Mercado Pago. Depois de aprovado, você volta para cá e recebe o seu acesso.</p><button type="button" class="bt ouro">Pagar ' + brl(P.valor) + ' no cartão de crédito</button>';
+    $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">O cartão abre na página segura do Mercado Pago. Por lá você paga só este mês, à vista, e os próximos pelo painel. Depois de aprovado, você volta para cá e recebe o seu acesso.</p><button type="button" class="bt ouro">Pagar ' + brl(P.valor) + ' no cartão de crédito</button>';
     const b = $('area').querySelector('button'); if (msg) b.insertAdjacentHTML('afterend', '<p class="seguro"><button type="button" class="li" id="deNovo">Tentar abrir aqui de novo</button></p>');
     if ($('deNovo')) $('deNovo').onclick = () => abrirForma('cartao');
     b.onclick = async () => {
@@ -900,11 +937,12 @@ const VENDEDOR = {
     const cp = (rot, val, cls, bruto) => '<div><span>' + rot + '<b' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(val) + '</b></span><button type="button" data-copiar="' + esc(bruto || val) + '">Copiar</button></div>';
     $('prontoIn').innerHTML = '<div class="olho" aria-hidden="true"><svg class="leque" id="lequePronto" viewBox="0 0 940 570"></svg><div class="visto"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>' +
       '<h1 tabindex="-1">Tudo certo' + (r.nome ? ', ' + esc(r.nome) : '') + '!</h1>' +
-      (r.senha ? '<p class="sub">Pagamento aprovado. O ' + esc(r.studio || 'seu studio') + ' já está no Lumi e este é o seu acesso:</p><div class="acesso">' + cp('Login (o seu WhatsApp)', fone, '', u) + cp('Senha provisória', r.senha, 'senha') + '</div>' +
+      (r.senha ? '<p class="sub">' + (r.automatico ? 'Cartão aprovado. O ' : 'Pagamento aprovado. O ') + esc(r.studio || 'seu studio') + ' já está no Lumi e este é o seu acesso:</p><div class="acesso">' + cp('Login (o seu WhatsApp)', fone, '', u) + cp('Senha provisória', r.senha, 'senha') + '</div>' +
         '<a class="bt ouro" data-entrar href="../painel/">Entrar no meu painel</a><p class="nota">' + (r.email_ok ? 'Também mandamos para <b>' + esc(r.email) + '</b>. Se não achar, olhe a caixa de spam.' : '<b>Guarde esta senha</b> (tire um print): o e-mail ainda não saiu.') + ' Para trocar a senha, abra Ajustes no painel.</p>'
-        : '<p class="sub">O pagamento do ' + esc(r.studio || 'seu studio') + ' está confirmado. Entre com o seu WhatsApp e a sua senha.</p><a class="bt ouro" data-entrar href="../painel/">Entrar no painel</a>') +
+        : '<p class="sub">' + (r.automatico ? 'A cobrança automática do ' : 'O pagamento do ') + esc(r.studio || 'seu studio') + (r.automatico ? ' está ligada.' : ' está confirmado.') + ' Entre com o seu WhatsApp e a sua senha.</p><a class="bt ouro" data-entrar href="../painel/">Entrar no painel</a>') +
       (r.link ? '<div class="acesso" style="margin-top:22px">' + cp('Seu link de agendamento, para a bio', r.link.replace(/^https?:\/\//, ''), 'link', r.link) + '</div>' : '') +
-      '<p class="nota">' + esc(D.nomes[r.plano] || '') + ', ' + brl(r.valor) + ' em ' + esc(r.forma || 'Pix') + '.' + (r.proximo_vencimento ? ' Próximo pagamento só em <b>' + dataBr(r.proximo_vencimento) + '</b>, e avisamos antes.' : '') + ' <a data-zap href="' + zap('Oi! Acabei de assinar o Lumi Agenda.') + '" target="_blank" rel="noopener">Falar com a gente</a></p>';
+      '<p class="nota">' + (r.automatico ? esc(D.nomes[r.plano] || '') + ' com cobrança automática no cartão.' + (r.proximo_vencimento ? ' ' + (r.proximo_vencimento <= hojeIso() ? 'A primeira cobrança, de <b>' + brl(r.proximo_valor) + '</b>, sai hoje.' : 'Próxima cobrança: <b>' + brl(r.proximo_valor) + ' em ' + dataBr(r.proximo_vencimento) + '</b>.') + ' Para desligar, abra Ajustes no painel.' : '')
+        : esc(D.nomes[r.plano] || '') + ', ' + brl(r.valor) + ' em ' + esc(r.forma || 'Pix') + '.' + (r.proximo_vencimento ? ' Próximo pagamento só em <b>' + dataBr(r.proximo_vencimento) + '</b>, e avisamos antes.' : '')) + ' <a data-zap href="' + zap('Oi! Acabei de assinar o Lumi Agenda.') + '" target="_blank" rel="noopener">Falar com a gente</a></p>';
     todos('[data-copiar]', $('prontoIn')).forEach(b => { b.onclick = () => copiar(b.dataset.copiar, b, 'Copiado'); });
     todos('[data-entrar]', $('prontoIn')).forEach(a => a.addEventListener('click', esquecer));
     tela('pronto'); leque($('lequePronto'), { cx: 470, cy: 372, r: 168, n: 61, len: 176 }); $('prontoIn').querySelector('h1').focus({ preventScroll: true });
@@ -1020,12 +1058,14 @@ const VENDEDOR = {
 
   // ---------- Começo ----------
   async function precos() {
-    const usar = r => { D.precos = r.precos || D.precos; D.nomes = r.nomes_planos || D.nomes; D.periodos = r.periodos || D.periodos; D.dias = r.dias_teste || D.dias; D.zap = r.whatsapp_lumi || D.zap; if (r.pagamento) D.pag = r.pagamento; D.cupom = r.cupom || null; };
+    const usar = r => { D.precos = r.precos || D.precos; D.nomes = r.nomes_planos || D.nomes; D.periodos = r.periodos || D.periodos; D.dias = r.dias_teste || D.dias; D.zap = r.whatsapp_lumi || D.zap; if (r.pagamento) D.pag = r.pagamento; D.cupom = r.cupom || null; D.veio = true; };
     try { usar(await apiGet(Object.assign({ acao: 'cupomCadastro' }, C0 ? { codigo: C0 } : {}))); }
     catch (e) {
       if (C0) { try { usar(await apiGet({ acao: 'cupomCadastro' })); } catch (x) { /* fica com os preços de reserva */ } if (e.api) { P.cupomRuim = e.message; } }
     }
     if (D.cupom && D.cupom.so_ultimate_mensal) D.perUlt = 'mensal';
+    // Sem o cartão automático ligado, o Pix vem marcado
+    if (D.veio && !D.pag.cartao && !P.escolheu && P.etapa === 1) { const x = $('form').querySelector('[name=forma][value=pix]'); if (x) x.checked = true; }
     desenharPlanos(); ligarZap();
     if (P.cupomRuim && $('cupomMsg')) { $('cupomTxt').value = ''; $('cupomMsg').className = 'cupmsg ruim'; $('cupomMsg').textContent = P.cupomRuim; }
   }
@@ -1034,14 +1074,14 @@ const VENDEDOR = {
     const veio = URLP.get('pedido'), g = lembrar();
     if (veio) { URLP.delete('pedido'); history.replaceState(null, '', location.pathname + (String(URLP) ? '?' + URLP : '')); }
     const t = veio || (g && g.t); if (!t) return;
-    P.t = t; if (g) { D.plano = g.plano || D.plano; P.forma = g.forma || 'pix'; if (D.plano === 'completo' && g.periodo) D.perUlt = g.periodo; }
+    P.t = t; if (g) { D.plano = g.plano || D.plano; P.forma = g.forma || 'cartao'; if (D.plano === 'completo' && g.periodo) D.perUlt = g.periodo; }
     const abrir = !!veio || (g && Date.now() - g.em < 36e5 * 2);
-    if (veio) { P.forma = 'cartao'; etapa(2); tela('pagar'); $('area').innerHTML = carregando('Conferindo o seu pagamento...'); }
+    if (veio) { P.forma = 'cartao'; P.link = true; etapa(2); tela('pagar'); $('area').innerHTML = carregando('Conferindo o seu pagamento...'); }
     try {
       let r = await api({ acao: 'conferirAssinatura', t: t });
       for (let i = 0; veio && i < 10 && (r.situacao === 'processando' || (r.situacao === 'aguardando' && i < 4)); i++) { await new Promise(ok => setTimeout(ok, 4000)); r = await api({ acao: 'conferirAssinatura', t: t }); }
       if (r.situacao === 'paga') return pronto(r);
-      P.valor = r.valor; P.pix = r.pix || null; D.plano = r.plano || D.plano; if (r.plano === 'completo' && r.periodo) D.perUlt = r.periodo;
+      P.valor = r.valor; P.inicio = r.auto_inicio || ''; P.pix = r.pix || null; D.plano = r.plano || D.plano; if (r.plano === 'completo' && r.periodo) D.perUlt = r.periodo;
       if (!abrir || (!veio && document.body.dataset.tela === 'pagar')) return;
       await prontos; etapa(2); tela('pagar'); abrirForma(P.forma);
       if (veio) $('recado2').textContent = r.situacao === 'processando' ? 'O pagamento está em análise no Mercado Pago. Assim que aprovar, o acesso chega no seu e-mail.' : 'O pagamento no cartão não foi concluído. Você pode tentar de novo ou pagar no Pix.';

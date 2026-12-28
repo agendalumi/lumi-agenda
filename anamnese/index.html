@@ -8,13 +8,17 @@
      O link chega no lembrete do WhatsApp: .../anamnese/?t=CODIGO -->
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<link rel="icon" href="../icones/favicon-32.png">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
 <meta name="theme-color" content="#1d1b22">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* Celulares antigos (sem light-dark) usam as cores claras */
+:root{color-scheme:light;--bg:#f6f3ee;--card:#ffffff;--ink:#1d1b22;--mute:#6c6874;--line:#e7e2da;--green:#11804f;--gbg:#e2f4ea;--gold:#e2a72e;--off:#efece7;--red:#c4362b;--rbg:#fbe8e5;--brand:#1d1b22;--onbrand:#ffffff}
+@supports (color:light-dark(#fff,#000)){
 :root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e2a72e,#f1c75e);--off:light-dark(#efece7,#24232a);--red:light-dark(#c4362b,#ff8a7d);--rbg:light-dark(#fbe8e5,#341a17);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
@@ -103,7 +107,7 @@ footer b{color:var(--ink)}
   <footer>Feito com <b>Lumi Agenda</b></footer>
 </main>
 
-<script src="fichas.js?v=beta6"></script>
+<script src="fichas.js?v=60"></script>
 <script>
 // =====================================================================
 // Lumi Agenda · Ficha de anamnese da cliente (v2.2)
@@ -142,7 +146,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function aplicarStudio(s) {
     const t = FX.tema(s.plano, s.modelo, s.cor);
-    document.documentElement.style.setProperty('--brand', 'light-dark(' + t.acc + ',' + FX.clarear(t.acc, 0.55) + ')');
+    document.documentElement.style.setProperty('--brand', window.CSS && CSS.supports('color', 'light-dark(#fff,#000)') ? 'light-dark(' + t.acc + ',' + FX.clarear(t.acc, 0.55) + ')' : t.acc);
     const nome = s.nome_studio || 'Studio';
     $('stNome').textContent = nome;
     $('mono').textContent = nome.replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();

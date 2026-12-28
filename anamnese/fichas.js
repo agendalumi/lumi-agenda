@@ -1,7 +1,7 @@
 /**
  * LUMI AGENDA – anamnese/fichas.js                          Beta · v2.2
- * As fichas de anamnese prontas (cílios e sobrancelha) e as cores de
- * cada tema. Este arquivo é usado em 3 lugares:
+ * As fichas de anamnese prontas (cílios, sobrancelha, depilação e
+ * estética) e as cores de cada tema. Este arquivo é usado em 3 lugares:
  *  - painel/       (a dona escolhe as perguntas e vê a ficha da cliente)
  *  - anamnese/     (a cliente responde pelo link do lembrete)
  *  - anamnese/imprimir.html (a ficha para baixar em PDF ou imprimir)
@@ -137,6 +137,119 @@
       ],
       declaracao: 'Declaro que as informações desta ficha são verdadeiras e completas. Estou ciente de que devo avisar a profissional sobre qualquer mudança no meu estado de saúde, alergias, uso de medicamentos ou procedimentos no rosto. ' +
         'Entendo que o design de sobrancelhas (com ou sem henna, tintura ou lamination) é um procedimento estético que exige cuidados antes e depois, e que devo seguir todas as orientações recebidas. Autorizo a realização do procedimento.'
+    },
+
+    // v4: studio de depilação (serve para mulheres e homens)
+    depilacao: {
+      nome: 'Depilação',
+      sub: 'Depilação com cera ou laser',
+      secoes: [
+        { id: 'saude', titulo: 'Histórico de saúde', icone: 'saude', perguntas: [
+          { k: 'alergia', t: 'Possui alguma alergia?', c: 'Alergia', tipo: 'sn', qual: 'Qual alergia?', at: 'Sim' },
+          { k: 'alergia_cosm', t: 'Possui alergia a cera, mel, látex, cosméticos ou óleos?', c: 'Alergia a cera, látex ou cosméticos', tipo: 'sn', qual: 'A quais?', at: 'Sim' },
+          { k: 'pele', t: 'Tem alguma doença de pele (dermatite, psoríase, vitiligo, foliculite)?', c: 'Doença de pele', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'lesao', t: 'Está com ferida, irritação, queimadura de sol ou lesão na região?', c: 'Lesão ou irritação na região agora', tipo: 'sn', at: 'Sim' },
+          { k: 'acidos_med', t: 'Usa ácido ou remédio para a pele (ácido retinoico, Roacutan) ou usou nos últimos 6 meses?', c: 'Ácido ou Roacutan', tipo: 'sn', qual: 'Qual e quando?', at: 'Sim' },
+          { k: 'medicamento', t: 'Usa antibiótico ou algum medicamento de uso contínuo?', c: 'Antibiótico ou remédio contínuo', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'coagulacao', t: 'Tem problema de coagulação ou usa anticoagulante?', c: 'Coagulação ou anticoagulante', tipo: 'sn', at: 'Sim' },
+          { k: 'varizes', t: 'Tem varizes, trombose ou má circulação nas pernas?', c: 'Varizes ou trombose', tipo: 'sn', at: 'Sim' },
+          { k: 'diabetes', t: 'Tem diabetes?', c: 'Diabetes', tipo: 'sn', at: 'Sim' },
+          { k: 'queloide', t: 'Tem tendência a queloide, manchas ou cicatrização difícil?', c: 'Queloide, manchas ou cicatrização difícil', tipo: 'sn', at: 'Sim' },
+          { k: 'herpes', t: 'Tem herpes na região que vai depilar?', c: 'Herpes na região', tipo: 'sn', at: 'Sim' },
+          { k: 'quimio', t: 'Está fazendo quimioterapia ou radioterapia?', c: 'Quimio ou radioterapia', tipo: 'sn', at: 'Sim' },
+          { k: 'gestante', t: 'Está grávida ou amamentando?', c: 'Grávida ou amamentando', tipo: 'sn', opc: true, at: 'Sim' }
+        ] },
+        { id: 'historico', titulo: 'Histórico com depilação', icone: 'folha', perguntas: [
+          { k: 'metodo_ant', t: 'O que você mais usa para tirar os pelos?', c: 'Método que usa', tipo: 'multi', op: ['Cera', 'Lâmina', 'Creme', 'Laser', 'Aparelho elétrico', 'Nunca tirei'] },
+          { k: 'ultima', t: 'Quando tirou os pelos dessa região pela última vez?', c: 'Última depilação', tipo: 'texto', opc: true, dica: 'Ex.: há 3 semanas, com cera' },
+          { k: 'reacao', t: 'Já teve alergia, bolhas ou manchas depois de depilar?', c: 'Reação depois de depilar', tipo: 'sn', qual: 'O que aconteceu?', at: 'Sim' },
+          { k: 'machucou', t: 'Sua pele já machucou ou soltou com a cera?', c: 'Pele machucada pela cera', tipo: 'sn', at: 'Sim' },
+          { k: 'encravado', t: 'Costuma ter pelo encravado ou bolinhas?', c: 'Pelo encravado', tipo: 'sn', at: 'Sim' },
+          { k: 'laser_ant', t: 'Já fez depilação a laser?', c: 'Já fez laser', tipo: 'sn', qual: 'Em qual região e há quanto tempo?' }
+        ] },
+        { id: 'habitos', titulo: 'Hábitos e cuidados diários', icone: 'estrela', perguntas: [
+          { k: 'sol', t: 'Pegou sol forte ou fez bronzeamento nos últimos 7 dias?', c: 'Sol forte nos últimos 7 dias', tipo: 'sn', at: 'Sim' },
+          { k: 'skincare', t: 'Usa ácido, esfoliante ou clareador na região?', c: 'Ácido ou clareador na região', tipo: 'sn', at: 'Sim' },
+          { k: 'hidrata', t: 'Costuma hidratar a pele do corpo?', c: 'Hidrata a pele', tipo: 'sn' },
+          { k: 'roupa', t: 'Usa roupa justa ou sintética no dia a dia?', c: 'Roupa justa ou sintética', tipo: 'sn' },
+          { k: 'atividade', t: 'Pratica atividade física com muito suor?', c: 'Atividade física intensa', tipo: 'sn' }
+        ] },
+        { id: 'preferencias', titulo: 'Preferências', icone: 'coracao', perguntas: [
+          { k: 'metodo', t: 'Qual método você prefere?', c: 'Método preferido', tipo: 'uma', opc: true, op: ['Cera', 'Laser', 'Quero a sua indicação'] },
+          { k: 'dor', t: 'Sua sensibilidade à dor é:', c: 'Sensibilidade à dor', tipo: 'uma', op: ['Baixa', 'Média', 'Alta'] },
+          { k: 'nao_gosta', t: 'Tem algo que deixa você desconfortável no atendimento?', c: 'Deixa desconfortável', tipo: 'texto', opc: true }
+        ] },
+        { id: 'imagem', titulo: 'Autorização de uso de imagem', icone: 'camera', perguntas: [
+          { k: 'autoriza_imagem', t: 'Podemos tirar fotos do resultado para usar nas redes sociais e no portfólio? (nunca de região íntima)', c: 'Fotos nas redes', tipo: 'sn' }
+        ] },
+        { id: 'prof', titulo: 'Avaliação profissional', icone: 'lupa', prof: true, perguntas: [
+          { k: 'tecnica', t: 'Técnica realizada', tipo: 'texto' },
+          { k: 'regiao', t: 'Região', tipo: 'texto' },
+          { k: 'produto', t: 'Cera, produto ou aparelho', tipo: 'texto' },
+          { k: 'pele_pelo', t: 'Tipo de pele e de pelo', tipo: 'texto' },
+          { k: 'reacao_pos', t: 'Reação da pele depois', tipo: 'texto' },
+          { k: 'obs', t: 'Observações', tipo: 'texto' }
+        ] }
+      ],
+      declaracao: 'Declaro que as informações desta ficha são verdadeiras e completas. Sei que devo avisar o studio sobre qualquer mudança na minha saúde, alergias, uso de medicamentos ou exposição ao sol. ' +
+        'Entendo que a depilação é um procedimento estético que pode deixar a pele vermelha ou sensível por algum tempo, que exige cuidados antes e depois, e que devo seguir todas as orientações recebidas. Autorizo a realização do procedimento.'
+    },
+
+    // v4: esteticista (facial, corporal e massagem)
+    estetica: {
+      nome: 'Estética',
+      sub: 'Estética facial e corporal',
+      secoes: [
+        { id: 'saude', titulo: 'Histórico de saúde', icone: 'saude', perguntas: [
+          { k: 'alergia', t: 'Possui alguma alergia?', c: 'Alergia', tipo: 'sn', qual: 'Qual alergia?', at: 'Sim' },
+          { k: 'alergia_cosm', t: 'Possui alergia a cosméticos, ácidos, óleos ou anestésicos?', c: 'Alergia a cosméticos ou ácidos', tipo: 'sn', qual: 'A quais?', at: 'Sim' },
+          { k: 'pele', t: 'Tem alguma doença de pele (dermatite, psoríase, rosácea, herpes)?', c: 'Doença de pele', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'lesao', t: 'Está com ferida, irritação ou infecção na região?', c: 'Lesão ou irritação na região agora', tipo: 'sn', at: 'Sim' },
+          { k: 'pressao', t: 'Tem pressão alta ou problema no coração?', c: 'Pressão alta ou coração', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'marcapasso', t: 'Usa marca-passo ou tem placa ou pino de metal no corpo?', c: 'Marca-passo, placa ou pino', tipo: 'sn', qual: 'Onde?', at: 'Sim' },
+          { k: 'diabetes', t: 'Tem diabetes?', c: 'Diabetes', tipo: 'sn', at: 'Sim' },
+          { k: 'coagulacao', t: 'Tem trombose, problema de coagulação ou usa anticoagulante?', c: 'Trombose, coagulação ou anticoagulante', tipo: 'sn', at: 'Sim' },
+          { k: 'queloide', t: 'Tem tendência a queloide, manchas ou cicatrização difícil?', c: 'Queloide, manchas ou cicatrização difícil', tipo: 'sn', at: 'Sim' },
+          { k: 'cancer', t: 'Tem ou já teve câncer?', c: 'Câncer (tem ou já teve)', tipo: 'sn', qual: 'Qual e quando?', at: 'Sim' },
+          { k: 'cirurgia', t: 'Fez alguma cirurgia nos últimos 6 meses?', c: 'Cirurgia recente', tipo: 'sn', qual: 'Qual e quando?', at: 'Sim' },
+          { k: 'medicamento', t: 'Usa algum medicamento de uso contínuo ou Roacutan?', c: 'Remédio contínuo ou Roacutan', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'gestante', t: 'Está grávida ou amamentando?', c: 'Grávida ou amamentando', tipo: 'sn', opc: true, at: 'Sim' }
+        ] },
+        { id: 'historico', titulo: 'Histórico com estética', icone: 'gota', perguntas: [
+          { k: 'ja_fez', t: 'Já fez algum procedimento estético?', c: 'Já fez procedimento', tipo: 'sn', qual: 'Qual e quando?' },
+          { k: 'reacao', t: 'Já teve reação a algum procedimento ou produto?', c: 'Reação anterior', tipo: 'sn', qual: 'Qual reação?', at: 'Sim' },
+          { k: 'injetavel', t: 'Fez botox, preenchimento, peeling ou laser nos últimos 30 dias?', c: 'Botox, preenchimento, peeling ou laser recente', tipo: 'sn', qual: 'Qual?', at: 'Sim' },
+          { k: 'marcas', t: 'Fica com marca roxa com facilidade?', c: 'Marca roxa fácil', tipo: 'sn', at: 'Sim' }
+        ] },
+        { id: 'habitos', titulo: 'Hábitos e cuidados diários', icone: 'estrela', perguntas: [
+          { k: 'protetor', t: 'Usa protetor solar todos os dias?', c: 'Protetor solar diário', tipo: 'sn', at: 'Não' },
+          { k: 'sol', t: 'Pega sol com frequência (praia, piscina, trabalho ao ar livre)?', c: 'Pega muito sol', tipo: 'sn', at: 'Sim' },
+          { k: 'skincare', t: 'Usa ácidos ou esfoliantes em casa?', c: 'Ácidos ou esfoliantes em casa', tipo: 'sn', qual: 'Quais?', at: 'Sim' },
+          { k: 'fuma', t: 'Fuma?', c: 'Fuma', tipo: 'sn' },
+          { k: 'agua', t: 'Bebe bastante água durante o dia?', c: 'Bebe bastante água', tipo: 'sn' },
+          { k: 'atividade', t: 'Pratica atividade física?', c: 'Atividade física', tipo: 'sn' }
+        ] },
+        { id: 'preferencias', titulo: 'Preferências', icone: 'coracao', perguntas: [
+          { k: 'objetivo', t: 'O que você mais quer cuidar?', c: 'Quer cuidar de', tipo: 'multi', opc: true,
+            op: ['Cravos e espinhas', 'Manchas', 'Linhas e rugas', 'Pele oleosa', 'Pele seca', 'Flacidez', 'Inchaço', 'Celulite', 'Dor ou tensão', 'Relaxar'] },
+          { k: 'tipo_pele', t: 'Como você sente a sua pele?', c: 'Tipo de pele', tipo: 'uma', op: ['Oleosa', 'Mista', 'Seca', 'Sensível', 'Não sei'] },
+          { k: 'pressao_mao', t: 'Na massagem, prefere um toque:', c: 'Toque na massagem', tipo: 'uma', opc: true, op: ['Leve', 'Médio', 'Forte'] },
+          { k: 'nao_gosta', t: 'Tem algo que você não gosta num atendimento?', c: 'Não gosta de', tipo: 'texto', opc: true }
+        ] },
+        { id: 'imagem', titulo: 'Autorização de uso de imagem', icone: 'camera', perguntas: [
+          { k: 'autoriza_imagem', t: 'Podemos tirar fotos do seu procedimento para usar nas redes sociais e no portfólio?', c: 'Fotos nas redes', tipo: 'sn' }
+        ] },
+        { id: 'prof', titulo: 'Avaliação profissional', icone: 'lupa', prof: true, perguntas: [
+          { k: 'tecnica', t: 'Protocolo realizado', tipo: 'texto' },
+          { k: 'produto', t: 'Produtos e marcas', tipo: 'texto' },
+          { k: 'aparelho', t: 'Aparelho e ajuste', tipo: 'texto' },
+          { k: 'biotipo', t: 'Biotipo e fototipo', tipo: 'texto' },
+          { k: 'medidas', t: 'Medidas', tipo: 'texto' },
+          { k: 'obs', t: 'Observações', tipo: 'texto' }
+        ] }
+      ],
+      declaracao: 'Declaro que as informações desta ficha são verdadeiras e completas. Estou ciente de que devo avisar a profissional sobre qualquer mudança no meu estado de saúde, alergias, uso de medicamentos ou gravidez. ' +
+        'Entendo que os procedimentos estéticos exigem cuidados antes e depois, que o resultado varia de pessoa para pessoa, e que devo seguir todas as orientações recebidas. Autorizo a realização do procedimento.'
     }
   };
 
@@ -172,14 +285,14 @@
   // -----------------------------------------------------------------
   // Cores e letras de cada tema (as mesmas do site da dona)
   // -----------------------------------------------------------------
-  const CORES_BASICO = { grafite: '#1d1b22', rosa: '#c2416b', lilas: '#7448c8', vinho: '#8a2040', azul: '#2853c9' };
+  const CORES_BASICO = { grafite: '#1d1b22', rosa: '#c2416b', lilas: '#7448c8', vinho: '#8a2040', azul: '#2853c9', petroleo: '#0a7487' };
   const PALETAS = {
-    delicado: { rose: '#c46b7d', lavanda: '#8a6cc4', pessego: '#cf774b', salvia: '#6c8c67', 'azul-bebe': '#5b86b8', champanhe: '#a9854f' },
-    luxo: { ouro: '#b08a45', 'rose-gold': '#b9826e', esmeralda: '#1f6b52', vinho: '#7d2c3f', prata: '#5f6b7d' },
-    moderno: { turquesa: '#00a0a8', pink: '#ff2e7e', cobalto: '#2b3dff', laranja: '#ff5a1f', roxo: '#6c2bff' },
-    requinte: { dourado: ['#f7ebe1', '#a8733d'], 'rose-gold': ['#f8e9e6', '#b27464'], champanhe: ['#f6f0e4', '#a3843f'], perola: ['#f7f5f2', '#98805a'], cacau: ['#f3e6dc', '#925d39'] },
-    aurora: { rosa: '#d6246e', lilas: '#8b3fd6', coral: '#e0533f', salvia: '#2f8a68', azul: '#2f5fe0' },
-    editorial: { carmim: ['#f5f1ea', '#b3261e'], rosa: ['#f7f0ef', '#b4466a'], terracota: ['#f6f0e8', '#b5532c'], oliva: ['#f3f2ea', '#5b6b2e'], marinho: ['#f2f2ee', '#1f3b73'] }
+    delicado: { rose: '#c46b7d', lavanda: '#8a6cc4', pessego: '#cf774b', salvia: '#6c8c67', 'azul-bebe': '#5b86b8', champanhe: '#a9854f', petroleo: '#1b7f92' },
+    luxo: { ouro: '#b08a45', 'rose-gold': '#b9826e', esmeralda: '#1f6b52', vinho: '#7d2c3f', prata: '#5f6b7d', petroleo: '#176577' },
+    moderno: { turquesa: '#00a0a8', pink: '#ff2e7e', cobalto: '#2b3dff', laranja: '#ff5a1f', roxo: '#6c2bff', petroleo: '#0092ad' },
+    requinte: { dourado: ['#f7ebe1', '#a8733d'], 'rose-gold': ['#f8e9e6', '#b27464'], champanhe: ['#f6f0e4', '#a3843f'], perola: ['#f7f5f2', '#98805a'], cacau: ['#f3e6dc', '#925d39'], petroleo: ['#eaf4f5', '#17788a'] },
+    aurora: { rosa: '#d6246e', lilas: '#8b3fd6', coral: '#e0533f', salvia: '#2f8a68', azul: '#2f5fe0', petroleo: '#0a7d92' },
+    editorial: { carmim: ['#f5f1ea', '#b3261e'], rosa: ['#f7f0ef', '#b4466a'], terracota: ['#f6f0e8', '#b5532c'], oliva: ['#f3f2ea', '#5b6b2e'], marinho: ['#f2f2ee', '#1f3b73'], petroleo: ['#f0f4f4', '#0b6b7c'] }
   };
   const LETRAS = {
     requinte: { titulo: "'Cormorant Garamond', serif", script: 'Allura, cursive', texto: 'Montserrat, sans-serif', url: 'family=Cormorant+Garamond:wght@500;600&family=Allura&family=Montserrat:wght@400;500;600' },
