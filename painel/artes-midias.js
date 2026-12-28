@@ -6,10 +6,12 @@
  *
  * Cada mídia tem: id, grupo, nome, dica (quando postar), chao (fundo 1, 2 ou 3),
  * campos (o que a dona pode mudar), ex (exemplo) e desenhar(C, d, pagina).
+ * Os exemplos daqui são os de cílios. Os de depilação e estética ficam em
+ * ../modelos/nichos.js (midias) e entram com o LumiArtes.usarNicho(nicho).
  */
 (function () {
   'use strict';
-  const L = window.LumiArtesBase, { mix, alfa, sobre, B, pilha, moldura, foto, forma, veu, topo, rodape, cilios, icone, estrelas, sorteio } = L;
+  const L = window.LumiArtesBase, { mix, alfa, sobre, B, pilha, moldura, foto, forma, veu, topo, rodape, cilios, desenho, icone, estrelas, sorteio } = L;
 
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -32,6 +34,9 @@
   const alt = (C, s, f) => C.story ? s : f;
   /** Texto sobre foto: sempre claro, com a cor de destaque clareada. */
   const claroFoto = C => mix(C.op.paleta[1] || C.op.paleta[0], '#ffffff', C.m === 'moderno' ? 0 : .5);
+
+  /** O que muda na mídia conforme o tipo do studio (na lash fica vazio: valem os textos daqui). */
+  const doNicho = C => { const N = window.LumiNichos, k = C.S && C.S.nicho; return N && N.valido(k) ? N.de(k).midias : {}; };
 
   const M = [];
   const nova = m => M.push(m);
@@ -135,7 +140,7 @@
           g.shadowBlur = 8; g.fillStyle = mix(cs, '#ffffff', .12); g.beginPath(); g.roundRect(fx - 22, -20, 44, 40, 12); g.fill(); g.shadowBlur = 0;
           const x0 = -w / 2 + 56, wt = w - 56 - 290; C.txt('vale-presente', x0, -h / 2 + 118, 'scr', C.cabe('vale-presente', 'scr', 82, wt), K.acc); const pv = C.cabe(d.valor, 'tit', 84, wt); C.txt(d.valor, x0, 24, 'tit', pv, K.tinta);
           ['Para', 'De'].forEach((t, i) => { const yy = h / 2 - 104 + i * 58; C.txt(t, x0, yy, 'txt', 27, K.suave); g.fillStyle = K.linha; g.fillRect(x0 + 76, yy + 4, wt - 76, 2); }); }
-        else cilios(g, 0, 0, w * .4, { cor: alfa(K2.tinta, .5), n: 22 });
+        else desenho(g, C, 0, 0, w * .4, { cor: alfa(K2.tinta, .5), n: 22 });
         g.restore(); g.restore(); };
       carta(W / 2 + 20, yc - 26, .12, 0); carta(W / 2 - 6, yc + 20, -.06, 1);
       const y = yc + h / 2 + alt(C, 90, 60); pilha(C, [B.tit(d.titulo, alt(C, 104, 80), { lin: 3 }), B.esp(20), B.par(d.texto, 40, { max: 800 })], { x: a.x, y, w: a.w, h: a.y + a.h - y }, 'meio');
@@ -193,9 +198,9 @@
   nova({ id: 'cuidados', grupo: 'dicas', nome: 'Cuidados depois', dica: 'Mande no WhatsApp ao finalizar e deixe nos destaques.', chao: 1,
     campos: [['titulo', 'Título', 'text'], ['itens', 'Cuidados (um por linha)', 'area']], ex: { titulo: 'Para durar mais', itens: 'Não molhe os cílios nas primeiras 24 horas.\nEvite rímel e produtos com óleo.\nPenteie todos os dias com a escovinha seca.\nDurma de lado ou de barriga para cima.\nVolte para a manutenção em até 21 dias.' },
     desenhar(C, d) {
-      const { T, W } = C, a = C.area(0), hi = alt(C, 230, 0); if (C.story) cilios(C.g, W / 2 + (C.esq ? -W / 2 + C.mg + 210 : 0), a.y + 70, 420, { cor: C.esq || !C.M.metal ? T.acc : T.acc, n: 26, tufo: 2 });
+      const { T, W } = C, a = C.area(0), hi = alt(C, 230, 0); if (C.story) desenho(C.g, C, W / 2 + (C.esq ? -W / 2 + C.mg + 210 : 0), a.y + 70, 420, { cor: C.esq || !C.M.metal ? T.acc : T.acc, n: 26, tufo: 2 });
       const t = pilha(C, dupla(C, 'cuidados', d.titulo, alt(C, 128, 100), { lin: 2 }), { x: a.x, y: a.y + hi, w: a.w, h: alt(C, 340, 240) }, 'topo'), y = t.y1 + alt(C, 40, 16);
-      lista(C, { x: a.x, y, w: a.w, h: a.y + a.h - y }, linhasTxt(d.itens).slice(0, 8), { ic: ['gota', 'oleo', 'escova', 'sono', 'agenda', 'fogo'] });
+      lista(C, { x: a.x, y, w: a.w, h: a.y + a.h - y }, linhasTxt(d.itens).slice(0, 8), { ic: (doNicho(C).icones || {}).cuidados || ['gota', 'oleo', 'escova', 'sono', 'agenda', 'fogo'] });
     } });
 
   nova({ id: 'preparo', grupo: 'dicas', nome: 'Antes de vir', dica: 'Mande um dia antes do atendimento.', chao: 2, foto: 1,
@@ -204,7 +209,7 @@
       const { T, W, H, g } = C, a = C.area(0), it = linhasTxt(d.itens).slice(0, 8), hc = alt(C, 640, 500), yc = a.y + a.h - hc;
       if (C.story) { const s = 400; moldura(C, 0, C.esq ? a.x : W / 2 - s / 2, a.y + 6, C.m === 'editorial' ? a.w : s, C.m === 'editorial' ? 400 : s * 1.02, { gira: -3 }); }
       const y0 = a.y + alt(C, 450, 0); pilha(C, dupla(C, 'antes de vir', d.titulo, alt(C, 108, 108), { lin: 2 }), { x: a.x, y: y0, w: a.w, h: yc - y0 - alt(C, 24, 36) }, 'meio');
-      cartao(C, a.x, yc, a.w, hc); lista(C, { x: a.x + 50, y: yc + 30, w: a.w - 100, h: hc - 60 }, it, { cor: T.tintaC, acc: T.accC, fio: T.linhaC, ic: ['maquiagem', 'olho', 'cafe', 'relogio'], cheio: 1 });
+      cartao(C, a.x, yc, a.w, hc); lista(C, { x: a.x + 50, y: yc + 30, w: a.w - 100, h: hc - 60 }, it, { cor: T.tintaC, acc: T.accC, fio: T.linhaC, ic: (doNicho(C).icones || {}).preparo || ['maquiagem', 'olho', 'cafe', 'relogio'], cheio: 1 });
     } });
 
   nova({ id: 'mito', grupo: 'dicas', nome: 'Mito ou verdade', dica: 'Quarta-feira, para puxar conversa.', chao: 1,
@@ -222,18 +227,34 @@
     desenhar(C, d) {
       const { T, W, g } = C, a = C.area(1), it = linhasTxt(d.itens).slice(0, 4).map(l => l.split(';').map(x => x.trim())), t = pilha(C, C.story ? dupla(C, 'qual combina', 'com você?', 150, { lin: 1 }) : [B.tit('Qual é a sua?', 104, { lin: 1 })], { x: a.x, y: a.y, w: a.w, h: alt(C, 300, 160) }, 'topo'), gp = 26, y0 = t.y1 + alt(C, 40, 22), w = (a.w - gp) / 2, h = (a.y + a.h - y0 - gp) / 2;
       const est = [{ n: 24, tufo: 1, esp: .0036 }, { n: 25, tufo: 2, leque: .3, esp: .0042 }, { n: 25, tufo: 5, leque: .5, esp: .0036 }, { n: 40, tufo: 7, leque: .5, esp: .0040, comp: .36 }];
-      it.forEach((s, i) => { const x = a.x + (i % 2) * (w + gp), y = y0 + Math.floor(i / 2) * (h + gp); cartao(C, x, y, w, h); cilios(g, x + w / 2, y + h * .34, w * .66, Object.assign({ cor: C.m === 'luxo' ? mix(T.accC, '#ffffff', .25) : T.tintaC }, est[i]));
+      const N = window.LumiNichos, ds = doNicho(C).desenhos, qual = ds ? it.map(s => N.desenhoDoServico(C.S.nicho, { nome: s[0] })) : [];
+      if (ds) qual.forEach((q, i) => { if (qual.indexOf(q) < i) qual[i] = ds.find(x => qual.indexOf(x) < 0) || q; });   // um desenho para cada técnica
+      it.forEach((s, i) => { const x = a.x + (i % 2) * (w + gp), y = y0 + Math.floor(i / 2) * (h + gp); cartao(C, x, y, w, h); desenho(g, C, x + w / 2, y + h * .34, w * .66, Object.assign({ nome: qual[i], lar: .92, cor: C.m === 'luxo' ? mix(T.accC, '#ffffff', .25) : T.tintaC }, est[i]));
         pilha(C, [B.tit(s[0], alt(C, 50, 44), { cor: T.accC, lin: 1 }), B.esp(6), B.par(s[1], 31, { cor: T.suaveC })], { x: x + 24, y: y + h * .6, w: w - 48, h: h * .36, al: 'center' }, 'meio'); });
     } });
 
+  /** Pelo crescendo na pele, para a depilação. v de 0 (pele lisa) a 1. */
+  function pelos(C, x, y, t, v, cor) {
+    const g = C.g, r = sorteio(9), yb = y + t * .32, w = 250; g.save(); g.strokeStyle = g.fillStyle = cor; g.lineCap = 'round'; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(x - w / 2, yb + 10); g.quadraticCurveTo(x, yb - 14, x + w / 2, yb + 10); g.stroke();
+    if (!v) [[-46, -52, 26], [34, -78, 18], [72, -34, 13]].forEach(b => { const k = b[2] * t / 130, cx = x + b[0], cy = yb + b[1] * t / 130; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? k * .3 : k; g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } g.closePath(); g.fill(); });
+    g.lineWidth = 4.5; for (let i = 0; v && i < 13; i++) { const p = (i + .5) / 13, px = x - w / 2 + 12 + p * (w - 24), py = yb + 10 - 48 * p * (1 - p), l = v * t * .78 * (.8 + r() * .35); g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + l * .06, py - l * .55, px + l * .34, py - l); g.stroke(); }
+    g.restore();
+  }
+  /** Gota que esvazia, para a estética. v de 0 (vazia) a 1 (cheia). */
+  function nivel(C, x, y, t, v, cor) {
+    const g = C.g, k = t / 24, f = new Path2D('M12 2.5c4 4.8 6.500 8.400 6.500 11.800a6.500 6.500 0 0 1-13 0C5.500 10.900 8 7.300 12 2.500z'); g.save(); g.translate(x - t / 2, y - t / 2); g.scale(k, k); g.strokeStyle = g.fillStyle = cor;
+    g.save(); g.clip(f); const yv = 20.8 - 18.3 * v; g.beginPath(); g.moveTo(4, yv); g.bezierCurveTo(8, yv - 1.2, 15, yv + 1.2, 20, yv); g.lineTo(20, 24); g.lineTo(4, 24); g.closePath(); g.fill(); g.restore();
+    g.lineWidth = .9; g.stroke(f); g.restore();
+  }
   nova({ id: 'manutencao', grupo: 'dicas', nome: 'Hora da manutenção', dica: 'A cada 15 dias, para lembrar quem sumiu.', chao: 3, cta: 'Marcar minha manutenção',
     campos: [['titulo', 'Título', 'text']], ex: { titulo: 'Quando voltar?' },
     desenhar(C, d) {
-      const { T, W, g } = C, a = C.area(1), t = pilha(C, dupla(C, 'manutenção', d.titulo, alt(C, 138, 104), { lin: 1 }), { x: a.x, y: a.y, w: a.w, h: alt(C, 300, 210) }, 'topo'), y0 = t.y1 + alt(C, 40, 14), h = a.y + a.h - y0, n = 4, hl = h / n, xl = a.x + 400;
-      const it = [['Dia 1', 'Volume completo', 0, 0], ['15 dias', 'Começam as primeiras falhas', .22, 0], ['21 dias', 'Hora de voltar', .45, 1], ['Mais de 30', 'Pode precisar de aplicação nova', .74, 0]];
+      const { T, W, g } = C, a = C.area(1), rt = doNicho(C).retorno, t = pilha(C, dupla(C, rt ? rt.titulo : 'manutenção', d.titulo, alt(C, 138, 104), { lin: 1 }), { x: a.x, y: a.y, w: a.w, h: alt(C, 300, 210) }, 'topo'), y0 = t.y1 + alt(C, 40, 14), h = a.y + a.h - y0, n = 4, hl = h / n, xl = a.x + 400;
+      const it = rt ? rt.linhas.map((l, i) => l.concat(i === 2 ? 1 : 0)) : [['Dia 1', 'Volume completo', 0, 0], ['15 dias', 'Começam as primeiras falhas', .22, 0], ['21 dias', 'Hora de voltar', .45, 1], ['Mais de 30', 'Pode precisar de aplicação nova', .74, 0]];
       g.strokeStyle = T.linha; g.lineWidth = 4; g.beginPath(); g.moveTo(xl, y0 + hl * .5); g.lineTo(xl, y0 + hl * 3.5); g.stroke();
       it.forEach((s, i) => { const yc = y0 + hl * (i + .5), on = s[3]; if (on) { C.ret(a.x - 24, yc - hl * .46, a.w + 48, hl * .92, raioC(C), T.acc); } const cor = on ? sobre(T.acc, T.fundo) : T.tinta;
-        cilios(g, a.x + 170, yc - 14, 270, { cor, n: 34, tufo: 2, falha: s[2], s: 11 + i, comp: .27 }); g.beginPath(); g.arc(xl, yc, on ? 17 : 12, 0, 7); g.fillStyle = on ? cor : T.acc; g.fill();
+        if (rt) (rt.tipo === 'pelo' ? pelos : nivel)(C, a.x + 170, yc, Math.min(150, hl * .8), s[2], cor); else cilios(g, a.x + 170, yc - 14, 270, { cor, n: 34, tufo: 2, falha: s[2], s: 11 + i, comp: .27 }); g.beginPath(); g.arc(xl, yc, on ? 17 : 12, 0, 7); g.fillStyle = on ? cor : T.acc; g.fill();
         const wt = a.w - 460; C.txt(s[0], xl + 60, yc - 2, 'tit', C.cabe(s[0], 'tit', 62, wt), cor); C.txt(s[1], xl + 60, yc + 46, 'txt', C.cabe(s[1], 'txt', 34, wt), on ? cor : T.suave); });
     } });
 
@@ -244,8 +265,8 @@
     desenhar(C, d, p, n) {
       const { T, W, H, g } = C, a = C.area(0), it = linhasTxt(d.itens).map(l => l.split(';').map(x => x.trim()));
       const seta = (x, y) => { g.strokeStyle = T.acc; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 90, y); g.lineTo(x, y); g.moveTo(x - 24, y - 24); g.lineTo(x, y); g.lineTo(x - 24, y + 24); g.stroke(); };
-      if (p === 0) { C.semPe = 1; cilios(g, W * .5, H * .76, W * 1.25, { cor: alfa(T.tinta, C.m === 'luxo' ? .9 : .24), n: 38, tufo: 3, comp: .17, arco: .1 }); pilha(C, [B.tit(d.titulo, 128, { lin: 5 })], { x: a.x, y: a.y, w: a.w, h: a.h * .66, al: C.al }, 'meio'); seta(W - C.mg, H - 64); return; }
-      if (p === n - 1) { cilios(g, W / 2, a.y + 190, 460, { cor: T.acc, n: 30, tufo: 3 }); pilha(C, [B.tit(d.fim, 118, { lin: 3 }), B.esp(24), B.par('Mande para aquela amiga que vive fazendo isso.', 44, { max: 760 })], { x: a.x, y: a.y + 330, w: a.w, h: a.h - 330 }, 'meio'); return; }
+      if (p === 0) { C.semPe = 1; desenho(g, C, W * .5, H * .76, W * 1.25, { lar: .54, cor: alfa(T.tinta, C.m === 'luxo' ? .9 : .24), n: 38, tufo: 3, comp: .17, arco: .1 }); pilha(C, [B.tit(d.titulo, 128, { lin: 5 })], { x: a.x, y: a.y, w: a.w, h: a.h * .66, al: C.al }, 'meio'); seta(W - C.mg, H - 64); return; }
+      if (p === n - 1) { desenho(g, C, W / 2, a.y + 190, 460, { cor: T.acc, n: 30, tufo: 3, lar: .74 }); pilha(C, [B.tit(d.fim, 118, { lin: 3 }), B.esp(24), B.par(doNicho(C).fimCarrossel || 'Mande para aquela amiga que vive fazendo isso.', 44, { max: 760 })], { x: a.x, y: a.y + 330, w: a.w, h: a.h - 330 }, 'meio'); return; }
       const e = it[p - 1] || ['', '']; C.txt(p, C.esq ? a.x - 8 : W / 2, a.y + 385, 'num', 480 / C.M.num[1], C.brilhante(W * .3, W * .4), C.al);
       pilha(C, [B.tit(e[0], 104, { lin: 3 }), B.esp(24), B.par(e[1] || '', 46, { max: 820 })], { x: a.x, y: a.y + 450, w: a.w, h: a.h - 450 }, 'topo');
       for (let i = 1; i < n - 1; i++) C.ret(W - C.mg - (n - 1 - i) * 30, H - 72, i === p ? 22 : 12, 12, 6, i === p ? T.acc : T.linha);
@@ -273,7 +294,7 @@
   nova({ id: 'frase', grupo: 'conexao', nome: 'Frase da semana', dica: 'Domingo à noite ou em dia sem foto nova.', chao: 3,
     campos: [['frase', 'Frase', 'area'], ['fim', 'Final em destaque', 'text']], ex: { frase: 'Tem dia que tudo o que a gente precisa é de uma hora', fim: 'só nossa' },
     desenhar(C, d) {
-      const { T, W, H, g } = C, a = C.area(0); cilios(g, W * (C.esq ? .62 : .5), H * alt(C, .73, .69), W * 1.12, { cor: C.M.metal ? T.acc : alfa(T.acc, .92), n: 44, tufo: 3, comp: alt(C, .27, .19), arco: alt(C, .13, .1) });
+      const { T, W, H, g } = C, a = C.area(0); desenho(g, C, W * (C.esq ? .62 : .5), H * alt(C, .73, .69), W * 1.12, { lar: alt(C, .6, .46), cor: C.M.metal ? T.acc : alfa(T.acc, .92), n: 44, tufo: 3, comp: alt(C, .27, .19), arco: alt(C, .13, .1) });
       pilha(C, [B.tit(d.frase, alt(C, 132, 106), { lin: 6 }), B.scr(d.fim, alt(C, 176, 138))], { x: a.x, y: a.y, w: a.w, h: alt(C, 830, 610) }, 'meio');
     } });
 
@@ -360,10 +381,11 @@
   // ===============================================================
   // GRUPO 6 – Kit da marca (perfil e impressos)
   // ===============================================================
-  const CAPAS = [['agenda', 'Agende'], ['olho', 'Cílios'], ['sobr', 'Sobrancelha'], ['estrela', 'Avaliações'], ['preco', 'Valores'], ['gota', 'Cuidados'], ['pino', 'Endereço'], ['coracao', 'Sobre mim']];
-  nova({ id: 'capas', grupo: 'kit', nome: 'Capas dos destaques', dica: 'São 8 capas. Combine com o seu site e deixe o perfil organizado.', chao: 2, tam: [1080, 1080], paginas: () => CAPAS.length, chaoDe: p => [2, 1, 3][p % 3], semMarca: 1, campos: [], ex: {}, nomes: CAPAS.map(c => c[1]),
+  let CAPAS_NICHO = null;   // as da depilação e da estética vêm do nichos.js
+  const CAPAS = () => CAPAS_NICHO || [['agenda', 'Agende'], ['olho', 'Cílios'], ['sobr', 'Sobrancelha'], ['estrela', 'Avaliações'], ['preco', 'Valores'], ['gota', 'Cuidados'], ['pino', 'Endereço'], ['coracao', 'Sobre mim']];
+  nova({ id: 'capas', grupo: 'kit', nome: 'Capas dos destaques', dica: 'São 8 capas. Combine com o seu site e deixe o perfil organizado.', chao: 2, tam: [1080, 1080], paginas: () => CAPAS().length, chaoDe: p => [2, 1, 3][p % 3], semMarca: 1, campos: [], ex: {}, nomes: CAPAS().map(c => c[1]),
     desenhar(C, d, p) { const { T, W, g, m } = C; if (m === 'luxo' || m === 'requinte') { g.strokeStyle = C.brilhante(200, 680); g.lineWidth = 5; g.beginPath(); g.arc(W / 2, W / 2, 330, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(W / 2, W / 2, 308, 0, 7); g.stroke(); } else if (m === 'moderno') C.ret(W / 2 - 270, W / 2 - 270, 540, 540, 150, T.acc); else if (m === 'delicado') { g.fillStyle = C.chao === 1 ? '#ffffff' : alfa(T.tinta, .13); g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); } else if (m === 'aurora') { g.fillStyle = C.chao === 1 ? '#ffffff' : 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); }
-      icone(C, CAPAS[p][0], W / 2, W / 2, 330, m === 'moderno' ? sobre(T.acc) : m === 'editorial' ? T.tinta : T.acc, 1.15); } });
+      icone(C, CAPAS()[p][0], W / 2, W / 2, 330, m === 'moderno' ? sobre(T.acc) : m === 'editorial' ? T.tinta : T.acc, 1.15); } });
 
   nova({ id: 'placa', grupo: 'kit', nome: 'Plaquinha com QR Code', dica: 'Imprima em A5 e deixe no balcão ou no espelho.', chao: 1, tam: [1240, 1748], semMarca: 1, campos: [['titulo', 'Título', 'text'], ['texto', 'Texto', 'area']], ex: { titulo: 'Marque o próximo horário', texto: 'Aponte a câmera do celular para o código e escolha o melhor dia.' },
     desenhar(C, d) {
@@ -375,9 +397,102 @@
 
   nova({ id: 'cartao', grupo: 'kit', nome: 'Cartão de retorno', dica: 'Frente e verso, 9 x 5 cm. Anote o próximo horário e entregue.', chao: 2, tam: [1063, 591], semMarca: 1, paginas: () => 2, chaoDe: p => p ? 1 : 2, campos: [], ex: { aviso: 'Precisa mudar? Remarque pelo link até 24 horas antes.' }, nomes: ['Frente', 'Verso'],
     desenhar(C, d, p) {
-      const { T, W, H, g } = C; if (!p) { cilios(g, W / 2, 190, 330, { cor: C.m === 'luxo' ? T.tinta : T.acc, n: 28, tufo: 2 }); pilha(C, [B.tit(C.S.nome, 92, { lin: 2 }), B.esp(14), C.S.arroba && B.par('@' + C.S.arroba, 32)], { x: 80, y: 290, w: W - 160, h: 240, al: 'center' }, 'meio'); return; }
+      const { T, W, H, g } = C; if (!p) { desenho(g, C, W / 2, 190, 330, { cor: C.m === 'luxo' ? T.tinta : T.acc, n: 28, tufo: 2, lar: .72 }); pilha(C, [B.tit(C.S.nome, 92, { lin: 2 }), B.esp(14), C.S.arroba && B.par('@' + C.S.arroba, 32)], { x: 80, y: 290, w: W - 160, h: 240, al: 'center' }, 'meio'); return; }
       C.txt('seu próximo horário', 64, 104, 'scr', C.cabe('seu próximo horário', 'scr', 70, 620), C.brilhante(64, 500)); const x = 64, w = W - 128, cw = [.24, .2, .56], tt = ['Dia', 'Hora', 'Serviço']; let xx = x; tt.forEach((t, i) => { C.txt(t, xx, 172, 'forte', 26, T.suave); xx += w * cw[i]; });
       for (let i = 0; i < 5; i++) { const y = 246 + i * 58; xx = x; cw.forEach(c => { g.fillStyle = alfa(T.tinta, .35); g.fillRect(xx, y, w * c - 22, 2); xx += w * c; }); } C.txt(d.aviso, x, H - 40, 'txt', 25, T.suave);
+    } });
+
+  // ===============================================================
+  // v4 mídias – combos, promoções da dona e avisos de ausência
+  // Combo e promoção não aparecem no menu das artes (oculta): elas nascem
+  // quando a dona salva a oferta e ficam em Marketing > Minhas mídias.
+  // ===============================================================
+  /** Desenho do nicho da studio (cílios, depilação ou estética). Sem a parte de nichos, fica o de cílios. */
+  const desenhoDoNicho = (C, x, y, w, cor) => typeof L.desenho === 'function' ? L.desenho(C.g, C, x, y, w, { cor: cor }) : cilios(C.g, x, y, w, { cor: cor, n: 34, tufo: 2 });
+  /** "R$" menor que o número, os dois na mesma linha de base. Devolve a largura. */
+  function preco(C, v, x, y, px, cor, al) {
+    const n = reais(v).replace('R$ ', ''), p2 = px * .42, w1 = C.larg('R$', 'forte', p2), wt = w1 + px * .12 + C.larg(n, 'num', px), x0 = al === 'center' ? x - wt / 2 : al === 'right' ? x - wt : x;
+    C.txt('R$', x0, y, 'forte', p2, cor); C.txt(n, x0 + w1 + px * .12, y, 'num', px, cor); return wt;
+  }
+  function riscado(C, t, x, y, px, cor, al) { const w = C.larg(t, 'txt', px), x0 = al === 'center' ? x - w / 2 : x; C.txt(t, x0, y, 'txt', px, cor); C.g.fillStyle = cor; C.g.fillRect(x0 - 4, y - px * .34, w + 8, Math.max(2, px * .06)); }
+
+  nova({ id: 'combo', grupo: 'agenda', oculta: 1, nome: 'Combo', dica: 'Poste no story e no feed quando lançar, e repita uma vez por semana.', chao: 1, cta: 'Quero esse combo', foto: 1,
+    campos: [['nome', 'Nome do combo', 'text'], ['itens', 'O que vem no combo', 'area'], ['de', 'Preço somado', 'number'], ['por', 'Preço do combo', 'number'], ['chamada', 'Palavra de cima', 'text'], ['prazo', 'Prazo', 'text']],
+    ex: { nome: 'Olhar completo', itens: 'Volume brasileiro; 3 sessões\nDesign de sobrancelha; 2 sessões\nSpa dos cílios', de: 540, por: 450, chamada: 'combo', prazo: 'Vendas até 30/01' },
+    desenhar(C, d) {
+      const { T, W, g } = C, a = C.area(1), max = alt(C, 5, 4), td = linhasTxt(d.itens).map(l => l.split(';').map(x => x.trim())), its = td.length > max ? td.slice(0, max - 1).concat([['e mais ' + (td.length - max + 1) + ' serviços']]) : td;
+      const poupa = Math.round((Number(d.de) || 0) - (Number(d.por) || 0)), hp = alt(C, 272, 214), hz = d.prazo ? alt(C, 62, 50) : 0, yp = a.y + a.h - hp - hz, temFoto = C.fotos.length > 0, r0 = raioC(C);
+      // foto (ou o desenho do nicho) e nome
+      let y0 = a.y, wt = a.w;
+      const baixo = !C.story && temFoto, alta = alt(C, 88, temFoto ? 88 : Math.min(104, 380 / its.length)), hLista = its.length * alta;   // baixo = sessões na linha de baixo do nome
+      if (C.story) {
+        const hf = Math.max(200, Math.min(430, yp - a.y - hLista - 300));
+        if (temFoto) moldura(C, 0, C.m === 'editorial' ? C.mg : a.x + 30, a.y + 10, C.m === 'editorial' ? W - C.mg : a.w - 60, hf, { gira: -1.5 });
+        else desenhoDoNicho(C, W / 2, a.y + hf * .42, Math.min(620, hf * 1.7), C.brilhante(W / 2 - 300, 600));
+        y0 = a.y + hf + (temFoto ? 46 : 10);
+      } else if (temFoto) { const wf = 350, hf = yp - a.y - 60; moldura(C, 0, W - C.mg - wf, a.y + 20, wf, hf, { gira: 2 }); wt = a.w - wf - 56; }
+      const al = C.story ? C.al : temFoto ? 'left' : C.al;
+      const t = pilha(C, dupla(C, d.chamada, d.nome, alt(C, 128, 104), { lin: 2 }), { x: a.x, y: y0, w: wt, h: yp - y0 - hLista - alt(C, 44, 30), al }, C.story ? 'meio' : 'topo');
+      // o que vem no combo
+      const y1 = Math.max(t.y1 + alt(C, 22, 18), yp - hLista - alt(C, 34, 30) - (C.story ? 0 : Math.max(0, (yp - t.y1 - hLista) / 2 - 30))); const hl = Math.min(alta, (yp - y1 - 20) / its.length), rs = hl * (baixo ? .25 : .29), larg = s => wt - rs * 2 - 26 - (s[1] && !baixo ? C.larg(s[1], 'txt', 32) + 24 : 0), pi = Math.min.apply(null, its.map(s => C.cabe(s[0], 'forte', Math.min(alt(C, 41, baixo ? 36 : 43), hl * .5), larg(s))));
+      its.forEach((s, i) => {
+        const yc = y1 + hl * (i + .5), sob = baixo && s[1]; if (i) fio(C, a.x, y1 + hl * i, wt);
+        selo(C, 'certo', a.x + rs, yc, rs, true, C.brilhante(a.x, 80)); C.txt(s[0], a.x + rs * 2 + 26, yc + (sob ? -2 : pi * .34), 'forte', pi, T.tinta);
+        if (s[1]) C.txt(s[1], sob ? a.x + rs * 2 + 26 : a.x + wt, yc + (sob ? 30 : 11), 'txt', sob ? 27 : 32, T.suave, sob ? 'left' : 'right');
+      });
+      // preço
+      cartao(C, a.x, yp, a.w, hp); const corta = poupa > 0, wp = corta ? a.w * .62 : a.w, xc = a.x + wp / 2, px = Math.min(alt(C, 146, 116), C.cabe(reais(d.por), 'num', 200, wp - 40) * .98);
+      if (corta) riscado(C, 'de ' + reais(d.de), xc, yp + hp * .24, alt(C, 38, 32), T.suaveC, 'center'); else C.txt('por', xc, yp + hp * .24, 'txt', 36, T.suaveC, 'center');
+      preco(C, d.por, xc, yp + hp * .24 + px * C.M.num[1] * .74 + alt(C, 30, 25), px, T.accC, 'center');
+      if (corta) { const xd = a.x + wp, wd = a.w - wp; C.ret(xd + 4, yp + 22, wd - 26, hp - 44, r0 ? r0 * .7 : 0, C.m === 'luxo' ? C.brilhante(xd, wd) : T.accC); const cc = C.m === 'luxo' ? '#17110a' : sobre(T.accC), xm = xd + 4 + (wd - 26) / 2;
+        C.txt('você economiza', xm, yp + hp * .42, 'txt', C.cabe('você economiza', 'txt', 32, wd - 60), cc, 'center'); C.txt(reais(poupa), xm, yp + hp * .42 + alt(C, 74, 60), 'num', C.cabe(reais(poupa), 'num', alt(C, 66, 56), wd - 60), cc, 'center'); }
+      if (hz) C.txt(d.prazo, C.esq ? a.x : W / 2, a.y + a.h - 4, 'txt', C.cabe(d.prazo, 'txt', 31, a.w), T.suave, C.al);
+    } });
+
+  nova({ id: 'oferta', grupo: 'agenda', oculta: 1, nome: 'Promoção', dica: 'Poste no story e no feed quando ligar a promoção.', chao: 2, cta: 'Quero aproveitar',
+    campos: [['titulo', 'Título', 'text'], ['pct', 'Desconto (%)', 'number'], ['preco', 'Preço', 'number'], ['antes', 'Preço de sempre', 'number'], ['vale', 'Vale para', 'text'], ['quando', 'Quando', 'text'], ['ate', 'Até', 'text']],
+    ex: { titulo: 'Semana do olhar', pct: 20, preco: '', antes: '', vale: 'Volume brasileiro, Lash lifting', quando: 'Segunda a quarta', ate: 'Até 30/01' },
+    desenhar(C, d) {
+      const { T, W } = C, a = C.area(1), lin = [['estrela', d.vale], ['agenda', d.quando], ['relogio', d.ate]].filter(x => String(x[1] || '').trim()), hl = alt(C, 112, 86), hc = lin.length ? lin.length * hl + alt(C, 44, 32) : 0, yc = a.y + a.h - hc;
+      const tt = pilha(C, [B.scr(d.titulo, alt(C, 150, 112), { lin: 2 })], { x: a.x, y: a.y, w: a.w, h: alt(C, 290, 190) }, 'topo'), alto = yc - tt.y1 - alt(C, 110, 84), ym = tt.y1 + (yc - tt.y1) / 2 - alt(C, 8, 6);
+      if (Number(d.pct) > 0) {
+        const n = String(d.pct), px = Math.min(C.cabe(n + '%', 'num', 900, a.w - 40), alto / (C.M.num[1] * .8)), w = C.larg(n, 'num', px), wp = C.larg('%', 'num', px * .5), x = C.esq ? a.x - px * .03 : W / 2 - (w + wp) / 2, h = px * C.M.num[1] * .7, yb = ym + h / 2;
+        C.txt(n, x, yb, 'num', px, T.tinta); C.txt('%', x + w + 8, yb - h + px * .5 * C.M.num[1] * .7, 'num', px * .5, T.tinta); C.txt('off', x + w + 14, yb - px * (/luxo|requinte/.test(C.m) ? .09 : .02), 'scr', px * .27, T.acc);
+      } else {
+        const px = Math.min(C.cabe(reais(d.preco).replace('R$ ', ''), 'num', alt(C, 430, 330), a.w * .72), (alto - (d.antes ? alt(C, 90, 66) : 0)) / (C.M.num[1] * .8)), h = px * C.M.num[1] * .7, yb = ym + h / 2 + (d.antes ? alt(C, 34, 22) : 0);
+        if (Number(d.antes) > 0) riscado(C, 'de ' + reais(d.antes), C.esq ? a.x : W / 2, yb - h - alt(C, 44, 28), alt(C, 50, 42), T.tinta, C.al); preco(C, d.preco, C.esq ? a.x : W / 2, yb, px, T.tinta, C.al);
+      }
+      if (!hc) return; cartao(C, a.x, yc, a.w, hc);
+      lin.forEach((l, i) => { const y = yc + alt(C, 22, 16) + hl * i, m = y + hl / 2, r = hl * .3, x = a.x + 46; if (i) fio(C, x, y, a.w - 92, T.linhaC); selo(C, l[0], x + r, m, r, true, T.accC);
+        const wx = a.w - 92 - r * 2 - 30; let px = alt(C, 43, 38), ls = C.linhas(l[1], 'forte', px, wx); while ((ls.length > 2 || ls.length * px * 1.2 > hl - 14) && px > 20) { px *= .95; ls = C.linhas(l[1], 'forte', px, wx); }
+        ls.forEach((t, j) => C.txt(t, x + r * 2 + 30, m + px * .34 + (j - (ls.length - 1) / 2) * px * 1.18, 'forte', px, T.tintaC)); });
+    } });
+
+  L.ICONES.livro = 'M12 6.500c-2-1.800-5-2-8-1.500v13c3-.5 6-.3 8 1.500 2-1.800 5-2 8-1.500V5c-3-.5-6-.3-8 1.500zM12 6.500v13';
+  const MOTIVOS = [['folga', 'Folga'], ['ferias', 'Férias'], ['feriado', 'Feriado'], ['saude', 'Questões médicas'], ['curso', 'Curso'], ['compromisso', 'Compromisso'], ['outro', 'Outro']];
+  const ICO_MOTIVO = { folga: 'cafe', ferias: 'sol', feriado: 'estrela', saude: 'coracao', curso: 'livro', compromisso: 'agenda', outro: 'agenda' };
+  nova({ id: 'ausencia', grupo: 'avisos', nome: 'Aviso de ausência', dica: 'Folga, férias, feriado, curso ou questões médicas. Avise quem costuma vir com você.', chao: 1, chaoM: { luxo: 3 }, cta: 'Agenda aberta no link da bio',
+    campos: [['desenho', 'Motivo', 'lista', MOTIVOS], ['de', 'Primeiro dia', 'date'], ['ate', 'Último dia', 'date'], ['titulo', 'Título', 'text'], ['texto', 'Texto', 'area'], ['horas', 'Horário (se não for o dia todo)', 'text'], ['volta', 'Volto dia', 'date']],
+    ex: { desenho: 'folga', de: '2027-01-14', ate: '2027-01-14', titulo: 'um dia de descanso', texto: 'Vou recarregar as energias para cuidar de você ainda melhor.', horas: '', volta: '2027-01-15' },
+    exs: { folga: {}, ferias: { titulo: 'férias chegando', texto: 'Vou descansar uns dias e volto com a energia renovada e muitas novidades.' },
+      feriado: { titulo: 'pausa de feriado', texto: 'Aproveite o feriado com quem você ama. A gente se vê logo depois.' },
+      saude: { titulo: 'uma pausa para me cuidar', texto: 'Preciso parar um pouquinho para cuidar da minha saúde. Logo estarei de volta, com o mesmo carinho de sempre. Conto com a sua compreensão.' },
+      curso: { titulo: 'dia de estudo', texto: 'Vou me aperfeiçoar para trazer técnicas novas e resultados ainda mais lindos para você.' },
+      compromisso: { titulo: 'agenda fechada', texto: 'Tenho um compromisso pessoal e não vou atender nesse período. Os outros dias seguem abertos para você.' },
+      outro: { titulo: 'agenda fechada', texto: 'Não vou atender nesse período. Os outros dias seguem abertos para você.' } },
+    desenhar(C, d) {
+      const { T, W, H, g, m } = C, a = C.area(1), p = C.op.paleta, k = alt(C, 1, .76);
+      // flores nos cantos (nos modelos alinhados à esquerda, só à direita, para não encostar no texto; no editorial, embaixo, porque o @ fica no alto)
+      const f1 = m === 'luxo' ? '#e2c892' : m === 'moderno' ? mix(p[1] || '#ffd21f', '#ffffff', .1) : mix(p[p.length > 1 && m !== 'aurora' ? 1 : 0], '#ffffff', .34), f2 = mix(f1, '#ffffff', .5), v = '#7c9470', mi = '#f4d58a';
+      const ramalhete = (cx, cy, sx, sy, s) => { const fl = [[330, -46, 86, .5, f1], [196, -30, 132, .8, f2], [84, 186, 116, .1, f2], [-26, 330, 84, .9, f1], [18, 26, 172, .3, f1]]; fl.forEach((b, i) => { for (let j = 0; j < 4; j++) L.folha(g, cx + sx * b[0] * s, cy + sy * b[1] * s, b[2] * 1.5 * s, j * 1.57 + i * .8, mix(v, j % 2 ? '#ffffff' : '#20301e', .18)); }); fl.forEach(b => L.flor(g, cx + sx * b[0] * s, cy + sy * b[1] * s, b[2] * s, b[4], mi, b[3])); };
+      if (m === 'editorial') ramalhete(W, H, -1, -1, k); else ramalhete(W, 0, -1, 1, k * (C.esq ? 1 : .92)); if (!C.esq) ramalhete(0, H, 1, -1, k * .68);
+      if (!d.de) d = Object.assign({}, d, { de: new Date().toISOString().slice(0, 10) });
+      const um = !d.ate || d.ate <= d.de, D = dma(d.de), A = um ? D : dma(d.ate), mes = !um && D.getDate() === 1 && A.getMonth() === D.getMonth() && new Date(A.getFullYear(), A.getMonth() + 1, 0).getDate() === A.getDate();
+      const quando = um ? sem(d.de) + ', ' + dm(d.de) : mes ? MESES[D.getMonth()].replace(/^./, x => x.toUpperCase()) : dm(d.de) + ' a ' + dm(d.ate);
+      const r = alt(C, 74, 52), ico = B.box(r * 2 + alt(C, 34, 22), (x, y, w, h, q) => selo(C, ICO_MOTIVO[d.desenho] || 'agenda', C.esq ? x + r * q : x + w / 2, y + r * q, r * q, false, C.brilhante(C.esq ? x : x + w / 2 - r, r * 2)));
+      const vt = !um || !d.horas ? d.volta && 'Volto dia ' + dm(d.volta) : '', pil = vt && B.box(alt(C, 96, 80), (x, y, w, h, q) => { const px = 42 * Math.max(.8, q), wp = C.larg(vt, 'forte', px) + 84, x0 = C.esq ? x : x + w / 2 - wp / 2; C.ret(x0, y, wp, h, raioC(C) ? h / 2 : 0, T.cartao, m === 'luxo' ? C.brilhante(x0, wp, T.accC) : alfa(T.accC, .35), 2.5); C.txt(vt, x0 + wp / 2, y + h / 2 + px * .34, 'forte', px, T.accC, 'center'); });
+      const y0 = a.y + alt(C, 60, 30);
+      pilha(C, [ico, B.scr(d.titulo, alt(C, 104, 82), { lin: 2 }), B.esp(alt(C, 14, 8)), B.tit(quando, alt(C, 158, 122), { lin: 1 }), d.horas && B.esp(alt(C, 16, 10)), d.horas && B.forte(d.horas, alt(C, 52, 42), { cor: T.acc }), B.esp(alt(C, 26, 14)), B.par(d.texto, alt(C, 44, 38), { max: 800 }), pil && B.esp(alt(C, 44, 22)), pil], { x: a.x, y: y0, w: a.w, h: a.y + a.h - y0 }, 'meio');
     } });
 
   // ---------------------------------------------------------------
@@ -385,6 +500,20 @@
   // ---------------------------------------------------------------
   const GRUPOS = [['agenda', 'Encher a agenda'], ['trabalho', 'Mostrar o seu trabalho'], ['dicas', 'Ensinar e tirar dúvidas'], ['conexao', 'Criar conexão'], ['avisos', 'Avisos do studio'], ['kit', 'Kit da marca']];
   const achar = id => M.find(m => m.id === id);
+
+  // Textos originais de cada mídia (cílios), para trocar de nicho sem perder nada
+  const ORIGINAL = {}; M.forEach(m => { ORIGINAL[m.id] = { nome: m.nome, dica: m.dica, cta: m.cta, ex: m.ex, nomes: m.nomes }; });
+  let nichoAtual = 'cilios';
+  /** Troca os exemplos, nomes e capas para o tipo do studio: cilios, depilacao ou estetica. */
+  function usarNicho(nicho) {
+    const N = window.LumiNichos; if (!N || !N.valido(nicho)) nicho = 'cilios';
+    if (nicho === nichoAtual) return; nichoAtual = nicho;
+    const md = nicho === 'cilios' ? {} : N.de(nicho).midias; CAPAS_NICHO = md.capas || null;
+    M.forEach(m => {
+      const o = ORIGINAL[m.id], n = (md.nomes || {})[m.id] || []; Object.assign(m, o, { ex: Object.assign({}, o.ex, (md.ex || {})[m.id]) });
+      if (n[0]) m.nome = n[0]; if (n[1]) m.dica = n[1]; if (n[2]) m.cta = n[2]; if (m.id === 'capas') m.nomes = CAPAS().map(c => c[1]);
+    });
+  }
   function dadosDe(m, d) { d = d || {}; const v = Object.assign({}, m.ex, m.exs && m.exs[d.desenho || m.ex.desenho]); Object.keys(d).forEach(k => { if (d[k] !== '' && d[k] != null) v[k] = d[k]; }); return v; }
   function paginas(id, d) { const m = achar(id); return m.paginas ? m.paginas(dadosDe(m, d)) : 1; }
 
@@ -400,6 +529,10 @@
   const tem = (l, id, k) => (l[id] || []).indexOf(k) >= 0;
   const vazio = v => v == null || (typeof v === 'string' && !v.trim()) || (typeof v === 'number' && isNaN(v));
 
+  // v4 mídias: o que trava, o que é obrigatório e o que é opcional nas três mídias novas
+  Object.assign(TRAVADOS, { combo: ['itens', 'de', 'por'], oferta: ['pct', 'preco', 'antes', 'vale'] });
+  Object.assign(PRECISA, { combo: ['nome', 'itens', 'por'], oferta: ['titulo'], ausencia: ['de'] });
+  Object.assign(OPCIONAL, { combo: ['de', 'prazo'], oferta: ['quando', 'ate'], ausencia: ['ate', 'horas', 'volta'] });
   /** Campos da mídia para montar a tela: [{ id, rotulo, tipo, opcoes, travado, obrigatorio }]. */
   function campos(id, travarMais) {
     return achar(id).campos.map(c => ({ id: c[0], rotulo: c[1], tipo: c[2], opcoes: c[3], travado: tem(TRAVADOS, id, c[0]) || (travarMais || []).indexOf(c[0]) >= 0, obrigatorio: tem(PRECISA, id, c[0]) }));
@@ -439,6 +572,7 @@
 
   /** op.completo = true: usa os dados como vieram, sem completar com o exemplo (use com o montar). */
   function pintar(id, op) {
+    usarNicho(op.studio && op.studio.nicho);
     const m = achar(id), mod = L.MODELOS[op.modelo] ? op.modelo : 'basico', d = op.completo ? Object.assign({}, op.dados) : dadosDe(m, op.dados), pg = op.pagina || 0, n = paginas(id, op.dados), fmt = m.so || op.formato || 'story', t = m.tam || (fmt === 'feed' ? [1080, 1350] : [1080, 1920]);
     const chao = m.chaoM && m.chaoM[mod] || m.chaoDM && m.chaoDM[mod] && m.chaoDM[mod][d.desenho] || (m.chaoDe ? m.chaoDe(pg, n) : m.chaoD ? m.chaoD(d) : m.chao);
     const C = L.criar({ modelo: mod, paleta: op.paleta && op.paleta.length ? op.paleta : L.PALETAS[mod], studio: Object.assign({ nome: 'Seu studio' }, op.studio), fotos: (op.fotos || []).filter(Boolean) }, chao, t[0], t[1]);
@@ -446,5 +580,5 @@
     if (!m.semMarca) { if (!C.semTopo) topo(C, m.claroTopo ? '#ffffff' : null); if (!C.semPe) rodape(C, op.botao === undefined ? m.cta : op.botao, C.pe); }
     return C.cv;
   }
-  window.LumiArtes = { lista: M, grupos: GRUPOS, modelos: L.MODELOS, paletas: L.PALETAS, fontes: L.fontes, paginas, dadosDe, campos, montar, pintar };
+  window.LumiArtes = { lista: M, grupos: GRUPOS, modelos: L.MODELOS, paletas: L.PALETAS, fontes: L.fontes, paginas, dadosDe, campos, montar, pintar, usarNicho };
 })();

@@ -4,7 +4,8 @@
  *
  * A inteligência artificial fica FORA do Lumi (ChatGPT, Gemini ou outra, na
  * conta da própria dona). Este arquivo só tem duas coisas:
- *   LumiServicosIA.comando(ramos)        → o texto que ela copia e manda junto com a foto
+ *   LumiServicosIA.comando(ramos, comPublico) → o texto que ela copia e manda junto com a foto
+ *                                        (comPublico: depilação feminina e masculina, pede uma coluna a mais)
  *   LumiServicosIA.ler(texto, catalogo)  → transforma a resposta colada em lista de serviços
  *
  * Ele não fala com o servidor e não mexe na tela. As telas ficam no painel.js
@@ -19,26 +20,28 @@
   // ---------------------------------------------------------------
   // 1. O comando que a dona copia
   // ---------------------------------------------------------------
-  function comando(ramos) {
+  function comando(ramos, comPublico) {
+    const exemplo = ramos.indexOf('Cílios') >= 0 ? 'Volume russo - manutenção' : /depila/i.test(ramos.join()) ? 'Perna inteira - laser' : 'Peeling - rosto e pescoço';
     return [
       'Estou enviando a foto (ou o PDF) da tabela de preços do meu studio de beleza. Transcreva TODOS os serviços que aparecem nela para eu colar no meu sistema de agendamento.',
       '',
-      'Responda somente com a lista, dentro de um bloco de código, sem nenhum texto antes ou depois. Um serviço por linha, com 4 informações separadas por uma barra vertical, nesta ordem:',
+      'Responda somente com a lista, dentro de um bloco de código, sem nenhum texto antes ou depois. Um serviço por linha, com ' + (comPublico ? 5 : 4) + ' informações separadas por uma barra vertical, nesta ordem:',
       '',
-      'Nome do serviço | preço | minutos | categoria',
+      'Nome do serviço | preço | minutos | categoria' + (comPublico ? ' | público' : ''),
       '',
       'Regras:',
-      '1. Nome: copie como está na imagem, com letras maiúsculas só no começo. Máximo de 60 letras. Se o nome depender do título da seção, junte os dois (exemplo: "Volume russo - manutenção").',
+      '1. Nome: copie como está na imagem, com letras maiúsculas só no começo. Máximo de 60 letras. Se o nome depender do título da seção, junte os dois (exemplo: "' + exemplo + '").',
       '2. Preço: só o número, com vírgula nos centavos (exemplo: 120,00). Não escreva R$.',
       '3. Se houver mais de um preço porque são opções diferentes (aplicação e manutenção, tamanhos, regiões), faça uma linha para cada opção.',
       '4. Se houver preço no Pix ou à vista e preço no cartão, use o do Pix ou à vista. Se estiver "a partir de", use esse valor.',
       '5. Minutos: a duração do serviço, só em minutos (1h30 vira 90). Se a duração não aparecer na imagem, escreva 0. Não invente.',
       '6. Se não conseguir ler um preço, ou se ele não aparecer, escreva ? no lugar. Não invente.',
       '7. Categoria: escolha uma destas: ' + ramos.concat(['Outros']).join(', ') + '.',
-      '8. Não repita serviços e não inclua telefone, endereço, horários ou avisos.',
+      '8. Não repita serviços e não inclua telefone, endereço, horários ou avisos.'
+    ].concat(comPublico ? ['9. Público: escreva feminino, masculino ou os dois. Se a tabela tiver preço de mulher e preço de homem para a mesma região, faça uma linha para cada um, com o mesmo nome.'] : [], [
       '',
       FIM_DO_COMANDO
-    ].join('\n');
+    ]).join('\n');
   }
 
   // ---------------------------------------------------------------
@@ -72,6 +75,12 @@
     return min >= 5 && min <= 600 ? min : 0;
   }
 
+  /** "feminino", "masculino", "os dois" → feminino, masculino, ambos. Não veio → ''. */
+  function lerPublico(t) {
+    const n = norm(t), f = /femin|mulher|\bfem\b/.test(n), m = /masc|homem|homens/.test(n);
+    return (f && m) || /ambos|dois|unissex/.test(n) ? 'ambos' : f ? 'feminino' : m ? 'masculino' : '';
+  }
+
   /** Serviço do catálogo mais parecido com o nome (para sugerir o tempo e a categoria). */
   function parecido(nome, ramo, catalogo) {
     const palavras = t => norm(t).split(/[^a-z0-9]+/).filter(p => p.length > 2 && ['com', 'sem', 'para', 'dos', 'das'].indexOf(p) < 0);
@@ -82,7 +91,7 @@
       c[2].forEach(s => {
         const ps = palavras(s[0]), iguais = ps.filter(p => alvo.indexOf(p) >= 0).length;
         const n = norm(s[0]) === norm(nome) ? 9 : iguais / Math.max(ps.length, alvo.length);
-        if (n > nota) { nota = n; melhor = { ramo: c[0], min: s[1] }; }
+        if (n > nota) { nota = n; melhor = { ramo: c[0], min: s[1], para: s[2] || '' }; }
       });
     });
     return nota >= 0.4 ? melhor : null;
@@ -91,7 +100,7 @@
   // ---------------------------------------------------------------
   // 3. Leitura da resposta
   // ---------------------------------------------------------------
-  const TITULOS = { nome: /^(nome|servico|servicos|procedimento|nome do servico)$/, preco: /^(preco|valor|precos|valores)\b/, min: /^(minutos|min|tempo|duracao)\b/, cat: /^(categoria|ramo|tipo)$/ };
+  const TITULOS = { nome: /^(nome|servico|servicos|procedimento|nome do servico)$/, preco: /^(preco|valor|precos|valores)\b/, min: /^(minutos|min|tempo|duracao)\b/, cat: /^(categoria|ramo|tipo)$/, pub: /^(publico|sexo|genero|para quem)$/ };
 
   function colunasDoTitulo(cel) {
     const r = {};
@@ -112,8 +121,8 @@
       const tit = colunasDoTitulo(cel);
       if (tit) { col = tit; return; }
       if (!col && /^\d{1,3}[.)]?$/.test(cel[0]) && cel.length > 2) cel = cel.slice(1);   // linha numerada
-      const c = col || { nome: 0, preco: 1, min: 2, cat: 3 };
-      r.push({ nome: cel[c.nome], preco: cel[c.preco], min: c.min != null ? cel[c.min] : '', cat: c.cat != null ? cel[c.cat] : '' });
+      const c = col || { nome: 0, preco: 1, min: 2, cat: 3, pub: 4 };
+      r.push({ nome: cel[c.nome], preco: cel[c.preco], min: c.min != null ? cel[c.min] : '', cat: c.cat != null ? cel[c.cat] : '', pub: c.pub != null ? cel[c.pub] : '' });
     });
     return r;
   }
@@ -138,7 +147,8 @@
 
   /**
    * Lê a resposta colada. Devolve { itens, erro }.
-   * Cada item: { nome, categoria, preco ('' se não veio), duracao_min, tempoSugerido }.
+   * Cada item: { nome, categoria, preco ('' se não veio), duracao_min, tempoSugerido, publico ('' se não veio), para }.
+   * para = público sugerido pelo catálogo da depilação: 'f', 'm', 'fm' ou ''.
    */
   function ler(texto, catalogo) {
     let t = String(texto || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
@@ -158,14 +168,14 @@
       let nome = limparNome(b.nome);
       if (!/[a-zà-ú]/i.test(nome)) return;
       if (nome.length > 3 && nome === nome.toUpperCase()) nome = nome.charAt(0) + nome.slice(1).toLowerCase();
-      const preco = lerValor(b.preco), chave = norm(nome) + '|' + preco;
+      const preco = lerValor(b.preco), publico = lerPublico(b.pub), chave = norm(nome) + '|' + preco + '|' + publico;
       if (vistos[chave]) return;
       vistos[chave] = true;
       const ramo = ramos.find(x => norm(x) === norm(b.cat)) || '';
       const sug = parecido(nome, ramo, catalogo) || (ramo ? null : parecido(nome, '', catalogo));
       const min = lerMinutos(b.min);
       itens.push({ nome: nome, categoria: ramo || (sug && sug.ramo) || 'Outros', preco: preco == null ? '' : String(preco),
-        duracao_min: String(min || (sug && sug.min) || 60), tempoSugerido: !min });
+        duracao_min: String(min || (sug && sug.min) || 60), tempoSugerido: !min, publico: publico || lerPublico(nome), para: (sug && sug.para) || '' });
     });
     if (!itens.length) return { itens: [], erro: 'Não encontrei serviços nesse texto. Confira se você copiou a resposta inteira, com os nomes e os valores.' };
     return { itens: itens.slice(0, MAX_SERVICOS), erro: '' };

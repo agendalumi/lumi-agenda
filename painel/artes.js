@@ -8,7 +8,8 @@
  *   const tela = LumiArtes.pintar('promo', {              // devolve um <canvas> pronto
  *     modelo: 'luxo', paleta: ['#0e0c0a', '#c9a45c'],     // cores do site da studio
  *     formato: 'story',                                   // 'story' ou 'feed'
- *     studio: { nome: 'Studio Bella Cílios', arroba: 'studiobellacilios', link: '...' },
+ *     studio: { nome: 'Studio Bella Cílios', arroba: 'studiobellacilios', link: '...', nicho: 'cilios' },
+ *     // nicho: cilios, depilacao ou estetica. Muda os desenhos (../modelos/nichos.js)
  *     dados: { titulo: 'Dia das Mães', pct: 15 },         // o que faltar usa o exemplo da mídia
  *     fotos: [imagem1, imagem2]                           // opcional: sem foto, entra a ilustração
  *   });
@@ -273,11 +274,11 @@
 
   // --- Fotos ---
   function cobrir(g, img, x, y, w, h, fx, fy, zoom) { const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, r = Math.max(w / iw, h / ih) * (zoom || 1), sw = w / r, sh = h / r; g.imageSmoothingQuality = 'high'; g.drawImage(img, (iw - sw) * (fx == null ? .5 : fx), (ih - sh) * (fy == null ? .5 : fy), sw, sh, x, y, w, h); }
-  function foto(C, i, x, y, w, h, o) { // sem foto da studio, entra o desenho dos cílios
+  function foto(C, i, x, y, w, h, o) { // sem foto da studio, entra o desenho do tipo do studio
     const { g, T } = C, img = C.fotos[i] || (C.fotos.length && !(o && o.so) ? C.fotos[i % C.fotos.length] : null);
     if (img) return cobrir(g, img, x, y, w, h, o && o.fx, o && o.fy, o && o.zoom);
     const l = g.createLinearGradient(x, y, x + w, y + h); l.addColorStop(0, mix(T.accC, '#ffffff', .62)); l.addColorStop(1, mix(T.accC, '#ffffff', .3)); g.fillStyle = l; g.fillRect(x, y, w, h);
-    cilios(g, x + w / 2, y + h * .46, Math.min(w * .74, h * 1.1), { cor: mix(T.accC, '#000000', .72), n: 34, tufo: 3 });
+    desenho(g, C, x + w / 2, y + h * .46, Math.min(w * .74, h * 1.1), { cor: mix(T.accC, '#000000', .72), n: 34, tufo: 3, i, lar: w > 900 ? .62 : .86 });
   }
   function forma(C, x, y, w, h) { // recorte da foto em cada modelo
     const g = C.g, m = C.m; g.beginPath();
@@ -299,6 +300,17 @@
   // ---------------------------------------------------------------
   // 5. Desenhos
   // ---------------------------------------------------------------
+  /**
+   * Desenho do tipo do studio (C.S.nicho), com o centro em cx, cy.
+   * Na lash são os cílios de sempre (aceita as mesmas opções). Na depilação e na estética
+   * entram os desenhos de ../modelos/nichos.js, com estas opções a mais:
+   *   nome = qual desenho · i = número da foto (cada uma ganha um desenho) · lar = largura, em parte de w
+   */
+  function desenho(g, C, cx, cy, w, o) {
+    o = o || {}; const N = window.LumiNichos, k = C.S && C.S.nicho;
+    if (!N || !N.valido(k) || k === 'cilios') return cilios(g, cx, cy, w, o);
+    const l = N.de(k).midias.desenhos; N.pintar(g, o.nome || l[(o.i || 0) % l.length], cx, cy, w * (o.lar || .62), o.cor || '#1b1310');
+  }
   /** Olho fechado com cílios. n = pontos na raiz, tufo = fios por ponto, comp = comprimento. */
   function cilios(g, cx, cy, w, o) {
     o = o || {}; const n = o.n || 30, tufo = o.tufo || 1, comp = (o.comp || .3) * w, r = sorteio(o.s || 5), vira = o.vira ? -1 : 1, arco = (o.arco || .2) * w;
@@ -321,6 +333,7 @@
     certo: 'M5 12.5l4.5 4.5L19 7.5', xis: 'M6.5 6.5l11 11M17.5 6.5l-11 11', relogio: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2', cafe: 'M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3.500c-1 1.200 1 1.800 0 3M12 3.500c-1 1.200 1 1.800 0 3', gota: 'M12 3.5s6 6.6 6 10.6a6 6 0 0 1-12 0C6 10.100 12 3.500 12 3.500z', sono: 'M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z',
     oleo: 'M10 3.500h4v3.500l2.500 2.500v9a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-9L10 7zM7.500 13h9', escova: 'M4 20l7-7M11 13l6.500-9 2.500 2.500L13 15zM14 8.500l2.500 2.500', fogo: 'M12 3.500c1 3.500 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1 2 2 2.500 0-3-.5-5.500 1-8.500z', agenda: 'M4 6.500h16v13.500H4zM4 10.500h16M8.500 4v4M15.500 4v4', pino: 'M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
     presente: 'M4 9h16v3.500H4zM5.500 12.500h13V20.500h-13zM12 9v11.500M12 9c-2-4.500-6-4-5-1.500.5 1.200 3 1.500 5 1.500zM12 9c2-4.500 6-4 5-1.500-.5 1.200-3 1.500-5 1.500z', coracao: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', estrela: 'M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6L3.400 9.800l6-.8z',
+    roupa: 'M8.5 4L3.500 7l2 4 2-1v10h9V10l2 1 2-4-5-3c-.8 1.600-2 2.300-3.500 2.300S9.300 5.600 8.500 4z', agua: 'M6.500 4h11l-1.500 16h-8zM7.200 11c1.600-1 3.200-1 4.800 0s3.200 1 4.800 0', folha: 'M5.500 18.500C5 10.500 9 5.500 19 5c0 9.500-4.500 14-12 13.500M4.500 20.500C7 15.500 10 12.500 14.500 10', rosto: 'M12 3.500c-4 0-6.500 3-6.500 7 0 5 3.500 10 6.500 10s6.500-5 6.500-10c0-4-2.500-7-6.500-7zM5.700 9c3.500.3 6-1 7.300-3.300 1 2 2.700 3.200 5.300 3.300M9 13h.01M15 13h.01M10.200 16.500c1.200.8 2.400.8 3.600 0',
     olho: 'M3 9.500c4.500 6 13.500 6 18 0M6 12.800l-1.600 2.400M9.600 14.300l-.8 2.900M14.400 14.300l.8 2.900M18 12.800l1.600 2.400', sobr: 'M3 15.500c3-6.500 9-9.500 18-6-6-.8-11 .5-14 5.500z', preco: 'M4 12V5.500A1.500 1.500 0 0 1 5.500 4H12l8 8-8 8zM8.500 7.500a1 1 0 1 0 0 2 1 1 0 0 0 0-2z', conversa: 'M4.500 5h15v11h-9l-4 3.500V16h-2z', casa: 'M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5.500h4V20', maquiagem: 'M9 11h6v9.500H9zM10 11V6.500L14 4v7', celular: 'M7.500 3.500h9v17h-9zM11 18h2', sol: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300L7 7M17 17l1.700 1.700M18.700 5.300L17 7M7 17l-1.700 1.700', regra: 'M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h4', dupla: 'M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15.500 11a3 3 0 1 0 0-6M3 19.500c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M16 14c3 0 5 2 5 5.500'
   };
   function icone(C, k, x, y, t, cor, lw) { const g = C.g; g.save(); g.translate(x - t / 2, y - t / 2); g.scale(t / 24, t / 24); g.strokeStyle = cor; g.lineWidth = lw || 1.6; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICONES[k] || ICONES.certo)); g.restore(); }
@@ -343,5 +356,5 @@
   function coracao(g, x, y, t, cor) { const l = g.createRadialGradient(x - t * .22, y - t * .22, t * .03, x, y, t * .8); l.addColorStop(0, mix(cor, '#ffffff', .6)); l.addColorStop(.35, mix(cor, '#ffffff', .12)); l.addColorStop(1, mix(cor, '#000000', .34)); g.fillStyle = l; g.beginPath(); g.moveTo(x, y + t * .48); g.bezierCurveTo(x - t * .85, y - t * .08, x - t * .42, y - t * .68, x, y - t * .22); g.bezierCurveTo(x + t * .42, y - t * .68, x + t * .85, y - t * .08, x, y + t * .48); g.fill(); }
   function fogos(g, x, y, r, cor, s) { const q = sorteio(s); g.save(); g.lineCap = 'round'; for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + q() * .1, R = r * (.6 + q() * .42), l = g.createLinearGradient(x, y, x + Math.cos(a) * R, y + Math.sin(a) * R); l.addColorStop(.1, alfa(cor, 0)); l.addColorStop(1, cor); g.strokeStyle = l; g.lineWidth = r * .011; g.beginPath(); g.moveTo(x + Math.cos(a) * r * .14, y + Math.sin(a) * r * .14); g.quadraticCurveTo(x + Math.cos(a) * R * .7, y + Math.sin(a) * R * .7, x + Math.cos(a) * R, y + Math.sin(a) * R + r * .07); g.stroke(); g.fillStyle = mix(cor, '#ffffff', .5); g.beginPath(); g.arc(x + Math.cos(a) * R, y + Math.sin(a) * R + r * .07, r * .015, 0, 7); g.fill(); } g.restore(); }
 
-  window.LumiArtesBase = { rgb, hex, mix, alfa, luz, contraste, sobre, ateLer, sorteio, MODELOS, PALETAS, cores, fontes, nova, criar, suave, grao, ramo, seda, onda, iniciais, topo, rodape, B, pilha, cobrir, foto, forma, moldura, veu, cilios, ICONES, icone, estrelas, balao, flor, folha, pinheiro, bola, coracao, fogos };
+  window.LumiArtesBase = { rgb, hex, mix, alfa, luz, contraste, sobre, ateLer, sorteio, MODELOS, PALETAS, cores, fontes, nova, criar, suave, grao, ramo, seda, onda, iniciais, topo, rodape, B, pilha, cobrir, foto, forma, moldura, veu, cilios, desenho, ICONES, icone, estrelas, balao, flor, folha, pinheiro, bola, coracao, fogos };
 })();

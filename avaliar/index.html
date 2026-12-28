@@ -6,13 +6,17 @@
 <title>Avalie seu atendimento</title>
 <!-- Lumi Agenda · Beta: página onde a cliente avalia o atendimento (link enviado pelo WhatsApp) -->
 <meta name="robots" content="noindex">
-<link rel="icon" href="../icones/favicon-32.png">
+<link rel="icon" href="../icones/favicon-32.png?v=2">
 <meta name="theme-color" content="#1d1b22">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* Celulares antigos (sem light-dark) usam as cores claras */
+:root{color-scheme:light;--bg:#f6f3ee;--card:#ffffff;--ink:#1d1b22;--mute:#6c6874;--line:#e7e2da;--green:#11804f;--gbg:#e2f4ea;--gold:#e2a72e;--off:#efece7;--brand:#1d1b22;--onbrand:#ffffff}
+@supports (color:light-dark(#fff,#000)){
 :root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#121115);--card:light-dark(#ffffff,#1c1b21);--ink:light-dark(#1d1b22,#f2efe9);--mute:light-dark(#6c6874,#a7a3ad);--line:light-dark(#e7e2da,#2f2d35);--green:light-dark(#11804f,#43d394);--gbg:light-dark(#e2f4ea,#12301f);--gold:light-dark(#e2a72e,#f1c75e);--off:light-dark(#efece7,#24232a);--brand:light-dark(#1d1b22,#f2efe9);--onbrand:light-dark(#ffffff,#16141a)}
+}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
@@ -34,7 +38,7 @@ h1{font-size:26px;margin-bottom:6px}
 .stars{display:flex;gap:6px}
 .stars button{flex:1;max-width:58px;aspect-ratio:1;border-radius:14px;border:1.5px solid var(--line);background:var(--off);display:grid;place-items:center;padding:0;transition:transform .12s}
 .stars button svg{width:26px;height:26px;fill:none;stroke:var(--mute);stroke-width:1.6}
-.stars button.on{background:light-dark(#fff6df,#3a2f14);border-color:var(--gold)}
+.stars button.on{background:#fff6df;background:light-dark(#fff6df,#3a2f14);border-color:var(--gold)}
 .stars button.on svg{fill:var(--gold);stroke:var(--gold)}
 .stars button:active{transform:scale(.92)}
 .leg{display:flex;justify-content:space-between;max-width:314px;color:var(--mute);font-size:12px;margin-top:6px}
@@ -101,7 +105,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const T = (new URLSearchParams(location.search).get('t') || '').trim();
-  const CORES = { grafite: ['#1d1b22', '#f2efe9'], rosa: ['#c2416b', '#f39cbb'], lilas: ['#7448c8', '#bea4f7'], vinho: ['#8a2040', '#e891aa'], azul: ['#2853c9', '#9bb6ff'] };
+  const CORES = { grafite: ['#1d1b22', '#f2efe9'], rosa: ['#c2416b', '#f39cbb'], lilas: ['#7448c8', '#bea4f7'], vinho: ['#8a2040', '#e891aa'], azul: ['#2853c9', '#9bb6ff'], petroleo: ['#0a7487', '#8fdde8'] };
   const ESTRELA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.2 1 6-5.35-2.8-5.35 2.8 1-6L3.3 9.6l6-.9z" stroke-linejoin="round"/></svg>';
   const OK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const notas = {};
@@ -126,7 +130,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function aplicarStudio(s) {
     const c = /^#[0-9a-f]{6}$/i.test(s.cor || '') ? [s.cor, s.cor] : (CORES[s.cor] || CORES.grafite);
-    document.documentElement.style.setProperty('--brand', 'light-dark(' + c[0] + ',' + c[1] + ')');
+    document.documentElement.style.setProperty('--brand', window.CSS && CSS.supports('color', 'light-dark(#fff,#000)') ? 'light-dark(' + c[0] + ',' + c[1] + ')' : c[0]);
     const nome = s.nome_studio || 'Studio';
     $('stNome').textContent = nome;
     $('mono').textContent = nome.replace(/^(studio|estúdio|espaço|atelier)\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
@@ -168,6 +172,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       $('autorizaTxt').textContent = html
         ? 'Autorizo o studio a mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome.'
         : 'Autorizo o studio a mostrar meu comentário no site, com meu primeiro nome.';
+      // v4 mídias: ela já autorizou no studio, ao finalizar. Aqui confirma ou muda de ideia.
+      if (r.ja_autorizou && html) {
+        $('autoriza').checked = true;
+        $('autorizaTxt').textContent = 'Já combinei com o studio: pode mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome. (Mudou de ideia? É só desmarcar.)';
+      }
       $('publicarBox').hidden = false;
     }
     $('carregando').hidden = true; $('form').hidden = false;

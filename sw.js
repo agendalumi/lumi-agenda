@@ -15,7 +15,7 @@
  * v8 (beta): recebe os avisos de novo agendamento (Firebase) e mostra
  * a notificação no celular da dona. Tocar no aviso abre o painel.
  */
-const CACHE = 'lumi-v46';
+const CACHE = 'lumi-v60';
 const ESPERA_HTML_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -99,8 +99,8 @@ self.addEventListener('push', ev => {
   const link = d.link || (p.fcmOptions && p.fcmOptions.link) || n.click_action || new URL('painel/', self.registration.scope).href;
   ev.waitUntil(self.registration.showNotification(titulo, {
     body: corpo,
-    icon: new URL('icones/lumi-192.png', self.registration.scope).href,
-    badge: new URL('icones/lumi-192.png', self.registration.scope).href,
+    icon: new URL('icones/lumi-192.png?v=2', self.registration.scope).href,
+    badge: new URL('icones/lumi-192.png?v=2', self.registration.scope).href,
     tag: d.tag || 'lumi-' + Date.now(),
     data: { link: link }
   }));
