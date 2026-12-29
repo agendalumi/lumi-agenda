@@ -142,6 +142,7 @@ button{cursor:pointer}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card)}
 .btn .i{width:18px;height:18px}
 .btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
 .btn.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
 .lnk{background:none;border:0;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px}
 .f{display:grid;gap:14px}
@@ -759,6 +760,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 .adia>button{flex:none;min-height:42px;padding:0 14px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font:600 14px Inter,sans-serif}
 .adia>button.ok{background:#1fa855;color:#fff}
 </style>
+<script src="../whatsapp.js?v=65"></script>
 </head>
 <body>
 
@@ -937,6 +939,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
         <button class="mi" id="btOfertas"><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M3 7h18v3H3zM12 7v13M12 7c-2.5 0-4.5-1-4.5-2.6S9.8 2.6 12 7c2.2-4.4 4.5-4.2 4.5-2.6S14.5 7 12 7z"/></svg></i><div><b>Combos e promoções</b><span id="rOfertas"></span></div></button>
         <button class="mi" id="btAvaliacoes"><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></i><div><b>Avaliações das clientes</b><span id="rAvaliacoes"></span></div></button>
         <button class="mi" id="btAnamnese"><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg></i><div><b>Ficha de anamnese</b><span id="rAnamnese"></span></div></button>
+        <button class="mi sair" id="btZerar"><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l.8 12.5h8.4L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/></svg></i><div><b>Zerar agendamentos</b><span>Apaga todos e mantém as clientes</span></div></button>
       </div>
       <div class="sec"><h3>Seu studio</h3></div>
       <div class="menu">
@@ -981,19 +984,19 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 
 <footer><i></i>Feito com <b>Lumi Agenda</b></footer>
 
-<script src="../modelos/nichos.js?v=63"></script>
-<script src="../modelos/tema-azul.js?v=63"></script>
-<script src="../anamnese/fichas.js?v=63"></script>
-<script src="../cartao-mp.js?v=63"></script>
-<script src="qrcode.js?v=63"></script>
-<script src="artes.js?v=63"></script>
-<script src="artes-midias.js?v=63"></script>
-<script src="servicos-ia.js?v=63"></script>
-<script src="../salvar.js?v=63"></script>
-<script src="../calculo.js?v=63"></script>
-<script src="midias-studio.js?v=63"></script>
-<script src="ofertas.js?v=63"></script>
-<script src="painel.js?v=63"></script>
-<script src="calculadora.js?v=63"></script>
+<script src="../modelos/nichos.js?v=65"></script>
+<script src="../modelos/tema-azul.js?v=65"></script>
+<script src="../anamnese/fichas.js?v=65"></script>
+<script src="../cartao-mp.js?v=65"></script>
+<script src="qrcode.js?v=65"></script>
+<script src="artes.js?v=65"></script>
+<script src="artes-midias.js?v=65"></script>
+<script src="servicos-ia.js?v=65"></script>
+<script src="../salvar.js?v=65"></script>
+<script src="../calculo.js?v=65"></script>
+<script src="midias-studio.js?v=65"></script>
+<script src="ofertas.js?v=65"></script>
+<script src="painel.js?v=65"></script>
+<script src="calculadora.js?v=65"></script>
 </body>
 </html>
