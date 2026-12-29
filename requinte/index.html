@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Allura&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../modelos/reserva.css?v=61">
+<link rel="stylesheet" href="../modelos/reserva.css?v=62">
 <style>
 /* Modelo Requinte: papelaria fina de studio, creme com dourado */
 :root{color-scheme:light;--bg:#f7ebe1;--bg2:#f2e0d1;--card:#fffaf6;--line:#dcbf9b;--off:#f4e6da;--brand:#98632f;--deep:#7b4f25;--g1:#8a5a2b;--g2:#d9b07a;--g3:#a8733d;--ink:#4b3426;--mute:#7d6250;--pill:#efd9c2;
@@ -88,7 +88,7 @@ nav .bt{min-height:42px;padding:0 18px;font-size:12px}
 .ckl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
 .ckl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;align-items:start;font-size:16px}
 .ckl li::before{content:"";width:18px;height:18px;margin-top:3px;border:1.5px solid var(--brand);border-radius:4px;background:no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3' fill='none' stroke='%2398632f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-:root[data-cor=petroleo] .ckl li::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3' fill='none' stroke='%2315697a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-cor=petroleo] .ckl li::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3' fill='none' stroke='%23077482' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.chips span{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:13px;color:var(--deep);background:var(--card)}
 /* Serviços */
 .cat{font:400 32px/1 var(--fs);color:var(--g3);margin:18px 0 2px}.cat:first-child{margin-top:0}
@@ -235,8 +235,9 @@ footer{position:relative;overflow:hidden;padding:clamp(40px,6vw,64px) 0 30px;tex
   </div>
 </footer>
 
-<script src="../modelos/lumi-site.js?v=61"></script>
-<script src="../modelos/nichos.js?v=61"></script>
+<script src="../modelos/tema-azul.js?v=62"></script>
+<script src="../modelos/lumi-site.js?v=62"></script>
+<script src="../modelos/nichos.js?v=62"></script>
 <script>
 (function () {
   // Cores do modelo Requinte (a dona escolhe no painel).
@@ -248,7 +249,7 @@ footer{position:relative;overflow:hidden;padding:clamp(40px,6vw,64px) 0 30px;tex
     champanhe: ['Champanhe', '#f6f0e4', '#ede3d0', '#fffcf6', '#d8c6a0', '#f1e8d6', '#86693a', '#6a5226', '#7d6128', '#d8bf84', '#a3843f', '#43392a', '#776c58', '#ebdcbc'],
     perola: ['Pérola', '#f7f5f2', '#eeeae4', '#ffffff', '#d9cfc0', '#f1ede7', '#7f6847', '#62503a', '#75603f', '#cdb58c', '#98805a', '#3f3a35', '#746c64', '#ebe2d3'],
     cacau: ['Cacau', '#f3e6dc', '#e9d6c7', '#fdf7f2', '#cfae93', '#efdfd2', '#7f4d2d', '#5f3a22', '#6e4126', '#c99470', '#925d39', '#3f2a1f', '#735a4f', '#e6cbb6'],
-    petroleo: ['Azul-petróleo', '#eaf4f5', '#dbecee', '#fbfeff', '#a9cdd3', '#e0f0f2', '#15697a', '#0d4c59', '#14616f', '#7fc4cf', '#17788a', '#17363d', '#4f6f76', '#c9e4e8']
+    petroleo: ['Azul-petróleo', '#fbf4eb', '#f4e9dc', '#fffdf9', '#d8c4a8', '#f4ebdf', '#077482', '#05606b', '#c98f43', '#f6dda6', '#d9a95c', '#4a3227', '#7a5a4c', '#d3ebec']
   };
   var PALETAS = {};
   Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][1] }; });
@@ -341,7 +342,7 @@ footer{position:relative;overflow:hidden;padding:clamp(40px,6vw,64px) 0 30px;tex
   };
 })();
 </script>
-<script src="../calculo.js?v=61"></script>
-<script src="../agenda.js?v=61"></script>
+<script src="../calculo.js?v=62"></script>
+<script src="../agenda.js?v=62"></script>
 </body>
 </html>

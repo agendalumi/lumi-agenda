@@ -1957,12 +1957,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const linkVer = () => ME.link_agendamento + (String(ME.link_agendamento).indexOf('?') < 0 ? '?' : '&') + 'atual=1';
   // As mesmas paletas dos modelos (pasta delicado/, luxo/ e moderno/ do site)
   const PALETAS_SITE = {
-    delicado: [['rose', 'Rosé', '#c46b7d'], ['lavanda', 'Lavanda', '#8a6cc4'], ['pessego', 'Pêssego', '#cf774b'], ['salvia', 'Sálvia', '#6c8c67'], ['azul-bebe', 'Azul bebê', '#5b86b8'], ['champanhe', 'Champanhe', '#a9854f'], ['petroleo', 'Azul-petróleo', '#1b7f92']],
-    luxo: [['ouro', 'Ouro', '#0e0c0a', '#c9a45c'], ['rose-gold', 'Rosé gold', '#120d0d', '#d4a08c'], ['esmeralda', 'Esmeralda', '#0a1914', '#c9a45c'], ['vinho', 'Vinho', '#190a0f', '#d1a866'], ['prata', 'Prata', '#0c111b', '#c3cede'], ['petroleo', 'Azul-petróleo', '#06222a', '#86d3df']],
-    moderno: [['turquesa', 'Turquesa', '#00a0a8', '#ffd21f'], ['pink', 'Pink', '#ff2e7e', '#ffd21f'], ['cobalto', 'Cobalto', '#2b3dff', '#c8ff3d'], ['laranja', 'Laranja', '#ff5a1f', '#ffe14d'], ['roxo', 'Roxo', '#6c2bff', '#c8ff3d'], ['petroleo', 'Azul-petróleo', '#0092ad', '#c4f1f7']],
-    requinte: [['dourado', 'Dourado', '#f7ebe1', '#a8733d'], ['rose-gold', 'Rosé gold', '#f8e9e6', '#b27464'], ['champanhe', 'Champanhe', '#f6f0e4', '#a3843f'], ['perola', 'Pérola', '#f7f5f2', '#98805a'], ['cacau', 'Cacau', '#f3e6dc', '#925d39'], ['petroleo', 'Azul-petróleo', '#eaf4f5', '#17788a']],
-    aurora: [['rosa', 'Rosa', '#d6246e', '#9b3fd6'], ['lilas', 'Lilás', '#8b3fd6', '#d63fa0'], ['coral', 'Coral', '#e0533f', '#f0952e'], ['salvia', 'Sálvia', '#2f8a68', '#7aa84b'], ['azul', 'Azul', '#2f5fe0', '#8b45d9'], ['petroleo', 'Azul-petróleo', '#0a7d92', '#1fa8c4']],
-    editorial: [['carmim', 'Carmim', '#f5f1ea', '#b3261e'], ['rosa', 'Rosa antigo', '#f7f0ef', '#b4466a'], ['terracota', 'Terracota', '#f6f0e8', '#b5532c'], ['oliva', 'Oliva', '#f3f2ea', '#5b6b2e'], ['marinho', 'Marinho', '#f2f2ee', '#1f3b73'], ['petroleo', 'Azul-petróleo', '#f0f4f4', '#0b6b7c']]
+    delicado: [['rose', 'Rosé', '#c46b7d'], ['lavanda', 'Lavanda', '#8a6cc4'], ['pessego', 'Pêssego', '#cf774b'], ['salvia', 'Sálvia', '#6c8c67'], ['azul-bebe', 'Azul bebê', '#5b86b8'], ['champanhe', 'Champanhe', '#a9854f'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']],
+    luxo: [['ouro', 'Ouro', '#0e0c0a', '#c9a45c'], ['rose-gold', 'Rosé gold', '#120d0d', '#d4a08c'], ['esmeralda', 'Esmeralda', '#0a1914', '#c9a45c'], ['vinho', 'Vinho', '#190a0f', '#d1a866'], ['prata', 'Prata', '#0c111b', '#c3cede'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']],
+    moderno: [['turquesa', 'Turquesa', '#00a0a8', '#ffd21f'], ['pink', 'Pink', '#ff2e7e', '#ffd21f'], ['cobalto', 'Cobalto', '#2b3dff', '#c8ff3d'], ['laranja', 'Laranja', '#ff5a1f', '#ffe14d'], ['roxo', 'Roxo', '#6c2bff', '#c8ff3d'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']],
+    requinte: [['dourado', 'Dourado', '#f7ebe1', '#a8733d'], ['rose-gold', 'Rosé gold', '#f8e9e6', '#b27464'], ['champanhe', 'Champanhe', '#f6f0e4', '#a3843f'], ['perola', 'Pérola', '#f7f5f2', '#98805a'], ['cacau', 'Cacau', '#f3e6dc', '#925d39'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']],
+    aurora: [['rosa', 'Rosa', '#d6246e', '#9b3fd6'], ['lilas', 'Lilás', '#8b3fd6', '#d63fa0'], ['coral', 'Coral', '#e0533f', '#f0952e'], ['salvia', 'Sálvia', '#2f8a68', '#7aa84b'], ['azul', 'Azul', '#2f5fe0', '#8b45d9'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']],
+    editorial: [['carmim', 'Carmim', '#f5f1ea', '#b3261e'], ['rosa', 'Rosa antigo', '#f7f0ef', '#b4466a'], ['terracota', 'Terracota', '#f6f0e8', '#b5532c'], ['oliva', 'Oliva', '#f3f2ea', '#5b6b2e'], ['marinho', 'Marinho', '#f2f2ee', '#1f3b73'], ['petroleo', 'Azul-petróleo', '#078c98', '#e6c07b']]
   };
   const MAX_FOTOS = 12;
   // Foto do Google Drive: se um endereço falhar, tenta o outro
@@ -3239,7 +3239,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const corTxt = claro ? '#231f1c' : '#ffffff', suave = claro ? 'rgba(35,31,28,.62)' : 'rgba(255,255,255,.72)';
     const corChip = claro ? escurecer(cor.destaque === '#ffffff' ? cor.base : cor.destaque, .8) : cor.destaque;
     const txtChip = luz(corChip) > .5 ? '#1d1b22' : '#ffffff';
-    g.globalAlpha = .08; g.fillStyle = corTxt; g.beginPath(); g.arc(W - 80, 260, 300, 0, 7); g.fill(); g.beginPath(); g.arc(60, H - 200, 240, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (corAzul()) { LumiAzul.fundo(g, W, H, 1); LumiAzul.quadro(g, W, H, '#ffffff'); LumiAzul.borboleta(g, W / 2, 106, 104, '#ffffff'); }
+    else { g.globalAlpha = .08; g.fillStyle = corTxt; g.beginPath(); g.arc(W - 80, 260, 300, 0, 7); g.fill(); g.beginPath(); g.arc(60, H - 200, 240, 0, 7); g.fill(); g.globalAlpha = 1; }
     txt(caber(nome, '700 46px Outfit', 900), W / 2, 200, '700 46px Outfit', corTxt);
     if (modelo === 'dia') {
       const d = dias[0];
@@ -4267,7 +4268,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const fundo = g.createLinearGradient(0, 0, W, H);
     fundo.addColorStop(0, cor.base); fundo.addColorStop(1, claro ? escurecer(cor.base, .9) : escurecer(cor.base, .62));
     g.fillStyle = fundo; g.fillRect(0, 0, W, H);
-    g.globalAlpha = .08; g.fillStyle = corTxt; g.beginPath(); g.arc(W - 70, 180, 260, 0, 7); g.fill(); g.beginPath(); g.arc(50, H - 140, 220, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (corAzul()) { LumiAzul.fundo(g, W, H, 1); LumiAzul.quadro(g, W, H, '#ffffff'); if (story) LumiAzul.borboleta(g, W / 2, 62, 62, '#ffffff'); }
+    else { g.globalAlpha = .08; g.fillStyle = corTxt; g.beginPath(); g.arc(W - 70, 180, 260, 0, 7); g.fill(); g.beginPath(); g.arc(50, H - 140, 220, 0, 7); g.fill(); g.globalAlpha = 1; }
     // Topo: nome do studio e serviço
     const topo = story ? 250 : 190;
     txt(caber(ME.estabelecimento.nome_studio, '700 52px Outfit', 940), W / 2, story ? 130 : 95, '700 52px Outfit', corTxt);
@@ -5305,8 +5307,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const FONTES_MODELOS = 'family=DM+Serif+Display:ital@0;1&family=Nunito+Sans:wght@400;600;700&family=Bodoni+Moda:ital,wght@0,500;0,700;1,500&family=Pinyon+Script&family=Jost:wght@400;500;600' +
     '&family=Unbounded:wght@500;700;800&family=Caveat+Brush&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Allura&family=Montserrat:wght@400;500;600' +
     '&family=Fraunces:ital,wght@0,500;0,700;1,500&family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;600;700';
+  /** A cor escolhida é o azul-petróleo? As artes ganham moldura, folhas e borboleta (../modelos/tema-azul.js). */
+  const corAzul = () => !!window.LumiAzul && ME.estabelecimento.cor === 'petroleo' && LumiAzul.ehAzul([coresStory().base]);
   function temaArte() {
     const e = ME.estabelecimento, m = temModelo() ? e.modelo : '', c = corDoSite();
+    if (corAzul()) { // letras do modelo dela, com a cursiva e as cores do tema
+      const f = { delicado: ['400 X "DM Serif Display"', '"Nunito Sans"'], luxo: ['500 X "Bodoni Moda"', 'Jost'], moderno: ['800 X Unbounded', 'Inter'], requinte: ['500 X "Cormorant Garamond"', 'Montserrat'], aurora: ['500 X Fraunces', 'Inter'], editorial: ['400 X "Instrument Serif"', 'Manrope'] }[m] || ['800 X Outfit', 'Inter'];
+      return { tit: f[0], scr: '400 X Allura', txt: '400 X ' + f[1], forte: '600 X ' + f[1], caps: '600 X ' + f[1], fundo: '#07858f', fundo2: '#067682', tinta: '#ffffff', destaque: '#f3d49b', suave: 'rgba(255,255,255,.88)', claro: false, canto: 34, modelo: '', azul: true };
+    }
     const base = { tit: '800 X Outfit', scr: 'italic 500 X "Playfair Display"', txt: '500 X Inter', forte: '700 X Outfit', caps: '600 X Inter', fundo: '', tinta: '#fff', destaque: '#fff', suave: 'rgba(255,255,255,.75)', claro: false, canto: 34, modelo: m };
     if (m === 'delicado') return Object.assign(base, { tit: '400 X "DM Serif Display"', scr: 'italic 400 X "DM Serif Display"', txt: '400 X "Nunito Sans"', forte: '700 X "Nunito Sans"', caps: '700 X "Nunito Sans"', fundo: '#fbf5f3', fundo2: '#f6e9e6', tinta: '#3b2a2e', destaque: c[2] || '#c46b7d', suave: 'rgba(59,42,46,.62)', claro: true, canto: 40 });
     if (m === 'luxo') return Object.assign(base, { tit: '500 X "Bodoni Moda"', scr: '400 X "Pinyon Script"', txt: '400 X Jost', forte: '600 X Jost', caps: '500 X Jost', fundo: c[2] || '#0e0c0a', fundo2: escurecer(c[2] || '#0e0c0a', .6), tinta: '#f5efe6', destaque: c[3] || '#c9a45c', suave: 'rgba(245,239,230,.7)', claro: false, canto: 6 });
@@ -5340,7 +5348,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const fundo = g.createLinearGradient(0, 0, W, H);
     fundo.addColorStop(0, T.fundo); fundo.addColorStop(1, T.fundo2 || T.fundo);
     g.fillStyle = fundo; g.fillRect(0, 0, W, H);
-    if (T.modelo === 'luxo') { g.strokeStyle = T.destaque; g.lineWidth = 2; g.strokeRect(46, 46, W - 92, H - 92); g.globalAlpha = .5; g.strokeRect(60, 60, W - 120, H - 120); g.globalAlpha = 1; }
+    if (T.azul) { LumiAzul.fundo(g, W, H, 1); LumiAzul.quadro(g, W, H, '#ffffff'); LumiAzul.borboleta(g, W / 2, H > 1500 ? 92 : 66, H > 1500 ? 112 : 66, '#ffffff'); }
+    else if (T.modelo === 'luxo') { g.strokeStyle = T.destaque; g.lineWidth = 2; g.strokeRect(46, 46, W - 92, H - 92); g.globalAlpha = .5; g.strokeRect(60, 60, W - 120, H - 120); g.globalAlpha = 1; }
     else if (T.modelo === 'requinte') { g.strokeStyle = T.destaque; g.lineWidth = 2.5; caixa(44, 44, W - 88, H - 88, 26, null, T.destaque, 2.5); }
     else if (T.modelo === 'editorial') { g.fillStyle = T.tinta; g.fillRect(60, 120, W - 120, 3); g.fillRect(60, H - 150, W - 120, 3); }
     else if (T.modelo === 'aurora') {
@@ -5355,9 +5364,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const insta = String((ME.config || {}).instagram || '').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, '');
     const link = String(ME.link_agendamento || '').replace(/^https?:\/\//, '');
     const y = story ? H - 300 : H - 200;
-    const corBt = T.modelo === 'moderno' ? T.destaque : T.claro ? T.destaque : T.modelo === 'luxo' ? T.destaque : T.tinta;
+    const corBt = T.azul ? '#056672' : T.modelo === 'moderno' ? T.destaque : T.claro ? T.destaque : T.modelo === 'luxo' ? T.destaque : T.tinta;
     const corTx = luz(corBt) > .5 ? '#1d1b22' : '#ffffff';
-    caixa(150, y, W - 300, story ? 112 : 96, T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' ? 4 : 56, corBt);
+    caixa(150, y, W - 300, story ? 112 : 96, T.modelo === 'editorial' ? 0 : T.modelo === 'luxo' ? 4 : 56, corBt, T.azul ? '#ffffff' : null, 3.5);
     txt('Agende pelo link na bio', W / 2, y + (story ? 72 : 62), F('forte', story ? 44 : 38), corTx);
     txt(caber(insta ? '@' + insta : link, F('txt', 30), 880), W / 2, y + (story ? 180 : 150), F('txt', 30), T.suave);
   }
@@ -5379,8 +5388,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     txt(caber(T.modelo === 'luxo' || T.modelo === 'editorial' ? nome.toUpperCase() : nome, F('caps', 36), 860), W / 2, y, F('caps', 36), T.claro ? T.tinta : T.tinta);
     y += story ? 170 : 120;
     const titulo = (l1, l2) => {
-      txt(l1, W / 2, y, ajustar(l1, 'tit', Math.round(112 * k), 900), T.tinta); y += Math.round(118 * k);
-      if (l2) { txt(l2, W / 2, y, ajustar(l2, 'scr', Math.round((T.modelo === 'luxo' || T.modelo === 'requinte' ? 120 : 96) * k), 900), T.modelo === 'aurora' ? T.destaque : T.claro ? T.destaque : T.destaque); y += Math.round(70 * k); }
+      txt(l1, W / 2, y, ajustar(l1, 'tit', Math.round(112 * k), T.azul ? 760 : 900), T.tinta); y += Math.round(118 * k);
+      if (l2) { txt(l2, W / 2, y, ajustar(l2, 'scr', Math.round((T.azul || T.modelo === 'luxo' || T.modelo === 'requinte' ? 120 : 96) * k), 900), T.modelo === 'aurora' ? T.destaque : T.claro ? T.destaque : T.destaque); y += Math.round(70 * k); }
     };
     {
       const dd = d.livres.find(x => x.data === d.dia) || d.livres[0];
@@ -5521,7 +5530,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** Desenha as miniaturas uma de cada vez, para a tela não travar em celular simples. */
   async function mdMiniaturas() {
     const vez = ++MD.fila, st = mdEstilo(), base = [NICHO(), st.modelo].concat(st.paleta).join('|');
-    try { await LumiArtes.fontes(st.modelo); } catch (e) { /* usa a letra padrão */ }
+    try { await LumiArtes.fontes(st.modelo, st.paleta); } catch (e) { /* usa a letra padrão */ }
     for (const b of [...$('mkMidias').querySelectorAll('.mk-arte')]) {
       if (vez !== MD.fila || !b.isConnected) return;
       const id = b.dataset.mk, k = id + '|' + base; if (id === 'ad') continue;
@@ -5557,7 +5566,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     MD.oferta = dados.oferta || null; if (dados.sis) { Object.assign(MD.sis, dados.sis); MD.ed = Object.assign({}, dados.ed); }
     if (MD_GUARDA.indexOf(id) >= 0) { try { MD.ed = JSON.parse(localStorage.getItem(mdChave(id)) || '{}') || {}; } catch (e) { MD.ed = {}; } }
     abrirSheet('<h3>' + esc(m.nome) + '</h3><div class="empty" style="margin-top:12px">Preparando a arte...</div>');
-    try { await Promise.all([LumiArtes.fontes(mdEstilo().modelo).catch(() => {}), mdBuscar(id, dados)]); }
+    try { await Promise.all([LumiArtes.fontes(mdEstilo().modelo, mdEstilo().paleta).catch(() => {}), mdBuscar(id, dados)]); }
     catch (e) { if (MD.id === id && e.tipo !== 'sessao') abrirSheet('<h3>' + esc(m.nome) + '</h3><p class="hint">' + esc(e.message || 'Sem conexão.') + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
     if (MD.id !== id) return;
     MD.fts = dados.fts || mdFotosPadrao(m);
@@ -5678,7 +5687,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
 
   // Só no computador de testes (localhost): deixa gerar as artes direto, para conferir os modelos
-  if (location.hostname === 'localhost') window.__lumiArte = async (t, d, f, op) => { if (t !== 'livres') { const st = Object.assign(mdEstilo(), op); await LumiArtes.fontes(st.modelo); return LumiArtes.pintar(t, { modelo: st.modelo, paleta: st.paleta, formato: f, studio: mdStudio(t), dados: d, pagina: st.pagina || 0, fotos: (await Promise.all((st.fotos || []).map(mdFoto))).filter(Boolean) }).toDataURL('image/jpeg', .9); } await carregarFontesArte(); return pintarArte(t, d, f).toDataURL('image/jpeg', .9); };
+  if (location.hostname === 'localhost') window.__lumiArte = async (t, d, f, op) => { if (t !== 'livres') { const st = Object.assign(mdEstilo(), op); await LumiArtes.fontes(st.modelo, st.paleta); return LumiArtes.pintar(t, { modelo: st.modelo, paleta: st.paleta, formato: f, studio: mdStudio(t), dados: d, pagina: st.pagina || 0, fotos: (await Promise.all((st.fotos || []).map(mdFoto))).filter(Boolean) }).toDataURL('image/jpeg', .9); } await carregarFontesArte(); return pintarArte(t, d, f).toDataURL('image/jpeg', .9); };
   function g0(A, x, y, r) { const g = A.g; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = A.T.destaque; g.fill(); }
 
   /** Moldura do antes e depois no estilo do site (planos pagos): "Antes & Depois" e "Resultados reais". */
@@ -5688,11 +5697,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const a = AD.a || {}, [ia, idp] = AD.imgs, [rotA, rotD] = a.rot || ['ANTES', 'DEPOIS'];
     const nome = ME.estabelecimento.nome_studio;
     let y = story ? 150 : 100;
-    txt(caber(T.modelo === 'luxo' || T.modelo === 'editorial' ? nome.toUpperCase() : nome, F('caps', 32), 860), W / 2, y, F('caps', 32), T.suave);
-    y += story ? 140 : 100;
-    txt('Antes & Depois', W / 2, y, ajustar('Antes & Depois', 'tit', story ? 112 : 88, 920), T.tinta);
+    txt(caber(T.modelo === 'luxo' || T.modelo === 'editorial' ? nome.toUpperCase() : nome, F('caps', 32), 860), W / 2, T.azul ? y + (story ? 34 : 24) : y, F('caps', 32), T.suave);
+    y += story ? T.azul ? 150 : 140 : T.azul ? 106 : 100;
+    txt('Antes & Depois', W / 2, y, ajustar('Antes & Depois', 'tit', story ? 112 : 88, T.azul ? 720 : 920), T.tinta);
     y += story ? 96 : 72;
-    txt('Resultados reais', W / 2, y, ajustar('Resultados reais', 'scr', story ? (T.modelo === 'luxo' || T.modelo === 'requinte' ? 100 : 76) : 64, 900), T.destaque);
+    txt('Resultados reais', W / 2, y, ajustar('Resultados reais', 'scr', story ? (T.azul || T.modelo === 'luxo' || T.modelo === 'requinte' ? 100 : 76) : T.azul ? 78 : 64, 900), T.destaque);
     const topo = y + (story ? 60 : 40), rod = story ? 400 : 170, m = 56, gap = 26;
     const alto = H - topo - rod;
     const raio = Math.max(0, T.canto);

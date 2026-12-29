@@ -802,7 +802,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   let IMAGEM = null;   // { tk, blob }: já deixa pronta, porque o iPhone só abre a janela de salvar logo depois do toque
   function prepararImagem(tk) {
     IMAGEM = null;
-    carregarScript('salvar.js?v=61').catch(() => { /* sem ele, salva do jeito simples */ });
+    carregarScript('salvar.js?v=62').catch(() => { /* sem ele, salva do jeito simples */ });
     setTimeout(async () => { try { const b = await imagemDoTicket(tk); if (st.ticket === tk) IMAGEM = { tk: tk, blob: b }; } catch (e) { /* tenta de novo no toque */ } }, 400);
   }
   async function salvarTicket(bt) {
@@ -1496,7 +1496,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function carregarQr() {
     if (window.qrcode) return Promise.resolve();
     return qrPromessa || (qrPromessa = new Promise((ok, falha) => {
-      const sc = document.createElement('script'); sc.src = (TEMA.raiz || './') + 'modelos/qrcode.js?v=61';
+      const sc = document.createElement('script'); sc.src = (TEMA.raiz || './') + 'modelos/qrcode.js?v=62';
       sc.onload = ok; sc.onerror = () => { qrPromessa = null; falha(new Error('qr')); }; document.head.appendChild(sc);
     }));
   }

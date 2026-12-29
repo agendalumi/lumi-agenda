@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="Agendar">
 <link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../modelos/reserva.css?v=61">
+<link rel="stylesheet" href="../modelos/reserva.css?v=62">
 <style>
 /* Modelo Delicado: blush, cartões brancos, destaque rosé, arco com a foto da profissional */
 :root{color-scheme:light;--bg:#fbefea;--card:#fffaf8;--ink:#3b2a2d;--mute:#8a7175;--line:#efd6cf;--off:#f7e3dd;--brand:#c46b7d;--deep:#a8566a;--t1:#f6d5cd;--t2:#eab6ab;--onbrand:#ffffff;--green:#1d8858;--gbg:#e2f3e9;--ongreen:#ffffff;--fd:'DM Serif Display',Georgia,serif;--hw:400;--r:26px;--rs:16px;--rp:99px}
@@ -124,8 +124,9 @@ footer{padding:28px 0 40px;text-align:center;background:var(--card)}
 <div class="links" id="stLinks"></div></div>
 <div><h3 class="h3">Horários</h3><table class="hrs"><tbody id="hrs"></tbody></table></div></div></section>
 <footer><div class="in"><p class="lumi"><span id="stRodape"></span>Site feito com <b>Lumi Agenda</b></p></div></footer>
-<script src="../modelos/lumi-site.js?v=61"></script>
-<script src="../modelos/nichos.js?v=61"></script>
+<script src="../modelos/tema-azul.js?v=62"></script>
+<script src="../modelos/lumi-site.js?v=62"></script>
+<script src="../modelos/nichos.js?v=62"></script>
 <script>
 // Cores do modelo Delicado (a dona escolhe no painel). Ordem: fundo, apoio, linha, destaque, destaque escuro, arco claro, arco escuro.
 (function () {
@@ -137,7 +138,7 @@ footer{padding:28px 0 40px;text-align:center;background:var(--card)}
     salvia: ['Sálvia', '#eff3ee', '#e1eadf', '#d2dfcf', '#6c8c67', '#53704c', '#dbe7d7', '#bfd3ba'],
     'azul-bebe': ['Azul bebê', '#eef4fa', '#dfeaf5', '#d0e0ef', '#5b86b8', '#436c9c', '#d9e7f5', '#b9d1ea'],
     champanhe: ['Champanhe', '#f8f3ea', '#efe6d6', '#e6dac4', '#a9854f', '#8a6a3a', '#efe3cc', '#dfcaa4'],
-    petroleo: ['Azul-petróleo', '#eef7f8', '#dceef1', '#c8e2e7', '#1b7f92', '#0f5c6b', '#d3ebef', '#a5d3db']
+    petroleo: ['Azul-petróleo', '#eef8f8', '#dcf0f0', '#c3e2e3', '#077d89', '#05606b', '#cdeaeb', '#93cfd2']
   };
   var PALETAS = {};
   Object.keys(C).forEach(function (k) { var v = {}; K.forEach(function (n, i) { v[n] = C[k][i + 1]; }); PALETAS[k] = { nome: C[k][0], v: v, tema: C[k][1] }; });
@@ -193,7 +194,7 @@ footer{padding:28px 0 40px;text-align:center;background:var(--card)}
   };
 })();
 </script>
-<script src="../calculo.js?v=61"></script>
-<script src="../agenda.js?v=61"></script>
+<script src="../calculo.js?v=62"></script>
+<script src="../agenda.js?v=62"></script>
 </body>
 </html>
