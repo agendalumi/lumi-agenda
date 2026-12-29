@@ -2345,7 +2345,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       (sinal ? '<p class="hint" style="margin:8px 0 0">Inclui o sinal de ' + brl(sinal) + ' já pago. Cobrar agora: <b>' + brl(num(a.valor_final) - sinal) + '</b>.</p>' : '') +
       (jaPago ? '<p class="hint" style="margin:8px 0 0">Sessão de combo já pago: deixe 0,00, a não ser que ela tenha feito algo a mais.</p>' : libera ? '<p class="hint" style="margin:8px 0 0">Inclui o combo ' + esc(libera.combo) + '. Ao finalizar, as outras sessões ficam liberadas para ela.</p>' : '') +
       (pode('financas_mais') ? '<div class="mini-h">Como ela pagou?</div><div class="chips" id="finForma">' + FORMAS.map((f, i) => '<button type="button" class="opt' + (i ? '' : ' on') + '" data-forma="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' : '') +
-      (perguntaSite ? '<label class="fin-site"><input type="checkbox" id="finSite"><span><b>' + esc(primeiroNome(a.cliente_nome)) + ' autorizou mostrar no site</b><small>O antes e depois entra no seu site assim que você finalizar. Marque só se ela deixou.</small></span></label>' : '') +
+      (perguntaSite ? '<label class="fin-site"><input type="checkbox" id="finSite"><span><b>' + esc(primeiroNome(a.cliente_nome)) + ' autorizou mostrar no site</b><small>O antes e depois entra no seu site' + (NICHO() === 'depilacao' ? ', sem o nome,' : '') + ' assim que você finalizar. Marque só se ela deixou.</small></span></label>' : '') +
       '<p class="err" id="finErro" style="margin-top:8px"></p><div class="acts"><button class="go" data-ok>Finalizar</button><button class="lnk" data-fechar>Voltar</button></div>');
     $('sheetIn').querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { $('sheetIn').querySelectorAll('[data-forma]').forEach(x => x.classList.toggle('on', x === b)); });
     $('sheetIn').querySelector('[data-ok]').onclick = async () => {
@@ -5489,7 +5489,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       mdAval(0);
     }
   }
-  const mdAval = i => { const v = MD.avals[i]; MD.aval = i; Object.assign(MD.sis, { texto: String(v.comentario).trim(), nome: primeiroNome(v.cliente_nome), servico: v.servico_nome, nota: Math.round(num(v.media)) }); };
+  const mdAval = i => { const v = MD.avals[i]; MD.aval = i; Object.assign(MD.sis, { texto: String(v.comentario).trim(), nome: NICHO() === 'depilacao' ? 'Cliente' : primeiroNome(v.cliente_nome), servico: v.servico_nome, nota: Math.round(num(v.media)) }); };
   const mdQuando = d => d === hoje() ? 'Hoje' : d === somaDias(hoje(), 1) ? 'Amanhã' : quandoArte(d) + ', ' + fmtDM(d);
 
   /** Fotos que ela já tem no sistema: a dela, os trabalhos do site e as dos serviços. */

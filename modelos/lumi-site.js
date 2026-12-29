@@ -164,6 +164,7 @@ window.LumiSite = (function () {
    */
   function vitrine(d, op) {
     const lista = (d && d.vitrine) || [];
+    const semNome = !!(d && d.estudio && d.estudio.nicho === 'depilacao');   // v4.1.1: na depilação o nome da cliente não aparece
     const velha = $('vitrine'); if (velha) velha.remove();
     clearInterval(vitrineTimer);
     if (!lista.length) return;
@@ -175,7 +176,7 @@ window.LumiSite = (function () {
         + (fotos.length ? '<div class="vt-fotos' + (fotos.length === 1 ? ' um' : '') + '">' + fotos.map(f => '<figure>' + img(v[f[0]], f[1] + ' · ' + (v.servico || '')) + '<figcaption>' + f[1] + '</figcaption></figure>').join('') + '</div>' : '')
         + '<div class="vt-txt">' + (v.media ? estrelas(v.media) : '')   // sem nota = a cliente ainda não avaliou
         + (v.comentario ? '<q>' + esc(v.comentario) + '</q>' : '')
-        + '<small><b>' + esc(v.nome || 'Cliente') + '</b>' + (v.servico ? ' · ' + esc(v.servico) : '') + '</small></div></article>';
+        + '<small><b>' + esc(!semNome && v.nome || 'Cliente') + '</b>' + (v.servico ? ' · ' + esc(v.servico) : '') + '</small></div></article>';
     }).join('');
     const sec = document.createElement('section');
     sec.id = 'vitrine'; sec.className = op && op.classe || 'sec';

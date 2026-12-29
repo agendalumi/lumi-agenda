@@ -109,7 +109,7 @@ window.LumiNichos = (function () {
           vale: { titulo: 'Presenteie com cuidado de verdade', valor: 'Perna inteira' },
           foto: { servico: 'Perna inteira', frase: 'pele lisinha de hoje' },
           mosaico: { titulo: 'Pele lisa, sem drama', sub: 'trabalhos do mês' },
-          depoimento: { texto: 'Atendimento super cuidadoso, quase não senti. Minha pele ficou lisinha por semanas!', servico: 'Virilha completa' },
+          depoimento: { texto: 'Atendimento super cuidadoso, quase não senti. Minha pele ficou lisinha por semanas!', nome: 'Cliente', servico: 'Virilha completa' },
           cuidados: { titulo: 'Para a pele ficar lisinha', itens: 'Não tome sol na região por 48 horas.\nBanho morno, sem bucha, no primeiro dia.\nHidrate com um creme sem perfume.\nUse roupas leves e soltas nas primeiras 24 horas.\nEsfolie de leve depois de 3 dias, para evitar pelo encravado.' },
           preparo: { itens: 'Venha sem creme, óleo ou desodorante.\nPara a cera, deixe o pelo crescer uns 15 dias.\nEvite sol forte na véspera.\nVista uma roupa confortável.' },
           mito: { frase: 'Lâmina faz o pelo engrossar', tipo: 'Mito', resposta: 'A lâmina corta o pelo no meio, e a ponta reta parece mais grossa. A raiz continua igual. Com a cera, o pelo sai inteiro e nasce com a ponta fina.' },

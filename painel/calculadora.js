@@ -17,7 +17,7 @@
  * vão para a planilha (aba "Calculadora", pelo arquivo Calculadora.gs).
  *
  * No index.html do painel, esta linha vem logo DEPOIS da do painel.js:
- *   <script src="calculadora.js?v=62"></script>
+ *   <script src="calculadora.js?v=63"></script>
  */
 (function () {
   'use strict';
