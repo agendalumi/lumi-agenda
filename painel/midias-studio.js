@@ -266,7 +266,7 @@ window.LumiMidias = (function () {
       const antes = g.assina || codigo(JSON.stringify([of.base, {}, fotoPadrao(of.tipo, o)]));   // sem nada guardado, ela nunca mudou a arte
       if (o.arte_url && o.arte_chave === of.base && antes === assina) return;
       const r = LumiArtes.montar(of.tipo, { sistema: x.sis, edicao: x.ed, cfg: L().mdCfg() }); if (r.faltam.length) return;
-      const st = L().mdEstilo(); await LumiArtes.fontes(st.modelo).catch(() => {});
+      const st = L().mdEstilo(); await LumiArtes.fontes(st.modelo, st.paleta).catch(() => {});
       const fotos = (await Promise.all(x.fts.map(L().mdFoto))).filter(Boolean);
       const cv = LumiArtes.pintar(of.tipo, { modelo: st.modelo, paleta: st.paleta, formato: 'feed', studio: L().mdStudio(of.tipo), dados: r.dados, completo: true, fotos: fotos });
       const m = document.createElement('canvas'); m.width = 900; m.height = 1125; const c = m.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, 900, 1125);

@@ -166,16 +166,17 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     desenharPerguntas();
     // Fotos e autorização só para studios com site próprio (plano Completo)
     if (r.tem_site) {
+      const comNome = (r.studio || {}).nicho === 'depilacao' ? 'sem mostrar meu nome' : 'com meu primeiro nome';   // v4.1.1
       const f = r.fotos || {};
       const html = ['antes', 'depois'].filter(k => f[k]).map(k => '<figure><img src="' + f[k] + '" alt="Foto ' + k + '"><figcaption>' + (k === 'antes' ? 'Antes' : 'Depois') + '</figcaption></figure>').join('');
       $('fotos').innerHTML = html; $('fotos').hidden = !html;
       $('autorizaTxt').textContent = html
-        ? 'Autorizo o studio a mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome.'
-        : 'Autorizo o studio a mostrar meu comentário no site, com meu primeiro nome.';
+        ? 'Autorizo o studio a mostrar meu comentário e as fotos de antes e depois no site, ' + comNome + '.'
+        : 'Autorizo o studio a mostrar meu comentário no site, ' + comNome + '.';
       // v4 mídias: ela já autorizou no studio, ao finalizar. Aqui confirma ou muda de ideia.
       if (r.ja_autorizou && html) {
         $('autoriza').checked = true;
-        $('autorizaTxt').textContent = 'Já combinei com o studio: pode mostrar meu comentário e as fotos de antes e depois no site, com meu primeiro nome. (Mudou de ideia? É só desmarcar.)';
+        $('autorizaTxt').textContent = 'Já combinei com o studio: pode mostrar meu comentário e as fotos de antes e depois no site, ' + comNome + '. (Mudou de ideia? É só desmarcar.)';
       }
       $('publicarBox').hidden = false;
     }
