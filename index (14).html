@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<script>/* v3.6: esta página não abre dentro do site de outra pessoa (evita toque enganado) */if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.self.location.href;}catch(e){}}</script>
+<title>Master · Lumi Agenda</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icones/master-192.png?v=2">
+<link rel="apple-touch-icon" href="../icones/master-apple.png?v=2">
+<meta name="theme-color" content="#1d1b22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lumi Master">
+<link rel="preconnect" href="https://script.google.com" crossorigin><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =================================================================
+   Lumi Agenda · Painel master (só para o Lucas) · visual profissional
+   ================================================================= */
+/* Celulares antigos (sem light-dark) usam as cores claras */
+:root{color-scheme:light;
+--bg:#f4f2ee;--card:#ffffff;--ink:#17151c;--mute:#6b6772;
+--line:#e8e4dd;--soft:#f7f5f2;--off:#f0ede8;
+--green:#0f7a4b;--gbg:#e3f3ea;--gold:#d9a53a;--gbr:#fbf1da;
+--red:#c4362b;--rbg:#fbe8e5;--yel:#8a6100;--ybg:#fdf3d8;
+--brand:#17151c;--onbrand:#ffffff;--night:#17151c;--onnight:#f6f2ea;
+--sh:0 1px 2px #17151c0d,0 8px 28px #17151c0f;--r:20px}
+@supports (color:light-dark(#fff,#000)){
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ee,#0f0e12);--card:light-dark(#ffffff,#19181d);--ink:light-dark(#17151c,#f3f0ea);--mute:light-dark(#6b6772,#a29eaa);
+--line:light-dark(#e8e4dd,#2a2830);--soft:light-dark(#f7f5f2,#141317);--off:light-dark(#f0ede8,#222127);
+--green:light-dark(#0f7a4b,#43d394);--gbg:light-dark(#e3f3ea,#11291c);--gold:light-dark(#d9a53a,#f1c75e);--gbr:light-dark(#fbf1da,#2e2614);
+--red:light-dark(#c4362b,#ff8a7d);--rbg:light-dark(#fbe8e5,#341a17);--yel:light-dark(#8a6100,#f1c75e);--ybg:light-dark(#fdf3d8,#332b14);
+--brand:light-dark(#17151c,#f3f0ea);--onbrand:light-dark(#ffffff,#141217);--night:#17151c;--onnight:#f6f2ea;
+--sh:0 1px 2px light-dark(#17151c0d,#0006),0 8px 28px light-dark(#17151c0f,#0005);--r:20px}
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:40px;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.15;letter-spacing:-.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.i{width:20px;height:20px;flex:none}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.box{max-width:1120px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topo (celular) */
+.top{position:sticky;top:0;z-index:15;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:12px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.top .row{display:flex;gap:10px;align-items:center}
+.mono{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--night);color:var(--gold);font:800 18px Outfit,sans-serif}
+.top h1{font-size:19px}
+.top p{margin:1px 0 0;color:var(--mute);font-size:13px}
+.top .grow{flex:1}
+.ico{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;color:var(--ink)}
+.marca{display:flex;align-items:center;gap:8px;font:700 18px Outfit,sans-serif}
+.mono:empty,.side .sstudio .mono:empty{background:url(../icones/master-192.png?v=2) center/cover;border-radius:22%;box-shadow:0 0 0 1px #3b2a2d1f}
+.marca i{flex:none;width:28px;height:28px;background:url(../icones/master-192.png?v=2) center/cover;border-radius:22%;box-shadow:0 0 0 1px #3b2a2d1f}
+.marca small{font:600 11px Inter,sans-serif;color:var(--night);background:var(--gold);border-radius:6px;padding:2px 6px}
+
+/* Barra lateral (computador) */
+.side{display:none}
+@media(min-width:960px){
+  body.logado{padding-left:264px}
+  body.logado .top{display:none}
+  body.logado .side{display:flex;flex-direction:column;gap:18px;position:fixed;left:0;top:0;bottom:0;width:264px;padding:24px 16px;background:var(--night);color:var(--onnight);z-index:20}
+  .side .marca{padding:0 10px}
+  .side nav{display:grid;gap:4px}
+  .side nav button,.side .sfoot button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border-radius:14px;border:0;background:none;color:#c9c4cf;font-size:15px;text-align:left}
+  .side nav button:hover,.side .sfoot button:hover{background:#ffffff0f}
+  .side nav button.on{background:var(--onnight);color:var(--night);font-weight:600}
+  .side .resumo{padding:14px;border-radius:16px;background:#ffffff0d;font-size:13px;color:#a9a4b1}
+  .side .resumo b{display:block;font:700 22px Outfit,sans-serif;color:var(--onnight)}
+  .side .sfoot{margin-top:auto;display:grid;gap:4px}
+  main.band{padding-top:28px}
+  .toast{bottom:28px}
+}
+
+/* Cartões, botões e campos */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3vw,28px);box-shadow:var(--sh)}
+.hint{color:var(--mute);margin:6px 0 16px;font-size:15px}
+.go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 22px;border-radius:14px;border:0;background:var(--brand);color:var(--onbrand);font-weight:600;text-decoration:none}
+.go:disabled{opacity:.35;cursor:default}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;font-weight:600;font-size:14.5px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card)}
+.btn .i{width:17px;height:17px}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.pix{background:var(--green);border-color:var(--green);color:#fff}
+.btn.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 6px}
+.f{display:grid;gap:14px}
+.f label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.g2{grid-template-columns:1fr}}
+.inp,textarea.inp{width:100%;height:50px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--soft);font-size:16px}
+textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resize:vertical}
+.inp:focus{border-color:var(--brand);background:var(--card);outline:none}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:0}
+.empty{padding:22px 18px;border-radius:16px;background:var(--soft);border:1px dashed var(--line);color:var(--mute);text-align:center;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;z-index:60;max-width:90vw;box-shadow:0 10px 30px #0004}
+.carregando{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:50;font-weight:600}
+.carregando span{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 20px;box-shadow:var(--sh);display:flex;gap:10px;align-items:center}
+.carregando span::before{content:'';width:16px;height:16px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+
+/* Botões de escolha */
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;padding:8px 14px}
+.opt small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.opt.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.opt.on small{color:var(--onbrand);opacity:.8}
+.cores{display:flex;gap:10px;flex-wrap:wrap}
+.cor{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line)}
+.cor.on{box-shadow:0 0 0 3px var(--ink)}
+.campo{display:grid;gap:8px}
+.campo > span{font-size:14px;font-weight:500}
+
+/* Entrar */
+.auth{max-width:420px;margin:6vh auto 40px}
+.auth h2{font-size:28px}
+.auth .marca{margin-bottom:22px}
+
+/* Cabeçalho da página (computador) */
+.ptit{display:none}
+@media(min-width:960px){.ptit{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}.ptit h2{font-size:30px}.ptit p{margin:4px 0 0;color:var(--mute)}.ptit .go{width:auto}}
+
+/* Números do topo */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi{padding:12px}.kpi b{font-size:clamp(17px,4.6vw,22px)}.kpi:first-child{grid-column:1/-1;padding:16px 18px}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;box-shadow:var(--sh)}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi b{display:block;font:700 clamp(22px,3vw,28px)/1.2 Outfit,sans-serif;letter-spacing:-.02em;margin:2px 0}
+.kpi small{display:block;color:var(--mute);font-size:12.5px}
+.kpi:first-child{background:radial-gradient(120% 160% at 100% 0%,color-mix(in srgb,var(--gold) 30%,var(--night)) 0%,var(--night) 60%);color:var(--onnight);border:0}
+.kpi:first-child span,.kpi:first-child small{color:#cfc9d6}
+.kpi:first-child b{font-size:clamp(28px,4vw,34px)}
+@media(max-width:360px){.kpis{grid-template-columns:1fr 1fr}}
+
+/* Alertas */
+.alertas{display:grid;gap:8px;margin-bottom:16px}
+.alerta{display:flex;gap:12px;align-items:center;border-radius:16px;padding:12px 14px;font-size:14.5px;border:1px solid transparent}
+.alerta.y{background:var(--ybg);border-color:color-mix(in srgb,var(--gold) 30%,transparent)}
+.alerta.r{background:var(--rbg);border-color:color-mix(in srgb,var(--red) 25%,transparent)}
+.alerta .grow{flex:1}
+.alerta b{display:block}
+
+/* Barra de filtros */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.chip{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600;font-size:14px}
+.chip.on{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.busca{flex:1;min-width:180px;background:var(--card)}
+#btnNovo{margin-bottom:16px}
+@media(min-width:960px){#btnNovo{display:none}}
+
+/* Lista de studios */
+.studios{display:grid;gap:12px}
+@media(min-width:1180px){.studios{grid-template-columns:1fr 1fr}}
+.st{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;box-shadow:var(--sh);display:flex;flex-direction:column}
+.st .cab{display:flex;gap:12px;align-items:flex-start}
+.st .av{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--off);font:700 16px Outfit,sans-serif}
+.st .cab .grow{flex:1}
+.st h3{font-size:18px}
+.st .sub{color:var(--mute);font-size:14px}
+.st .info{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px}
+.st .info span{color:var(--mute)}
+.st .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.g{background:var(--gbg);color:var(--green)}
+.tag.y{background:var(--ybg);color:var(--yel)}
+.tag.r{background:var(--rbg);color:var(--red)}
+.tag.n{background:var(--off);color:var(--mute)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+.modo{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex:none}
+.modo button{border:0;background:none;min-height:42px;padding:0 14px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
+.modo button[aria-pressed=true]{background:var(--brand);color:var(--onbrand)}
+/* Modo lista */
+.studios.lista{display:block;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);overflow:hidden}
+.lin{display:grid;grid-template-columns:40px minmax(0,1.6fr) 140px 100px 100px 296px;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-size:14px}
+.lin:first-child{border-top:0}
+.lin.cab{background:var(--soft);color:var(--mute);font-size:12.5px;font-weight:600;padding-top:10px;padding-bottom:10px}
+.lin .av{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--off);font:700 14px Outfit,sans-serif}
+.lin b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lin small{display:block;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lin .ac{display:flex;gap:6px;justify-content:flex-end}
+.lin .ac .btn{min-height:38px;padding:0 10px;font-size:13.5px}
+@media(max-width:1180px){.lin{grid-template-columns:40px minmax(0,1fr) auto}.lin .c4,.lin .c5{display:none}.lin.cab{display:none}.lin .ac{grid-column:2/-1;justify-content:flex-start}}
+/* Detalhe do studio */
+#telaNovo,#telaCadastrado,#telaStudio,#telaIndicador{max-width:760px}
+/* Indicações */
+#btnIndicM{margin:0 0 16px}#btnVendasM{margin:-6px 0 10px}
+@media(min-width:960px){#btnIndicM,#btnVendasM{display:none}}
+@media (max-width:760px){#indKpis{grid-template-columns:1fr 1fr}#indKpis .kpi:nth-child(4){grid-column:1/-1}}
+.inds{display:grid;gap:12px}
+@media(min-width:1180px){.inds{grid-template-columns:1fr 1fr}}
+.pos{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--off);font:800 16px Outfit,sans-serif}
+.pos.ouro{background:var(--gbr);color:var(--yel)}
+.cupom{display:inline-block;font:700 12.5px/1 Outfit,sans-serif;letter-spacing:.06em;background:var(--off);color:var(--ink);border-radius:8px;padding:5px 8px}
+.cupom.esp{background:var(--gbr);color:var(--yel);border:1px dashed color-mix(in srgb,var(--gold) 60%,transparent)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+@media(max-width:560px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nums div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.nums span{display:block;color:var(--mute);font-size:12.5px}
+.nums b{display:block;font:700 18px/1.2 Outfit,sans-serif}
+.nums .ouro{background:var(--gbr)}
+.mesl{display:grid;gap:6px}
+.mesl .m{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;font-size:14px}
+.mesl .bar{height:10px;border-radius:99px;background:var(--off);overflow:hidden;margin:0}
+.mesl .bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.cupomok{font-size:14px;margin:0;color:var(--green)}
+.promo{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14.5px}
+.promo .grow{flex:1}.promo small{display:block;color:var(--mute);font-size:12.5px}
+.promo .btn{min-height:38px;padding:0 10px;font-size:13.5px}
+#storeCanvas{width:100%;max-width:300px;display:block;margin:12px auto;border-radius:16px;box-shadow:var(--sh)}
+.secao{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.secao h3{font-size:18px;margin-bottom:10px}
+.pags{display:grid;gap:8px}
+.pag{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
+.pag .grow{flex:1}
+.pag small{display:block;color:var(--mute);font-size:13px}
+.copia{display:flex;gap:8px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;word-break:break-all}
+.copia .grow{flex:1}
+.res{display:grid;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:15px}
+.res div{display:flex;justify-content:space-between;gap:10px}
+.res span{color:var(--mute)}
+.res b{text-align:right;word-break:break-all}
+
+/* Janela de confirmação */
+.veu{position:fixed;inset:0;background:#0008;backdrop-filter:blur(2px);display:grid;place-items:end center;z-index:45;padding:16px}
+@media (min-width:600px){.veu{place-items:center}}
+.janela{background:var(--card);border-radius:24px;padding:24px;max-width:460px;width:100%;max-height:90vh;overflow:auto;animation:in .2s ease;box-shadow:0 20px 60px #0005}
+.janela h3{font-size:22px;margin-bottom:6px}
+.janela .acoes{display:flex;gap:10px;margin-top:16px}
+.janela .acoes > *{flex:1}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* v3.4: Página de vendas */
+#vdLista .grow{flex:1}
+.vd-link{display:flex;gap:10px;align-items:center;background:var(--night);color:var(--onnight);border-radius:16px;padding:14px 16px;font:600 15px Inter,sans-serif;word-break:break-all;margin:12px 0}
+.vd-link::before{content:'';flex:none;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.vd-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vd-acts .go,.vd-acts .btn{min-height:50px;font-size:15px;padding:0 10px}
+@media(max-width:560px){.vd-acts{grid-template-columns:1fr 1fr}.vd-acts .go{grid-column:1/-1}.vd-acts .btn{font-size:14px;padding:0 4px;white-space:nowrap}}
+@media(max-width:360px){.vd-acts{grid-template-columns:1fr}}
+.vd-st{display:grid;gap:8px;margin-top:16px}
+.vd-st div{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45}
+.vd-st i{flex:none;font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--gbg);color:var(--green);margin-top:1px}
+.vd-st .nao i{background:var(--ybg);color:var(--yel)}
+.vd-teste{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.vd-teste p{margin:4px 0 12px;font-size:14.5px;line-height:1.5;color:var(--mute)}
+.vd-teste .btn{min-height:48px;padding:0 18px}
+
+/* v3.3: aba Cupons */
+.cup-fixo{position:relative}
+.cup-meu.off{opacity:.6}
+.cup-lista{display:grid;gap:8px}
+.cup-sep{font:600 12.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:10px 4px 0}
+.cup-st{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--sh)}
+.cup-st.fix{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.cup-st .grow{min-width:200px}
+.cup-st b{display:block}
+.cup-st small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
+.cup-st small.cup-regra{font-size:12.5px}
+.cup-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cup-acts .btn{min-height:42px;padding:0 12px}
+.cup-acts .btn.on{background:var(--gbr);border-color:color-mix(in srgb,var(--gold) 60%,transparent);color:var(--yel)}
+.sw{display:inline-flex;align-items:center;cursor:pointer;flex:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.sw input:checked + i{background:var(--green)}
+.sw input:checked + i::after{transform:translateX(18px)}
+.sw input:focus-visible + i{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<aside class="side" aria-label="Menu">
+  <div class="marca"><i></i>Lumi Agenda <small>MASTER</small></div>
+  <nav>
+    <button type="button" class="on" id="sStudios"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 20c.6-3.3 3-5.3 6-5.3s5.4 2 6 5.3"/><path d="M16 5.6a3.2 3.2 0 0 1 0 6M18 14.9c1.6.7 2.7 2.4 3 5.1"/></svg>Studios</button>
+    <button type="button" id="sIndic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8"/><path d="M2.5 7.5h19V12h-19z"/><path d="M12 20V7.5"/><path d="M12 7.5H8.2a2.3 2.3 0 1 1 0-4.6C11 2.9 12 7.5 12 7.5zM12 7.5h3.8a2.3 2.3 0 1 0 0-4.6C13 2.9 12 7.5 12 7.5z"/></svg>Indicações</button>
+    <button type="button" id="sCupons"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.4"/></svg>Cupons</button>
+    <button type="button" id="sVendas"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-8.5"/><path d="M3 9.5 4.8 4h14.4L21 9.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M9.5 20.5v-5h5v5"/></svg>Página de vendas</button>
+    <button type="button" id="sNovo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cadastrar studio</button>
+  </nav>
+  <div class="sfoot">
+    <button type="button" id="sAtualizar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>Atualizar</button>
+    <button type="button" id="sSair"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>Sair</button>
+  </div>
+</aside>
+
+<header class="band top">
+  <div class="box row">
+    <div class="mono" aria-hidden="true"></div>
+    <div class="grow">
+      <h1>Lumi Master</h1>
+      <p id="subtitulo">Seus studios, pagamentos e bloqueios</p>
+    </div>
+    <button class="ico" id="btnAtualizar" type="button" title="Atualizar" aria-label="Atualizar" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="btn" id="btnSair" type="button" hidden>Sair</button>
+  </div>
+</header>
+
+<main class="band">
+  <div class="box">
+
+    <!-- 1. Entrar -->
+    <section id="telaEntrar" class="auth" hidden>
+      <div class="panel">
+        <div class="marca"><i></i>Lumi Agenda <small>MASTER</small></div>
+        <h2>Entrar como master</h2>
+        <p class="hint">Use a senha master que você definiu na planilha (menu Lumi Agenda &gt; Definir senha master).</p>
+        <form id="formEntrar" class="f">
+          <label>Senha master<input class="inp" id="senhaMaster" type="password" autocomplete="current-password" required></label>
+          <p class="err" id="errEntrar"></p>
+          <button class="go" type="submit">Entrar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2. Início: números, alertas e lista -->
+    <section id="telaInicio" hidden>
+      <div class="ptit"><div><h2>Studios</h2><p id="ptSub">Pagamentos, bloqueios e acessos</p></div><button class="go" type="button" id="ptNovo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cadastrar studio</button></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="alertas" id="alertas"></div>
+      <button class="go" id="btnNovo" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cadastrar studio</button>
+      <button class="btn" id="btnVendasM" type="button" style="width:100%"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-8.5"/><path d="M3 9.5 4.8 4h14.4L21 9.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M9.5 20.5v-5h5v5"/></svg>Página de vendas</button>
+      <button class="btn" id="btnIndicM" type="button" style="width:100%"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v8H4v-8"/><path d="M2.5 7.5h19V12h-19z"/><path d="M12 20V7.5"/><path d="M12 7.5H8.2a2.3 2.3 0 1 1 0-4.6C11 2.9 12 7.5 12 7.5zM12 7.5h3.8a2.3 2.3 0 1 0 0-4.6C13 2.9 12 7.5 12 7.5z"/></svg>Indicações</button>
+      <button class="btn" id="btnCuponsM" type="button" style="width:100%"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-5.9 5.9a2 2 0 0 1-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.4"/></svg>Cupons</button>
+      <div class="bar" id="filtros"></div>
+      <div class="bar"><input class="inp busca" id="busca" type="search" placeholder="Buscar por studio, pessoa ou telefone"><div class="modo" id="modoVer" role="group" aria-label="Ver como"><button type="button" data-modo="blocos" aria-pressed="true">Blocos</button><button type="button" data-modo="lista" aria-pressed="false">Lista</button></div></div>
+      <div class="studios" id="listaStudios"></div>
+    </section>
+
+    <!-- 3. Cadastrar studio -->
+    <section id="telaNovo" hidden>
+      <div class="panel">
+        <button class="lnk" type="button" data-voltar>← Voltar</button>
+        <h2 style="font-size:24px;margin-top:4px">Cadastrar studio</h2>
+        <p class="hint">O teste grátis de 7 dias começa hoje. O login da dona é o telefone; a senha provisória aparece no fim.</p>
+        <form id="formNovo" class="f">
+          <div class="g2">
+            <label>Nome da pessoa<input class="inp" id="nNomePessoa" required autocomplete="off"></label>
+            <label>Nome do studio<input class="inp" id="nNomeStudio" required autocomplete="off"></label>
+          </div>
+          <div class="g2">
+            <label>Telefone / WhatsApp (com DDD)<input class="inp" id="nTelefone" inputmode="tel" required placeholder="(21) 99999-9999"></label>
+            <label>Cidade (opcional)<input class="inp" id="nCidade" autocomplete="off"></label>
+          </div>
+          <div class="campo"><span>Plano</span><div class="opts" id="nPlano"></div></div>
+          <div class="campo" id="nPeriodoCampo" hidden><span>Período (só no Ultimate)</span><div class="opts" id="nPeriodo"></div><small class="hint" id="nPeriodoDica" style="margin:0"></small></div>
+          <div class="campo"><span>Implementação grátis?</span><div class="opts" id="nImpl"></div><small class="hint" id="nImplDica" style="margin:0"></small></div>
+          <label>Cupom de indicação (opcional)<input class="inp" id="nCupom" autocomplete="off" autocapitalize="characters" placeholder="Ex.: ALANA"></label>
+          <p class="hint" id="nCupomDica" style="margin:-6px 0 0">Se ela chegou indicada por outro studio, digite o cupom que ela recebeu.</p>
+          <p class="err" id="errNovo"></p>
+          <button class="go" type="submit">Cadastrar e gerar acesso</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. Studio cadastrado (resultado) -->
+    <section id="telaCadastrado" hidden>
+      <div class="panel">
+        <h2 style="font-size:24px">Studio cadastrado ✓</h2>
+        <p class="hint">Envie o acesso para a dona pelo WhatsApp. A senha provisória só aparece agora.</p>
+        <div class="res" id="cadRes"></div>
+        <div class="f" style="margin-top:16px">
+          <a class="btn wa" id="cadWhats" target="_blank" rel="noopener">Enviar acesso no WhatsApp</a>
+          <button class="btn" id="cadCopiar" type="button">Copiar mensagem</button>
+          <button class="go" type="button" data-voltar>Voltar para a lista</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Detalhe do studio -->
+    <section id="telaStudio" hidden>
+      <div class="panel" id="detalhe"></div>
+    </section>
+
+    <!-- 6. Indicações: ranking dos studios que mais trouxeram dinheiro -->
+    <section id="telaIndicacoes" hidden>
+      <div class="ptit"><div><h2>Indicações</h2><p>Quanto cada studio já trouxe de dinheiro com as indicações (líquido)</p></div></div>
+      <div class="kpis" id="indKpis"></div>
+      <div class="g2" style="margin-bottom:16px;align-items:start">
+        <div class="panel" id="indRegras"></div>
+        <div class="panel" id="indPromos"></div>
+      </div>
+      <h3 style="font-size:20px;margin:4px 0 8px">Ranking dos studios que indicam</h3>
+      <div class="bar" id="indFiltros"></div>
+      <div class="inds" id="listaInd"></div>
+    </section>
+
+    <!-- 8. Cupons: os seus no alto, os studios embaixo -->
+    <section id="telaCupons" hidden>
+      <div class="ptit"><div><h2>Cupons</h2><p>Seus cupons master no alto · studios em ordem alfabética embaixo</p></div></div>
+      <div class="panel cup-fixo" id="cupMeus"></div>
+      <div class="bar" style="margin-top:16px"><input class="inp busca" id="cupBusca" type="search" placeholder="Buscar studio, pessoa ou cupom"></div>
+      <div class="cup-lista" id="cupStudios"></div>
+    </section>
+
+    <!-- 9. Página de vendas: link para divulgar e quem assinou por ela -->
+    <section id="telaVendas" hidden>
+      <div class="ptit"><div><h2>Página de vendas</h2><p>O link para divulgar o Lumi Agenda: apresentação, valores e pagamento</p></div></div>
+      <div class="panel" id="vdLink"></div>
+      <h3 style="font-size:20px;margin:22px 0 8px">Quem começou a assinar</h3>
+      <div class="bar" id="vdFiltros"></div>
+      <div class="cup-lista" id="vdLista"></div>
+    </section>
+
+    <!-- 7. Um studio que indica: números, indicados e mês a mês -->
+    <section id="telaIndicador" hidden>
+      <div class="panel" id="indDetalhe"></div>
+    </section>
+
+  </div>
+</main>
+
+<div class="veu" id="veu" hidden><div class="janela" id="janela" role="dialog" aria-modal="true"></div></div>
+<div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando…</span></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="master.js?v=62"></script>
+</body>
+</html>
