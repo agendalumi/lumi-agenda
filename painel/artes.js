@@ -67,6 +67,10 @@
   const contraEscura = (c, f) => { let k = c, i = 0; while (contraste(k, f) < 4 && i++ < 24) k = mix(k, '#000000', .06); return k; };
   /** Cores de cada "chão": 1 = o fundo principal do modelo, 2 = a cor de destaque, 3 = o contraste. O feed intercala os três. */
   function cores(m, p, chao) {
+    if (m === 'azul') {   // azul-petróleo: 1 = turquesa e branco, 2 = petróleo e dourado, 3 = creme, marrom e turquesa
+      const k = (fundo, fundo2, tinta, acc, cartao) => ({ fundo, fundo2, tinta, acc, cartao, tintaC: '#0b4450', accC: '#077480', suave: mix(tinta, fundo, .1), suaveC: '#456c74', linha: alfa(tinta, .3), linhaC: alfa('#0b4450', .16), claro: chao === 3 });
+      return chao === 2 ? k('#06707c', '#045965', '#ffffff', '#f3d49b', '#fdf6ea') : chao === 3 ? k('#fbf4eb', '#f3e7da', '#74402f', '#077d89', '#ffffff') : k('#07858f', '#067682', '#ffffff', '#fff3dc', '#fdfaf4');
+    }
     const a = p[0], b = p[1] || p[0];
     const c = (fundo, fundo2, tinta, acc, cartao, tintaC, accC) => ({ fundo, fundo2, tinta, acc, cartao, tintaC, accC: accC || acc, suave: mix(tinta, fundo, .28), suaveC: mix(tintaC, cartao, .3), linha: alfa(tinta, .2), linhaC: alfa(tintaC, .16), claro: luz(fundo) > .4 });
     if (m === 'delicado') { const esc = mix(a, '#22151a', .74), cor = ateLer(a, 4.2);
@@ -110,11 +114,13 @@
   // Os números da Cormorant são "antigos" (sobem e descem). Aqui entram só os algarismos da EB Garamond, todos da mesma altura.
   const SO_NUMEROS = { requinte: 'family=EB+Garamond:wght@400&text=' + encodeURIComponent('0123456789%:/') };
   const folhaCss = (id, href) => { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + href + '&display=swap'; const p = new Promise(ok => { l.onload = ok; l.onerror = ok; setTimeout(ok, 5000); }); document.head.appendChild(l); return p; };
-  async function fontes(modelo) {
-    const m = MODELOS[modelo] ? modelo : 'basico', id = 'letras-' + m;
+  async function fontes(modelo, paleta) {
+    const m = MODELOS[modelo] ? modelo : 'basico', id = 'letras-' + m, az = ehAzul(paleta);
+    const cursiva = az && !document.getElementById('letras-azul') ? folhaCss('letras-azul', 'family=Allura') : null;
     if (!document.getElementById(id)) {
       await Promise.all([folhaCss(id, LETRAS[m])].concat(SO_NUMEROS[m] ? [folhaCss(id + '-n', SO_NUMEROS[m])] : []));
     }
+    if (az) { await cursiva; try { await document.fonts.load('400 60px Allura', 'Aãç%0'); } catch (e) { /* usa a letra padrão */ } }
     const M = MODELOS[m];
     try { await Promise.all(['tit', 'scr', 'num', 'txt', 'forte', 'caps'].map(k => document.fonts.load(M[k][0].replace('X', '60px'), 'Aãç%0'))); } catch (e) { /* usa a letra padrão */ }
   }
@@ -122,11 +128,15 @@
   // ---------------------------------------------------------------
   // 4. A tela: texto, fundo, topo e rodapé
   // ---------------------------------------------------------------
+  // Cor azul-petróleo: visual próprio, igual em todos os modelos (só as letras mudam). Desenhos em ../modelos/tema-azul.js
+  const ehAzul = p => !!window.LumiAzul && LumiAzul.ehAzul(p);
   function nova(w, h) { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; }
 
   function criar(op, chao, W, H) {
-    const m = op.modelo, M = MODELOS[m], T = cores(m, op.paleta, chao), cv = nova(W, H), g = cv.getContext('2d');
-    const story = H / W > 1.5, C = { m, M, T, cv, g, W, H, story, op, chao, S: op.studio, fotos: op.fotos || [], al: M.al, esq: M.al === 'left', mg: 90 };
+    const base = op.modelo, az = ehAzul(op.paleta);
+    if (az) op = Object.assign({}, op, { modelo: 'azul', paleta: ['#078c98', '#e6c07b'] });
+    const m = op.modelo, M = az ? Object.assign({}, MODELOS[base], { al: 'center', canto: 30, botao: 99, metal: true, scr: ['400 X Allura', 1.36, 1.02] }) : MODELOS[m], T = cores(m, op.paleta, chao), cv = nova(W, H), g = cv.getContext('2d');
+    const story = H / W > 1.5, C = { m, M, T, az, base, cv, g, W, H, story, op, chao, S: op.studio, fotos: op.fotos || [], al: M.al, esq: M.al === 'left', mg: 90 };
     const F = C.F = (k, px) => M[k][0].replace('X', (px * M[k][1]).toFixed(1) + 'px');
     C.larg = (t, k, px, sp) => { g.font = F(k, px); return g.measureText(t).width + (sp || 0) * Math.max(0, [...t].length - 1); };
     /** Escreve uma linha. y é a linha de base. */
@@ -148,7 +158,10 @@
     C.ret = (x, y, w, h, r, cor, borda, lw) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); if (cor) { g.fillStyle = cor; g.fill(); } if (borda) { g.strokeStyle = borda; g.lineWidth = lw || 2; g.stroke(); } };
     C.metal = (x, w, cor) => { // folha dourada: claro, base, escuro, claro
       const c = cor || T.acc, l = g.createLinearGradient(x, 0, x + w, w * .25); const e = T.claro ? .2 : .03, f = T.claro ? .16 : .42; l.addColorStop(0, mix(c, '#5a3a10', e)); l.addColorStop(.3, mix(c, '#fff4d8', f)); l.addColorStop(.52, c); l.addColorStop(.74, mix(c, '#fff4d8', f * .8)); l.addColorStop(1, mix(c, '#5a3a10', e)); return l; };
-    C.brilhante = (x, w, cor) => M.metal && !(m === 'luxo' && chao === 2) ? C.metal(x, w, cor) : (cor || T.acc);
+    /** Dourado em pé, para os números das promoções do azul-petróleo. */
+    C.ouro = (y, h) => { const l = g.createLinearGradient(0, y, 0, y + h); [[0, '#fff8e4'], [.3, '#f6dda6'], [.55, '#d9a95c'], [.72, '#f3d596'], [1, '#c98f43']].forEach(p => l.addColorStop(p[0], p[1])); return l; };
+    C.quadro = cor => { const q = Math.min(W, H) * .028; LumiAzul.moldura(g, q, q, W - 2 * q, H - 2 * q, q * 1.15, cor || (chao === 3 ? T.acc : '#ffffff'), Math.min(W, H) * .0038); };
+    C.brilhante = (x, w, cor) => az ? (cor || T.acc) : M.metal && !(m === 'luxo' && chao === 2) ? C.metal(x, w, cor) : (cor || T.acc);
     C.sombra = (b, y, a, fn) => { g.save(); g.shadowColor = 'rgba(' + (T.claro ? '60,30,20' : '0,0,0') + ',' + a + ')'; g.shadowBlur = b; g.shadowOffsetY = y; fn(); g.restore(); };
     fundo(C);
     // Área livre do conteúdo (o Instagram cobre o alto e o pé do story)
@@ -185,6 +198,7 @@
 
   function fundo(C) {
     const { g, W, H, T, m, chao } = C, l = g.createLinearGradient(0, 0, W * .4, H); l.addColorStop(0, T.fundo); l.addColorStop(1, T.fundo2); g.fillStyle = l; g.fillRect(0, 0, W, H);
+    if (m === 'azul') { fundoAzul(C); return; }
     if (m === 'delicado') {
       const cor = T.claro ? alfa(mix(T.acc, '#5a3a36', .4), .3) : alfa(mix(T.fundo, '#000000', .55), .55);
       suave(C, 26, q => { ramo(q, W * 1.1, -H * .01, 2.3, W * .95, 8, cor); ramo(q, -W * .12, H * 1.01, -.8, W * .85, 7, cor); }, .62);
@@ -207,6 +221,7 @@
     } else if (m === 'editorial') grao(C, .1);
     else { g.fillStyle = alfa(T.acc, .1); g.beginPath(); g.arc(W * 1.02, H * .02, W * .52, 0, 7); g.fill(); g.beginPath(); g.arc(-W * .06, H * 1.0, W * .4, 0, 7); g.fill(); }
   }
+  function fundoAzul(C) { LumiAzul.fundo(C.g, C.W, C.H, C.chao); C.quadro(); grao(C, .1); } // manchas de luz, ramos de folhas e a moldura branca
   function onda(g, W, y, H, amp, n) { g.beginPath(); g.moveTo(0, H); g.lineTo(0, y); for (let i = 0; i < n; i++) { const p = W / n; g.bezierCurveTo(p * i + p * .35, y - amp * 1.6, p * i + p * .65, y + amp * 1.6, p * (i + 1), y); } g.lineTo(W, H); g.closePath(); }
   function fitas(C) { // fios dourados do Requinte, como os do site
     const { g, W, H, T } = C; g.save(); g.lineCap = 'round';
@@ -219,6 +234,11 @@
   /** Topo com a marca da studio. cor: para usar em cima de foto. */
   function topo(C, cor) {
     const { g, W, T, S, m, story, mg } = C, t = cor || T.tinta, a = cor || T.acc, y = story ? 232 : 104, nome = S.nome;
+    if (C.az) { // borboleta em cima e o nome entre dois fios
+      if (cor) C.quadro('#ffffff');
+      const px = C.cabe(nome, 'forte', story ? 38 : 32, 560), w = C.larg(nome, 'forte', px), yn = story ? 292 : 150, cb = cor || (T.claro ? T.acc : '#ffffff'); LumiAzul.borboleta(g, W / 2, story ? 196 : 88, story ? 156 : 104, cb);
+      C.txt(nome, W / 2, yn, 'forte', px, t, 'center'); g.fillStyle = alfa(cb, .8); g.fillRect(W / 2 - w / 2 - 100, yn - px * .34, 76, 2); g.fillRect(W / 2 + w / 2 + 24, yn - px * .34, 76, 2); return;
+    }
     if (m === 'editorial') { const px = C.cabe(nome, 'forte', 34, 560); C.txt(nome, mg, y, 'forte', px, t); if (S.arroba) C.txt('@' + S.arroba, W - mg, y, 'txt', C.cabe('@' + S.arroba, 'txt', 28, 330), t, 'right'); g.fillStyle = t; g.fillRect(mg, y + 28, W - 2 * mg, 2.5); return; }
     if (m === 'moderno' || m === 'basico') { const px = C.cabe(nome, 'forte', 34, 700), w = C.larg(nome, 'forte', px); if (m === 'moderno') { C.ret(mg, y - 48, w + 64, 70, 35, cor ? '#141414' : T.tinta); C.txt(nome, mg + 32, y - 2, 'forte', px, cor ? '#ffffff' : (T.claro ? '#ffffff' : '#141414')); } else { C.ret(mg, y - 34, 40, 40, 20, a); C.txt(nome, mg + 58, y - 2, 'forte', px, t); } return; }
     if (m === 'aurora') { const px = C.cabe(nome, 'scr', 40, 640), w = C.larg(nome, 'scr', px) + 76; C.ret(W / 2 - w / 2, y - 54, w, 80, 40, cor ? 'rgba(20,8,26,.45)' : T.claro ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.16)', cor || !T.claro ? 'rgba(255,255,255,.4)' : alfa(T.acc, .22), 2); C.txt(nome, W / 2, y, 'scr', px, t, 'center'); return; }
@@ -231,6 +251,10 @@
   function rodape(C, cta, cor) {
     const { g, W, H, T, S, m, M, story, mg, esq } = C, t = cor || T.suave, quem = S.arroba ? '@' + S.arroba : S.link || S.nome;
     const yb = story ? H - 330 : H - 200, hb = story ? 112 : 96;
+    if (C.az) { // botão em pílula com contorno e o @ com o símbolo da câmera
+      if (cta) { const px = story ? 42 : 38, w = Math.min(W - 2 * mg, C.larg(cta, 'forte', px) + 190), x = W / 2 - w / 2, cl = C.chao === 3; C.sombra(26, 10, .2, () => C.ret(x, yb, w, hb, 99, cl ? T.acc : C.chao === 2 ? '#034a55' : '#056672')); C.ret(x, yb, w, hb, 99, null, C.chao === 2 ? '#f0cf94' : '#ffffff', 3.5); icone(C, 'coracao', x + w - 66, yb + hb / 2, px * .95, C.chao === 2 ? '#f0cf94' : '#ffffff', 1.7); C.txt(cta, W / 2 - 24, yb + hb / 2 + px * .34, 'forte', C.cabe(cta, 'forte', px, w - 150), '#ffffff', 'center'); }
+      const pq = C.cabe(quem, 'txt', 32, W - 2 * mg - 160), wq = C.larg(quem, 'txt', pq), yq = story ? H - 150 : H - 62, ic = S.arroba ? 54 : 0; if (ic) icone(C, 'camera', W / 2 - wq / 2 - 4, yq - pq * .34, 42, t, 1.6); C.txt(quem, W / 2 + ic / 2, yq, 'txt', pq, t, 'center'); return;
+    }
     if (cta) {
       const px = story ? 42 : 38, w = Math.min(W - 2 * mg, C.larg(cta, 'forte', px) + (m === 'editorial' ? 150 : 130)), x = esq ? mg : W / 2 - w / 2, fc = m === 'aurora' && C.chao === 2 ? '#ffffff' : m === 'moderno' ? T.acc : T.acc;
       const cheio = m === 'luxo' ? C.brilhante(x, w) : m === 'aurora' && C.chao === 1 ? (() => { const l = g.createLinearGradient(x, 0, x + w, 0); l.addColorStop(0, T.acc); l.addColorStop(1, ateLer(C.op.paleta[1] || T.acc, 4.2)); return l; })() : m === 'requinte' ? C.metal(x, w, C.chao === 1 ? mix(T.acc, '#2a1608', .1) : T.acc) : fc;
@@ -281,7 +305,7 @@
     desenho(g, C, x + w / 2, y + h * .46, Math.min(w * .74, h * 1.1), { cor: mix(T.accC, '#000000', .72), n: 34, tufo: 3, i, lar: w > 900 ? .62 : .86 });
   }
   function forma(C, x, y, w, h) { // recorte da foto em cada modelo
-    const g = C.g, m = C.m; g.beginPath();
+    const g = C.g, m = C.az ? C.base : C.m; g.beginPath();
     if (m === 'delicado' && h > w * .92) { const r = w / 2; g.moveTo(x, y + h - 30); g.lineTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, 0); g.lineTo(x + w, y + h - 30); g.quadraticCurveTo(x + w, y + h, x + w - 30, y + h); g.lineTo(x + 30, y + h); g.quadraticCurveTo(x, y + h, x, y + h - 30); g.closePath(); }
     else if (m === 'requinte' && h > w * .92) g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7);
     else g.roundRect(x, y, w, h, Math.min(C.M.canto * (w > 500 ? 1.4 : 1), w / 2));
@@ -292,10 +316,11 @@
     if (m === 'luxo') { g.strokeStyle = C.brilhante(x, w); g.lineWidth = 2.5; g.strokeRect(x + 24, y - 24, w, h); }
     if (m === 'delicado') { g.save(); forma(C, x - 20, y - 20, w + 40, h + 40); g.strokeStyle = alfa(T.acc, .7); g.lineWidth = 2.5; g.stroke(); g.restore(); }
     if (m === 'requinte') { g.save(); forma(C, x - 26, y - 26, w + 52, h + 52); g.strokeStyle = C.metal(x, w); g.lineWidth = 2; g.stroke(); forma(C, x - 12, y - 12, w + 24, h + 24); g.lineWidth = 7; g.stroke(); g.restore(); }
+    if (C.az) { const e = C.chao === 3 ? T.acc : '#ffffff'; g.lineJoin = 'round'; [[16, 5], [30, 1.8]].forEach(k => { forma(C, x - k[0], y - k[0], w + 2 * k[0], h + 2 * k[0]); g.strokeStyle = e; g.lineWidth = k[1]; g.stroke(); }); }
     if (m === 'aurora') C.sombra(60, 24, .25, () => { g.beginPath(); g.roundRect(x - 14, y - 14, w + 28, h + 28, C.M.canto * 1.4 + 12); g.fillStyle = '#ffffff'; g.fill(); });
     g.save(); forma(C, x, y, w, h); g.clip(); foto(C, i, x, y, w, h, o); g.restore(); g.restore();
   }
-  function veu(C, y0, y1, a, cor) { const l = C.g.createLinearGradient(0, y0, 0, y1), c = cor || '#120c0a'; l.addColorStop(0, alfa(c, 0)); l.addColorStop(.45, alfa(c, a * .62)); l.addColorStop(1, alfa(c, a)); C.g.fillStyle = l; C.g.fillRect(0, Math.min(y0, y1), C.W, Math.abs(y1 - y0) + 2); }
+  function veu(C, y0, y1, a, cor) { const l = C.g.createLinearGradient(0, y0, 0, y1), c = cor || (C.az ? '#03343d' : '#120c0a'); l.addColorStop(0, alfa(c, 0)); l.addColorStop(.45, alfa(c, a * .62)); l.addColorStop(1, alfa(c, a)); C.g.fillStyle = l; C.g.fillRect(0, Math.min(y0, y1), C.W, Math.abs(y1 - y0) + 2); }
 
   // ---------------------------------------------------------------
   // 5. Desenhos
@@ -330,6 +355,7 @@
     g.restore();
   }
   const ICONES = {
+    camera: 'M8 3.500h8A4.500 4.500 0 0 1 20.500 8v8a4.500 4.500 0 0 1-4.500 4.500H8A4.500 4.500 0 0 1 3.500 16V8A4.500 4.500 0 0 1 8 3.500zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17 7h.01', lotus: 'M12 5c2.500 2.500 3.500 5 3.500 7.500S14 17.500 12 19c-2-1.500-3.500-4-3.500-6.500S9.500 7.500 12 5zM8.600 10.500C7.300 9.300 6 8.700 4.500 8.500c-.3 4.500 2.500 9 7.500 10.500 5-1.500 7.800-6 7.500-10.500-1.500.2-2.800.8-4.100 2M4.800 12.500c-1 0-2 .2-3 .7 1.500 3.300 5 5.800 10.200 5.800s8.700-2.500 10.200-5.800c-1-.5-2-.7-3-.7', brilho: 'M11 4c.6 4.500 2.500 6.400 7 7-4.500.6-6.400 2.500-7 7-.6-4.500-2.500-6.400-7-7 4.500-.6 6.400-2.500 7-7zM19 3v4M17 5h4M19 17v3M17.500 18.500h3',
     certo: 'M5 12.5l4.5 4.5L19 7.5', xis: 'M6.5 6.5l11 11M17.5 6.5l-11 11', relogio: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2', cafe: 'M5 9h11v6.500a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3.500c-1 1.200 1 1.800 0 3M12 3.500c-1 1.200 1 1.800 0 3', gota: 'M12 3.5s6 6.6 6 10.6a6 6 0 0 1-12 0C6 10.100 12 3.500 12 3.500z', sono: 'M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z',
     oleo: 'M10 3.500h4v3.500l2.500 2.500v9a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-9L10 7zM7.500 13h9', escova: 'M4 20l7-7M11 13l6.500-9 2.500 2.500L13 15zM14 8.500l2.500 2.500', fogo: 'M12 3.500c1 3.500 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.500 1 2 2 2.500 0-3-.5-5.500 1-8.500z', agenda: 'M4 6.500h16v13.500H4zM4 10.500h16M8.500 4v4M15.500 4v4', pino: 'M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
     presente: 'M4 9h16v3.500H4zM5.500 12.500h13V20.500h-13zM12 9v11.500M12 9c-2-4.500-6-4-5-1.500.5 1.200 3 1.500 5 1.500zM12 9c2-4.500 6-4 5-1.500-.5 1.200-3 1.500-5 1.500z', coracao: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', estrela: 'M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6L3.400 9.800l6-.8z',

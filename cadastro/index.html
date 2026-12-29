@@ -349,7 +349,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       const p = $('pronto'); p.hidden = false;
       p.innerHTML = '<div class="ok">✓</div><h1>Conta criada!</h1><p>Bem-vinda, ' + esc(nome.split(' ')[0]) + '! 💛 Seu teste grátis vai até <b>' + esc(r.fim_teste.split('-').reverse().join('/')) + '</b>.</p>' +
         '<p>Login: seu WhatsApp. Agora é só configurar a agenda respondendo algumas perguntas.</p><a class="go" style="margin-top:18px" href="../painel/">Abrir meu painel</a>';
-      setTimeout(() => { location.href = '../painel/'; }, 2500);
+      setTimeout(() => { location.href = '../painel/'; }, 1200);
     } catch (x) {
       er.textContent = x.message + (x.tipo === 'ja_existe' ? ' ' : '');
       if (x.tipo === 'ja_existe') er.innerHTML = esc(x.message) + ' <a href="../painel/">Entrar no painel</a>';

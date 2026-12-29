@@ -46,6 +46,7 @@ window.LumiSite = (function () {
     const R = document.documentElement;
     Object.keys(p.v).forEach(k => R.style.setProperty(k, p.v[k]));
     R.dataset.cor = paletas[chave] ? chave : '';   // para ajustes finos no CSS de cada modelo
+    if (window.LumiAzul) LumiAzul.site(R.dataset.cor === 'petroleo', (window.LUMI_TEMA || {}).modelo);   // enfeites do azul-petróleo
     const tc = document.querySelector('meta[name="theme-color"]');
     if (tc && p.tema) tc.content = p.tema;
   }

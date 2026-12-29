@@ -23,6 +23,13 @@
   const dur = m => { m = Number(m) || 0; return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? pad(m % 60) : '') : m + ' min'; };
   const linhasTxt = v => Array.isArray(v) ? v : String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
 
+  /** Enfeites das promoções no azul-petróleo: moldura do número, brilhos dourados e corações. */
+  function festa(C, x, y, w, h) { const g = C.g, A = window.LumiAzul, o = '#f6dda6'; C.ret(x, y, w, h, 34, null, '#ffffff', 3.5); [[x - 44, y + h * .3, 26], [x - 74, y + h * .62, 13], [x + w + 46, y + h * .2, 16], [x + w * .12, y - 34, 15], [x + w * .9, y + h + 30, 20]].forEach(b => A.brilho(g, b[0], b[1], b[2], b[2] > 18 ? o : '#ffffff')); g.save(); g.translate(x + w + 4, y + h * .66); g.rotate(.16); g.fillStyle = C.T.fundo; g.fillRect(-10, -46, 20, 92); icone(C, 'coracao', 0, 0, 104, '#ffffff', 1.1); g.restore(); }
+  /** Folha, coração, lótus e brilho, separados por fios. */
+  function selosAzul(C, y) { const W = C.W; ['folha', 'coracao', 'lotus', 'brilho'].forEach((k, i) => { icone(C, k, W / 2 + (i - 1.5) * 170, y, 62, '#ffffff', 1.3); if (i) { C.g.fillStyle = 'rgba(255,255,255,.5)'; C.g.fillRect(W / 2 + (i - 2) * 170 - 1, y - 34, 2, 68); } }); }
+  /** Número grande: dourado com sombra no azul-petróleo, na cor do texto nos outros. */
+  function numerao(C, t, x, y, px, alto) { if (!C.az) { C.txt(t, x, y, 'num', px, C.T.tinta); return; } C.sombra(22, 12, .35, () => C.txt(t, x, y, 'num', px, C.ouro(y - alto, alto))); }
+
   const raioC = C => C.m === 'luxo' || C.m === 'editorial' ? 0 : C.M.canto;
   function cartao(C, x, y, w, h, cor) { const { T, m } = C; C.sombra(44, 18, m === 'editorial' ? 0 : .16, () => C.ret(x, y, w, h, raioC(C), cor || T.cartao)); if (m === 'luxo') C.ret(x, y, w, h, 0, null, C.brilhante(x, w, T.accC), 2); }
   /** Fio de separação no jeito de cada modelo. */
@@ -77,7 +84,7 @@
     chaoM: { luxo: 1 }, campos: [['quando', 'Dia', 'text'], ['hora', 'Hora', 'text'], ['servico', 'Serviço', 'text']], ex: { quando: 'Hoje', hora: '15:30', servico: 'Volume brasileiro' },
     desenhar(C, d) {
       const { T, g, W, H } = C, hf = H * alt(C, .52, .47); g.save(); g.beginPath(); g.rect(0, 0, W, hf); g.clip(); foto(C, 0, 0, 0, W, hf, { fy: .4 }); g.restore();
-      veu(C, hf * .5, hf, 1, T.fundo); veu(C, hf * .42, 0, .72, '#120c0a'); const em = g.createLinearGradient(0, hf, 0, H * .82); em.addColorStop(0, T.fundo); em.addColorStop(1, alfa(T.fundo, 0)); g.fillStyle = em; g.fillRect(0, hf - 1, W, H * .82 - hf);
+      veu(C, hf * .5, hf, 1, T.fundo); veu(C, hf * .42, 0, .72, C.az ? '#03343d' : '#120c0a'); const em = g.createLinearGradient(0, hf, 0, H * .82); em.addColorStop(0, T.fundo); em.addColorStop(1, alfa(T.fundo, 0)); g.fillStyle = em; g.fillRect(0, hf - 1, W, H * .82 - hf);
       const y1 = hf, a = C.area(1); C.sobreFoto = 1; const px = C.cabe(d.hora, 'num', alt(C, 400, 300), W - 2 * C.mg);
       const esq = C.esq, xc = esq ? C.mg : W / 2; const yb = y1 + px * alt(C, .5, .42);
       C.txt(d.hora, xc, yb, 'num', px, T.tinta, esq ? 'left' : 'center');
@@ -89,9 +96,11 @@
     desenhar(C, d) {
       const { T, g, W } = C, a = C.area(1), hc = alt(C, 250, 190); // canhoto do cupom
       const yT = a.y + a.h - hc; const tt = pilha(C, [B.scr(d.titulo, alt(C, 150, 112), { lin: 2 })], { x: a.x, y: a.y, w: a.w, h: alt(C, 290, 180) }, 'topo');
-      const n = String(d.pct), px = Math.min(C.cabe(n + '%', 'num', 900, a.w + 60), (yT - tt.y1 - alt(C, 90, 40)) / (C.M.num[1] * .84)); const w = C.larg(n, 'num', px), wp = C.larg('%', 'num', px * .5), x = C.esq ? a.x - px * .03 : W / 2 - (w + wp) / 2;
-      const alto = px * C.M.num[1] * .7, yb = tt.y1 + (yT - tt.y1) / 2 + alto / 2 - alt(C, 14, 6);
-      C.txt(n, x, yb, 'num', px, T.tinta); C.txt('%', x + w + 8, yb - alto + px * .5 * C.M.num[1] * .7, 'num', px * .5, T.tinta); C.txt('off', x + w + 14, yb, 'scr', px * .3, T.acc);
+      const n = String(d.pct), px = Math.min(C.cabe(n + '%', 'num', 900, a.w + 60), (yT - tt.y1 - alt(C, 90, 40) - (C.az ? alt(C, 230, 130) : 0)) / (C.M.num[1] * .84), C.az ? 560 / C.M.num[1] : 9999); const w = C.larg(n, 'num', px), wp = C.larg('%', 'num', px * .5), x = C.esq ? a.x - px * .03 : W / 2 - (w + wp) / 2;
+      const alto = px * C.M.num[1] * .7, yb = tt.y1 + (yT - tt.y1) / 2 + alto / 2 - alt(C, C.az ? 70 : 14, C.az ? 0 : 6);
+      if (C.az) festa(C, x - 56, yb - alto - 48, w + wp + 120, alto + 96);
+      numerao(C, n, x, yb, px, alto); numerao(C, '%', x + w + 8, yb - alto + px * .5 * C.M.num[1] * .7, px * .5, px * .5 * C.M.num[1] * .7); C.txt('off', x + w + 14, yb, 'scr', px * .3, T.acc);
+      if (C.az && C.story) selosAzul(C, yT - 66);
       cupom(C, a.x, yT, a.w, hc, d.servico, 'Válido até ' + dm(d.ate));
     } });
   function cupom(C, x, y, w, h, t1, t2) { // cartão com recorte de ingresso
@@ -216,7 +225,7 @@
     campos: [['frase', 'O que as pessoas dizem', 'area'], ['tipo', 'É mito ou verdade?', 'text'], ['resposta', 'A explicação', 'area']], ex: { frase: 'Extensão estraga os cílios naturais', tipo: 'Mito', resposta: 'Com o peso certo para o seu fio, boa técnica e manutenção em dia, os naturais seguem o ciclo normal deles.' },
     desenhar(C, d) {
       const { T, W, H, g, m } = C, a = C.area(0), K = L.cores(C.m, C.op.paleta, C.m === 'luxo' ? 3 : m === 'moderno' ? 3 : 2), y = alt(C, H * .52, H * .53); // a metade de baixo é outra cor
-      g.save(); g.beginPath(); if (m === 'moderno') { L.onda(g, W, y, H, 80, 1); } else if (m === 'delicado' || m === 'requinte' || m === 'aurora') { g.moveTo(0, H); g.lineTo(0, y + 60); g.quadraticCurveTo(W / 2, y - 70, W, y + 60); g.lineTo(W, H); g.closePath(); } else g.rect(0, y, W, H - y); const l = g.createLinearGradient(0, y, W, H); l.addColorStop(0, K.fundo); l.addColorStop(1, K.fundo2); g.fillStyle = l; g.fill(); g.restore();
+      g.save(); g.beginPath(); if (m === 'moderno') { L.onda(g, W, y, H, 80, 1); } else if (C.az || m === 'delicado' || m === 'requinte' || m === 'aurora') { g.moveTo(0, H); g.lineTo(0, y + 60); g.quadraticCurveTo(W / 2, y - 70, W, y + 60); g.lineTo(W, H); g.closePath(); } else g.rect(0, y, W, H - y); const l = g.createLinearGradient(0, y, W, H); l.addColorStop(0, K.fundo); l.addColorStop(1, K.fundo2); g.fillStyle = l; g.fill(); g.restore(); if (C.az) C.quadro('#ffffff');
       pilha(C, [B.scr('dizem por aí que', 72), B.esp(16), B.tit(d.frase, alt(C, 128, 98), { lin: 4 })], { x: a.x, y: a.y, w: a.w, h: y - a.y - alt(C, 130, 110) }, 'meio');
       const px = alt(C, 78, 62), w = C.larg(d.tipo, 'tit', px) + 110, h = alt(C, 136, 112), x = C.esq ? a.x + w / 2 : W / 2; g.save(); g.translate(x, y); g.rotate(-.05); C.sombra(30, 12, .22, () => C.ret(-w / 2, -h / 2, w, h, C.M.botao, K.acc)); C.txt(d.tipo, 0, px * C.M.tit[1] * .33, 'tit', px, sobre(K.acc, K.fundo), 'center'); g.restore();
       pilha(C, [B.par(d.resposta, alt(C, 58, 46), { cor: K.tinta, max: 860 })], { x: a.x, y: y + alt(C, 100, 76), w: a.w, h: a.y + a.h - y - alt(C, 100, 76) }, 'meio'); C.pe = K.suave;
@@ -265,11 +274,11 @@
     desenhar(C, d, p, n) {
       const { T, W, H, g } = C, a = C.area(0), it = linhasTxt(d.itens).map(l => l.split(';').map(x => x.trim()));
       const seta = (x, y) => { g.strokeStyle = T.acc; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 90, y); g.lineTo(x, y); g.moveTo(x - 24, y - 24); g.lineTo(x, y); g.lineTo(x - 24, y + 24); g.stroke(); };
-      if (p === 0) { C.semPe = 1; desenho(g, C, W * .5, H * .76, W * 1.25, { lar: .54, cor: alfa(T.tinta, C.m === 'luxo' ? .9 : .24), n: 38, tufo: 3, comp: .17, arco: .1 }); pilha(C, [B.tit(d.titulo, 128, { lin: 5 })], { x: a.x, y: a.y, w: a.w, h: a.h * .66, al: C.al }, 'meio'); seta(W - C.mg, H - 64); return; }
+      if (p === 0) { C.semPe = 1; desenho(g, C, W * .5, H * .76, W * 1.25, { lar: .54, cor: alfa(T.tinta, C.m === 'luxo' ? .9 : .24), n: 38, tufo: 3, comp: .17, arco: .1 }); pilha(C, [B.tit(d.titulo, 128, { lin: 5 })], { x: a.x, y: a.y, w: a.w, h: a.h * .66, al: C.al }, 'meio'); seta(C.az ? W / 2 + 45 : W - C.mg, C.az ? H - 84 : H - 64); return; }
       if (p === n - 1) { desenho(g, C, W / 2, a.y + 190, 460, { cor: T.acc, n: 30, tufo: 3, lar: .74 }); pilha(C, [B.tit(d.fim, 118, { lin: 3 }), B.esp(24), B.par(doNicho(C).fimCarrossel || 'Mande para aquela amiga que vive fazendo isso.', 44, { max: 760 })], { x: a.x, y: a.y + 330, w: a.w, h: a.h - 330 }, 'meio'); return; }
       const e = it[p - 1] || ['', '']; C.txt(p, C.esq ? a.x - 8 : W / 2, a.y + 385, 'num', 480 / C.M.num[1], C.brilhante(W * .3, W * .4), C.al);
       pilha(C, [B.tit(e[0], 104, { lin: 3 }), B.esp(24), B.par(e[1] || '', 46, { max: 820 })], { x: a.x, y: a.y + 450, w: a.w, h: a.h - 450 }, 'topo');
-      for (let i = 1; i < n - 1; i++) C.ret(W - C.mg - (n - 1 - i) * 30, H - 72, i === p ? 22 : 12, 12, 6, i === p ? T.acc : T.linha);
+      for (let i = 1; i < n - 1; i++) C.ret(C.az ? W / 2 + (i - n / 2) * 30 : W - C.mg - (n - 1 - i) * 30, C.az ? H - 128 : H - 72, i === p ? 22 : 12, 12, 6, i === p ? T.acc : T.linha);
     } });
 
   // ===============================================================
@@ -357,7 +366,7 @@
     desenhar(C, d) {
       const { T, W, g } = C, a = C.area(0), r = alt(C, 300, 200), cy = a.y + r + 10, cx = W / 2; // alfinete de mapa com a foto dentro
       const pino = k => { g.beginPath(); g.arc(cx, cy, r * k, Math.PI * .84, Math.PI * .16); g.quadraticCurveTo(cx + r * .42 * k, cy + r * 1.02 * k, cx, cy + r * 1.52 * k); g.quadraticCurveTo(cx - r * .42 * k, cy + r * 1.02 * k, cx + Math.cos(Math.PI * .84) * r * k, cy + Math.sin(Math.PI * .84) * r * k); g.closePath(); };
-      g.save(); g.fillStyle = 'rgba(0,0,0,.16)'; [1, .6].forEach(k => { g.beginPath(); g.ellipse(cx, cy + r * 1.54, r * .5 * k, r * .1 * k, 0, 0, 7); g.fill(); }); g.restore(); C.sombra(40, 20, .25, () => { pino(1); g.fillStyle = C.M.metal && C.m !== 'luxo' ? C.metal(cx - r, 2 * r) : C.m === 'luxo' ? '#17110a' : T.cartao; g.fill(); });
+      g.save(); g.fillStyle = 'rgba(0,0,0,.16)'; [1, .6].forEach(k => { g.beginPath(); g.ellipse(cx, cy + r * 1.54, r * .5 * k, r * .1 * k, 0, 0, 7); g.fill(); }); g.restore(); C.sombra(40, 20, .25, () => { pino(1); g.fillStyle = C.M.metal && C.m !== 'luxo' && !C.az ? C.metal(cx - r, 2 * r) : C.m === 'luxo' ? '#17110a' : T.cartao; g.fill(); });
       g.save(); g.beginPath(); g.arc(cx, cy, r * .86, 0, 7); g.clip(); foto(C, 0, cx - r, cy - r, 2 * r, 2 * r); g.restore();
       const y = cy + r * 1.7, it = [['agenda', d.horario], ['casa', d.ref]].filter(i => i[1]); pilha(C, [B.scr('te espero aqui', 88), B.esp(C.M.metal ? 22 : 0.01), B.tit(d.rua, alt(C, 100, 78), { lin: 3 }), B.esp(10), B.par(d.bairro, 42), B.esp(26)].concat(it.map(i => B.box(74, (x, yy, w, h) => { const px = 38, tw = C.larg(i[1], 'forte', px) + 70, x0 = C.esq ? x : x + w / 2 - tw / 2; icone(C, i[0], x0 + 24, yy + h / 2, 46, T.acc, 1.7); C.txt(i[1], x0 + 66, yy + h / 2 + 13, 'forte', px, T.tinta); }))), { x: a.x, y, w: a.w, h: a.y + a.h - y }, 'meio');
     } });
@@ -384,12 +393,12 @@
   let CAPAS_NICHO = null;   // as da depilação e da estética vêm do nichos.js
   const CAPAS = () => CAPAS_NICHO || [['agenda', 'Agende'], ['olho', 'Cílios'], ['sobr', 'Sobrancelha'], ['estrela', 'Avaliações'], ['preco', 'Valores'], ['gota', 'Cuidados'], ['pino', 'Endereço'], ['coracao', 'Sobre mim']];
   nova({ id: 'capas', grupo: 'kit', nome: 'Capas dos destaques', dica: 'São 8 capas. Combine com o seu site e deixe o perfil organizado.', chao: 2, tam: [1080, 1080], paginas: () => CAPAS().length, chaoDe: p => [2, 1, 3][p % 3], semMarca: 1, campos: [], ex: {}, nomes: CAPAS().map(c => c[1]),
-    desenhar(C, d, p) { const { T, W, g, m } = C; if (m === 'luxo' || m === 'requinte') { g.strokeStyle = C.brilhante(200, 680); g.lineWidth = 5; g.beginPath(); g.arc(W / 2, W / 2, 330, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(W / 2, W / 2, 308, 0, 7); g.stroke(); } else if (m === 'moderno') C.ret(W / 2 - 270, W / 2 - 270, 540, 540, 150, T.acc); else if (m === 'delicado') { g.fillStyle = C.chao === 1 ? '#ffffff' : alfa(T.tinta, .13); g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); } else if (m === 'aurora') { g.fillStyle = C.chao === 1 ? '#ffffff' : 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); }
+    desenhar(C, d, p) { const { T, W, g, m } = C; if (m === 'luxo' || m === 'requinte') { g.strokeStyle = C.brilhante(200, 680); g.lineWidth = 5; g.beginPath(); g.arc(W / 2, W / 2, 330, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(W / 2, W / 2, 308, 0, 7); g.stroke(); } else if (C.az) { [[330, 7], [350, 2]].forEach(k => { g.strokeStyle = C.chao === 3 ? T.acc : '#ffffff'; g.lineWidth = k[1]; g.beginPath(); g.arc(W / 2, W / 2, k[0], 0, 7); if (k[1] > 5) { g.fillStyle = C.chao === 3 ? '#ffffff' : '#056672'; g.fill(); } g.stroke(); }); LumiAzul.borboleta(g, W / 2, 128, 130, C.chao === 3 ? T.acc : '#ffffff'); } else if (m === 'moderno') C.ret(W / 2 - 270, W / 2 - 270, 540, 540, 150, T.acc); else if (m === 'delicado') { g.fillStyle = C.chao === 1 ? '#ffffff' : alfa(T.tinta, .13); g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); } else if (m === 'aurora') { g.fillStyle = C.chao === 1 ? '#ffffff' : 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(W / 2, W / 2, 310, 0, 7); g.fill(); }
       icone(C, CAPAS()[p][0], W / 2, W / 2, 330, m === 'moderno' ? sobre(T.acc) : m === 'editorial' ? T.tinta : T.acc, 1.15); } });
 
   nova({ id: 'placa', grupo: 'kit', nome: 'Plaquinha com QR Code', dica: 'Imprima em A5 e deixe no balcão ou no espelho.', chao: 1, tam: [1240, 1748], semMarca: 1, campos: [['titulo', 'Título', 'text'], ['texto', 'Texto', 'area']], ex: { titulo: 'Marque o próximo horário', texto: 'Aponte a câmera do celular para o código e escolha o melhor dia.' },
     desenhar(C, d) {
-      const { T, W, H, g, m } = C, x = 110, w = W - 220, q = 620; const nm = C.S.nome; pilha(C, [C.M.metal && B.tit(L.iniciais(nm), 90, { cor: C.brilhante(W / 2 - 60, 120), lin: 1 }), B.forte(nm, 46)], { x, y: 120, w, h: 190 }, 'meio');
+      const { T, W, H, g, m } = C, x = 110, w = W - 220, q = 620; const nm = C.S.nome; pilha(C, [C.az ? B.box(140, (xx, yy, ww, hh) => LumiAzul.borboleta(g, xx + ww / 2, yy + hh * .45, hh * 1.25, T.tinta)) : C.M.metal && B.tit(L.iniciais(nm), 90, { cor: C.brilhante(W / 2 - 60, 120), lin: 1 }), B.forte(nm, 46)], { x, y: 120, w, h: 190 }, 'meio');
       pilha(C, [B.tit(d.titulo, 146, { lin: 2 })], { x, y: 330, w, h: 330 }, 'meio'); const qx = C.esq ? x : W / 2 - q / 2, qy = 740; C.sombra(50, 20, .16, () => C.ret(qx - 46, qy - 46, q + 92, q + 92, raioC(C) ? 50 : 0, '#ffffff')); if (m === 'luxo' || m === 'requinte') C.ret(qx - 66, qy - 66, q + 132, q + 132, m === 'requinte' ? 60 : 0, null, C.metal(qx, q), 4);
       if (window.qrcode) { const k = window.qrcode(0, 'M'); k.addData(C.S.link || 'https://agendalumi.github.io/lumi-agenda/'); k.make(); const n = k.getModuleCount(), s = q / n; g.fillStyle = '#15110e'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (k.isDark(i, j)) g.fillRect(qx + j * s, qy + i * s, s + .6, s + .6); }
       pilha(C, [B.par(d.texto, 46, { max: 860 }), B.esp(20), C.S.arroba && B.forte('@' + C.S.arroba, 40, { cor: T.acc })], { x, y: qy + q + 80, w, h: 240 }, 'meio');
@@ -397,7 +406,7 @@
 
   nova({ id: 'cartao', grupo: 'kit', nome: 'Cartão de retorno', dica: 'Frente e verso, 9 x 5 cm. Anote o próximo horário e entregue.', chao: 2, tam: [1063, 591], semMarca: 1, paginas: () => 2, chaoDe: p => p ? 1 : 2, campos: [], ex: { aviso: 'Precisa mudar? Remarque pelo link até 24 horas antes.' }, nomes: ['Frente', 'Verso'],
     desenhar(C, d, p) {
-      const { T, W, H, g } = C; if (!p) { desenho(g, C, W / 2, 190, 330, { cor: C.m === 'luxo' ? T.tinta : T.acc, n: 28, tufo: 2, lar: .72 }); pilha(C, [B.tit(C.S.nome, 92, { lin: 2 }), B.esp(14), C.S.arroba && B.par('@' + C.S.arroba, 32)], { x: 80, y: 290, w: W - 160, h: 240, al: 'center' }, 'meio'); return; }
+      const { T, W, H, g } = C; if (!p) { if (C.az) LumiAzul.borboleta(g, W / 2, 172, 230, '#ffffff'); else desenho(g, C, W / 2, 190, 330, { cor: C.m === 'luxo' ? T.tinta : T.acc, n: 28, tufo: 2, lar: .72 }); pilha(C, [B.tit(C.S.nome, 92, { lin: 2 }), B.esp(14), C.S.arroba && B.par('@' + C.S.arroba, 32)], { x: 80, y: 290, w: W - 160, h: 240, al: 'center' }, 'meio'); return; }
       C.txt('seu próximo horário', 64, 104, 'scr', C.cabe('seu próximo horário', 'scr', 70, 620), C.brilhante(64, 500)); const x = 64, w = W - 128, cw = [.24, .2, .56], tt = ['Dia', 'Hora', 'Serviço']; let xx = x; tt.forEach((t, i) => { C.txt(t, xx, 172, 'forte', 26, T.suave); xx += w * cw[i]; });
       for (let i = 0; i < 5; i++) { const y = 246 + i * 58; xx = x; cw.forEach(c => { g.fillStyle = alfa(T.tinta, .35); g.fillRect(xx, y, w * c - 22, 2); xx += w * c; }); } C.txt(d.aviso, x, H - 40, 'txt', 25, T.suave);
     } });
@@ -444,7 +453,7 @@
       cartao(C, a.x, yp, a.w, hp); const corta = poupa > 0, wp = corta ? a.w * .62 : a.w, xc = a.x + wp / 2, px = Math.min(alt(C, 146, 116), C.cabe(reais(d.por), 'num', 200, wp - 40) * .98);
       if (corta) riscado(C, 'de ' + reais(d.de), xc, yp + hp * .24, alt(C, 38, 32), T.suaveC, 'center'); else C.txt('por', xc, yp + hp * .24, 'txt', 36, T.suaveC, 'center');
       preco(C, d.por, xc, yp + hp * .24 + px * C.M.num[1] * .74 + alt(C, 30, 25), px, T.accC, 'center');
-      if (corta) { const xd = a.x + wp, wd = a.w - wp; C.ret(xd + 4, yp + 22, wd - 26, hp - 44, r0 ? r0 * .7 : 0, C.m === 'luxo' ? C.brilhante(xd, wd) : T.accC); const cc = C.m === 'luxo' ? '#17110a' : sobre(T.accC), xm = xd + 4 + (wd - 26) / 2;
+      if (corta) { const xd = a.x + wp, wd = a.w - wp; C.ret(xd + 4, yp + 22, wd - 26, hp - 44, r0 ? r0 * .7 : 0, C.az ? C.ouro(yp - hp * .2, hp * 1.3) : C.m === 'luxo' ? C.brilhante(xd, wd) : T.accC); const cc = C.az ? '#0b4450' : C.m === 'luxo' ? '#17110a' : sobre(T.accC), xm = xd + 4 + (wd - 26) / 2;
         C.txt('você economiza', xm, yp + hp * .42, 'txt', C.cabe('você economiza', 'txt', 32, wd - 60), cc, 'center'); C.txt(reais(poupa), xm, yp + hp * .42 + alt(C, 74, 60), 'num', C.cabe(reais(poupa), 'num', alt(C, 66, 56), wd - 60), cc, 'center'); }
       if (hz) C.txt(d.prazo, C.esq ? a.x : W / 2, a.y + a.h - 4, 'txt', C.cabe(d.prazo, 'txt', 31, a.w), T.suave, C.al);
     } });
@@ -456,11 +465,12 @@
       const { T, W } = C, a = C.area(1), lin = [['estrela', d.vale], ['agenda', d.quando], ['relogio', d.ate]].filter(x => String(x[1] || '').trim()), hl = alt(C, 112, 86), hc = lin.length ? lin.length * hl + alt(C, 44, 32) : 0, yc = a.y + a.h - hc;
       const tt = pilha(C, [B.scr(d.titulo, alt(C, 150, 112), { lin: 2 })], { x: a.x, y: a.y, w: a.w, h: alt(C, 290, 190) }, 'topo'), alto = yc - tt.y1 - alt(C, 110, 84), ym = tt.y1 + (yc - tt.y1) / 2 - alt(C, 8, 6);
       if (Number(d.pct) > 0) {
-        const n = String(d.pct), px = Math.min(C.cabe(n + '%', 'num', 900, a.w - 40), alto / (C.M.num[1] * .8)), w = C.larg(n, 'num', px), wp = C.larg('%', 'num', px * .5), x = C.esq ? a.x - px * .03 : W / 2 - (w + wp) / 2, h = px * C.M.num[1] * .7, yb = ym + h / 2;
-        C.txt(n, x, yb, 'num', px, T.tinta); C.txt('%', x + w + 8, yb - h + px * .5 * C.M.num[1] * .7, 'num', px * .5, T.tinta); C.txt('off', x + w + 14, yb - px * (/luxo|requinte/.test(C.m) ? .09 : .02), 'scr', px * .27, T.acc);
+        const n = String(d.pct), px = Math.min(C.cabe(n + '%', 'num', 900, a.w - (C.az ? 330 : 40)), (alto - (C.az ? alt(C, 200, 90) : 0)) / (C.M.num[1] * .8)), w = C.larg(n, 'num', px), wp = C.larg('%', 'num', px * .5), x = C.esq ? a.x - px * .03 : W / 2 - (w + wp) / 2, h = px * C.M.num[1] * .7, yb = ym + h / 2 - (C.az ? alt(C, 50, 0) : 0);
+        if (C.az) { festa(C, x - 56, yb - h - 44, w + wp + 120, h + 88); if (C.story) selosAzul(C, yc - 62); }
+        numerao(C, n, x, yb, px, h); numerao(C, '%', x + w + 8, yb - h + px * .5 * C.M.num[1] * .7, px * .5, px * .5 * C.M.num[1] * .7); C.txt('off', x + w + 14, yb - px * (/luxo|requinte/.test(C.m) ? .09 : .02), 'scr', px * .27, T.acc);
       } else {
         const px = Math.min(C.cabe(reais(d.preco).replace('R$ ', ''), 'num', alt(C, 430, 330), a.w * .72), (alto - (d.antes ? alt(C, 90, 66) : 0)) / (C.M.num[1] * .8)), h = px * C.M.num[1] * .7, yb = ym + h / 2 + (d.antes ? alt(C, 34, 22) : 0);
-        if (Number(d.antes) > 0) riscado(C, 'de ' + reais(d.antes), C.esq ? a.x : W / 2, yb - h - alt(C, 44, 28), alt(C, 50, 42), T.tinta, C.al); preco(C, d.preco, C.esq ? a.x : W / 2, yb, px, T.tinta, C.al);
+        if (Number(d.antes) > 0) riscado(C, 'de ' + reais(d.antes), C.esq ? a.x : W / 2, yb - h - alt(C, 44, 28), alt(C, 50, 42), T.tinta, C.al); preco(C, d.preco, C.esq ? a.x : W / 2, yb, px, C.az ? C.ouro(yb - h, h) : T.tinta, C.al);
       }
       if (!hc) return; cartao(C, a.x, yc, a.w, hc);
       lin.forEach((l, i) => { const y = yc + alt(C, 22, 16) + hl * i, m = y + hl / 2, r = hl * .3, x = a.x + 46; if (i) fio(C, x, y, a.w - 92, T.linhaC); selo(C, l[0], x + r, m, r, true, T.accC);
@@ -483,7 +493,7 @@
     desenhar(C, d) {
       const { T, W, H, g, m } = C, a = C.area(1), p = C.op.paleta, k = alt(C, 1, .76);
       // flores nos cantos (nos modelos alinhados à esquerda, só à direita, para não encostar no texto; no editorial, embaixo, porque o @ fica no alto)
-      const f1 = m === 'luxo' ? '#e2c892' : m === 'moderno' ? mix(p[1] || '#ffd21f', '#ffffff', .1) : mix(p[p.length > 1 && m !== 'aurora' ? 1 : 0], '#ffffff', .34), f2 = mix(f1, '#ffffff', .5), v = '#7c9470', mi = '#f4d58a';
+      const f1 = C.az ? '#eefafa' : m === 'luxo' ? '#e2c892' : m === 'moderno' ? mix(p[1] || '#ffd21f', '#ffffff', .1) : mix(p[p.length > 1 && m !== 'aurora' ? 1 : 0], '#ffffff', .34), f2 = C.az ? '#7fd0da' : mix(f1, '#ffffff', .5), v = C.az ? '#3d98a2' : '#7c9470', mi = '#f4d58a';
       const ramalhete = (cx, cy, sx, sy, s) => { const fl = [[330, -46, 86, .5, f1], [196, -30, 132, .8, f2], [84, 186, 116, .1, f2], [-26, 330, 84, .9, f1], [18, 26, 172, .3, f1]]; fl.forEach((b, i) => { for (let j = 0; j < 4; j++) L.folha(g, cx + sx * b[0] * s, cy + sy * b[1] * s, b[2] * 1.5 * s, j * 1.57 + i * .8, mix(v, j % 2 ? '#ffffff' : '#20301e', .18)); }); fl.forEach(b => L.flor(g, cx + sx * b[0] * s, cy + sy * b[1] * s, b[2] * s, b[4], mi, b[3])); };
       if (m === 'editorial') ramalhete(W, H, -1, -1, k); else ramalhete(W, 0, -1, 1, k * (C.esq ? 1 : .92)); if (!C.esq) ramalhete(0, H, 1, -1, k * .68);
       if (!d.de) d = Object.assign({}, d, { de: new Date().toISOString().slice(0, 10) });
@@ -574,7 +584,8 @@
   function pintar(id, op) {
     usarNicho(op.studio && op.studio.nicho);
     const m = achar(id), mod = L.MODELOS[op.modelo] ? op.modelo : 'basico', d = op.completo ? Object.assign({}, op.dados) : dadosDe(m, op.dados), pg = op.pagina || 0, n = paginas(id, op.dados), fmt = m.so || op.formato || 'story', t = m.tam || (fmt === 'feed' ? [1080, 1350] : [1080, 1920]);
-    const chao = m.chaoM && m.chaoM[mod] || m.chaoDM && m.chaoDM[mod] && m.chaoDM[mod][d.desenho] || (m.chaoDe ? m.chaoDe(pg, n) : m.chaoD ? m.chaoD(d) : m.chao);
+    const az = window.LumiAzul && LumiAzul.ehAzul(op.paleta), chaoAz = az && (id === 'data' ? { natal: 3, fogos: 2, flores: 1, coracoes: 2 }[d.desenho] : id === 'regras' || id === 'vago' ? 2 : m.chaoM && m.chao);   // no azul-petróleo o fundo não depende do modelo
+    const chao = chaoAz || m.chaoM && m.chaoM[mod] || m.chaoDM && m.chaoDM[mod] && m.chaoDM[mod][d.desenho] || (m.chaoDe ? m.chaoDe(pg, n) : m.chaoD ? m.chaoD(d) : m.chao);
     const C = L.criar({ modelo: mod, paleta: op.paleta && op.paleta.length ? op.paleta : L.PALETAS[mod], studio: Object.assign({ nome: 'Seu studio' }, op.studio), fotos: (op.fotos || []).filter(Boolean) }, chao, t[0], t[1]);
     m.desenhar(C, d, pg, n);
     if (!m.semMarca) { if (!C.semTopo) topo(C, m.claroTopo ? '#ffffff' : null); if (!C.semPe) rodape(C, op.botao === undefined ? m.cta : op.botao, C.pe); }
