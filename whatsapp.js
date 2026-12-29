@@ -46,7 +46,7 @@
     fecharAviso();
     aviso = document.createElement('div');
     aviso.setAttribute('role', 'status');
-    aviso.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:8px 6px 8px 16px;border-radius:16px;background:#1d1b22;color:#fff;font:500 16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)';
+    aviso.style.cssText = 'position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:8px 6px 8px 16px;border-radius:16px;background:#1d1b22;color:#fff;font:500 16px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)';
     const frase = document.createElement('span');
     frase.textContent = 'O WhatsApp não abriu?';
     const link = document.createElement('a');
@@ -62,6 +62,7 @@
     fechar.addEventListener('click', fecharAviso);
     aviso.append(frase, link, fechar);
     document.body.appendChild(aviso);
+    relogio = setTimeout(fecharAviso, 15000);   // some sozinho depois de um tempo
   }
 
   function abrirApp(app, site) {
