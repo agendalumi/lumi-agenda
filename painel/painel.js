@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – painel.js (versão v4.0.1, 28/12/2026)
+ * LUMI AGENDA – painel.js (versão v4.1.3, 29/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
@@ -2232,8 +2232,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const f = AT.fotos[a.id_agendamento] || (AT.fotos[a.id_agendamento] = {});
     const tile = (tipo, rot) => '<label class="foto" data-tipo="' + tipo + '"><b>' + rot + '</b>' +
       (f[tipo] ? '<img src="' + f[tipo] + '" alt="Foto de ' + rot.toLowerCase() + '">' : a['foto_' + tipo] ? '<span>Foto salva ✓<br><small>toque para ver ou trocar</small></span>' :
-        '<span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Tirar foto</span>') +
-      '<input type="file" accept="image/*" capture="environment"></label>';
+        '<span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Colocar foto</span>') +
+      '<input type="file" accept="image/*" capture="environment" data-camera><input type="file" accept="image/*" data-galeria></label>';
     let acoes;
     if (a.status === 'confirmado') {
       acoes = '<button class="go" data-fin>Finalizar atendimento</button>' +
@@ -2261,15 +2261,21 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     carregarFichaAt(a);
     carregarAnamneseAt(a);
     c.querySelectorAll('.foto').forEach(l => {
-      const tipo = l.dataset.tipo, inp = l.querySelector('input');
-      if (a['foto_' + tipo] && !f[tipo]) l.addEventListener('click', ev => {
-        if (ev.target === inp) return;
+      // v4.1.3: a dona escolhe entre a câmera e a galeria. São dois campos porque, em
+      // alguns celulares Android, um campo só abre a galeria sem oferecer a câmera.
+      const tipo = l.dataset.tipo, camera = l.querySelector('[data-camera]'), galeria = l.querySelector('[data-galeria]');
+      l.addEventListener('click', ev => {
+        if (ev.target === camera || ev.target === galeria) return;
         ev.preventDefault();
-        abrirSheet('<h3>Foto de ' + tipo + '</h3><div class="acts"><button class="btn" data-ver>Ver foto</button><button class="go" data-trocar>Tirar outra</button><button class="lnk" data-fechar>Fechar</button></div>');
-        $('sheetIn').querySelector('[data-ver]').onclick = () => verFotoPrivada(a['foto_' + tipo], 'Foto de ' + tipo + ' · ' + a.cliente_nome);
-        $('sheetIn').querySelector('[data-trocar]').onclick = () => { fecharSheet(); inp.click(); };
+        const salva = a['foto_' + tipo];
+        abrirSheet('<h3>Foto de ' + tipo + '</h3><div class="acts">' + (salva ? '<button class="btn" data-ver>Ver foto</button>' : '') +
+          '<button class="go" data-tirar>' + (salva ? 'Tirar outra' : 'Tirar foto') + '</button><button class="btn" data-escolher>Escolher da galeria</button><button class="lnk" data-fechar>Fechar</button></div>');
+        const s = $('sheetIn');
+        if (salva) s.querySelector('[data-ver]').onclick = () => verFotoPrivada(salva, 'Foto de ' + tipo + ' · ' + a.cliente_nome);
+        s.querySelector('[data-tirar]').onclick = () => { fecharSheet(); camera.click(); };
+        s.querySelector('[data-escolher]').onclick = () => { fecharSheet(); galeria.click(); };
       });
-      inp.addEventListener('change', () => { if (inp.files && inp.files[0]) enviarFotoAt(a, tipo, inp.files[0]); });
+      [camera, galeria].forEach(inp => inp.addEventListener('change', () => { if (inp.files && inp.files[0]) enviarFotoAt(a, tipo, inp.files[0]); }));
     });
     const on = (sel, fn) => { const b = c.querySelector(sel); if (b) b.onclick = fn; };
     on('[data-comp]', () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome));
