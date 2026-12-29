@@ -558,6 +558,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return h;
   }
 
+  /** v4.2: com quantas faltas a cliente deixa de agendar pelo link (vazio = 3, 0 = nunca). */
+  const limiteFaltas = c => { const v = c && c.faltas_bloqueio; return v == null || v === '' ? 3 : num(v); };
+
   // Rascunho: uma cópia de tudo o que a dona já tem, para ela mexer sem estragar nada até confirmar
   function montarRascunho() {
     const e = ME.estabelecimento, c = ME.config, sv = ME.servicos || [];
@@ -574,7 +577,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       ini: p ? p.inicio : '09:00', fim: p ? p.fim : '18:00', porDia: porDia,
       almoco: !!comAlmoco, almIni: comAlmoco ? comAlmoco.almoco_inicio : '12:00', almFim: comAlmoco ? comAlmoco.almoco_fim : '13:00',
       intervalo: num(c.intervalo_min), prazo: num(c.prazo_cancelar_horas) || 24, cancel: sim(c.cancelamento_ligado),
-      janela: String(c.janela_dias) === '0' ? 0 : num(c.janela_dias) || 15, ocupados: sim(c.mostrar_ocupados), cupomLigado: sim(c.cupom_ligado),
+      janela: String(c.janela_dias) === '0' ? 0 : num(c.janela_dias) || 15, ocupados: sim(c.mostrar_ocupados), faltas: limiteFaltas(c), cupomLigado: sim(c.cupom_ligado),
       cupons: (ME.cupons || []).map(x => Object.assign({}, x)),
       antes: { servicos: sv.map(x => Object.assign({}, x)), cupons: (ME.cupons || []).map(x => Object.assign({}, x)) },   // como estava ao abrir (dois aparelhos)
       servicos: sv.map(x => Object.assign({}, x)),
@@ -1042,6 +1045,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       g: 'agenda', titulo: 'Os horários já ocupados aparecem para a cliente?',
       html: d => '<div class="opts">' + opt('nao', 'Esconder', !d.ocupados, 'ela só vê os horários livres') + opt('sim', 'Mostrar riscados', d.ocupados, 'ela vê que a agenda está movimentada') + '</div>',
       tocar: (d, v) => { d.ocupados = v === 'sim'; return 'avancar'; },
+      prox: () => W.grupo === 'agenda' && pode('bloquear_cliente') ? 'faltas' : depoisDe('agenda')
+    },
+    // v4.2: só em Ajustes > Regras da agenda (o primeiro uso continua do mesmo tamanho)
+    faltas: {
+      g: 'agenda', titulo: 'Com quantas faltas a cliente não pode mais agendar pelo link?',
+      dica: 'Ela ainda consegue falar com você no WhatsApp, e você pode liberar quando quiser, na ficha dela. Se você diminuir o número, quem já tem essas faltas fica bloqueada na hora.',
+      html: d => '<div class="opts g2">' + [1, 2, 3, 4, 5].concat(d.faltas > 5 ? [d.faltas] : []).map(n => opt(n, n + (n === 1 ? ' falta' : ' faltas'), d.faltas === n, n === 3 ? 'o padrão' : '')).join('') + opt(0, 'Nunca bloquear', d.faltas === 0, 'só quando eu quiser') + '</div>',
+      tocar: (d, v) => { d.faltas = +v; return 'avancar'; },
       prox: () => depoisDe('agenda')
     },
     cupom: {
@@ -1356,6 +1367,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       L.push(['Cancelar ou remarcar', d.cancel ? 'Até ' + d.prazo + ' h antes' : 'Só falando com você']);
       L.push(['Agenda aberta para', NOMES_JANELA[d.janela]]);
       L.push(['Horários ocupados', d.ocupados ? 'Aparecem riscados' : 'Ficam escondidos']);
+      if (W.grupo === 'agenda' && pode('bloquear_cliente')) L.push(['Bloquear no link', d.faltas ? 'Com ' + nFaltas(d.faltas) : 'Nunca por faltas']);
     }
     if (t || g === 'sinal') L.push(['Sinal', d.sinal ? brl(d.sinalValor) + ' · ' + (d.sinalModo === 'mp' && mpConectado() ? 'Mercado Pago' : 'Pix ' + esc(d.sinalPix)) : 'Sem sinal']);
     if (t || g === 'cupons') {
@@ -1459,6 +1471,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       }
       if (t || g === 'servicos') { const m = soMudados('servicos', d.servicos, d.antes.servicos, 'id_servico'); tudo.servicos = m.servicos; tudo.vistos_servicos = m.vistos; }
       if (t || g === 'agenda') Object.assign(cfg, { cancelamento_ligado: d.cancel ? 'sim' : 'nao', prazo_cancelar_horas: d.prazo, janela_dias: d.janela, mostrar_ocupados: d.ocupados ? 'sim' : 'nao' });
+      if (g === 'agenda' && pode('bloquear_cliente')) cfg.faltas_bloqueio = d.faltas;   // v4.2
       if (t || g === 'cupons') {
         cfg.cupom_ligado = d.cupomLigado ? 'sim' : 'nao';
         if (d.cupomLigado) { const m = soMudados('cupons', d.cupons, d.antes.cupons, 'codigo'); tudo.cupons = m.cupons; tudo.vistos_cupons = m.vistos; }
@@ -1866,7 +1879,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const e = ME.estabelecimento, c = ME.config, d = montarRascunho();
     $('rHorarios').textContent = textoDias(d.dias) + (d.dias.length && d.mesmo ? ' · ' + d.ini + ' às ' + d.fim : '');
     $('rServicos').textContent = d.servicos.length + ' serviço(s)';
-    $('rAgenda').textContent = (d.cancel ? 'Cancelar até ' + d.prazo + ' h antes' : 'Sem cancelar pelo link') + ' · agenda ' + (d.janela ? 'de ' : '') + NOMES_JANELA[d.janela].toLowerCase();
+    $('rAgenda').textContent = (d.cancel ? 'Cancelar até ' + d.prazo + ' h antes' : 'Sem cancelar pelo link') + ' · agenda ' + (d.janela ? 'de ' : '') + NOMES_JANELA[d.janela].toLowerCase() + (!pode('bloquear_cliente') ? '' : d.faltas ? ' · bloqueia com ' + d.faltas + (d.faltas === 1 ? ' falta' : ' faltas') : ' · não bloqueia por faltas');
     $('rLiberar').textContent = 'Aberta até ' + fmtDMA(fimDaAgenda()) + (liberadaAte() ? ' · liberada por você' : '');
     const futuros = (ME.bloqueios || []).filter(b => (b.data_fim || b.data) >= hoje()).length;
     $('rBloqueios').textContent = futuros ? futuros + ' próximo(s)' : 'Feche um dia ou um horário';
@@ -1922,6 +1935,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   $('btConta').onclick = () => abrirConta();
   $('btAvaliacoes').onclick = () => abrirAvaliacoes();
   $('btAnamnese').onclick = () => abrirHubAnamnese();
+  $('btZerar').onclick = () => abrirZerar();   // v4.2
   $('btTema').onclick = () => escolherTema();
   $('btAvisos').onclick = () => abrirAvisos();
   $('btInstalar').onclick = () => abrirInstalacao();
@@ -2440,8 +2454,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         (a.foto_antes || a.foto_depois ? '<div class="thumbs">' + (a.foto_antes ? '<button type="button" data-foto="' + esc(a.foto_antes) + '" data-rot="Antes · ' + esc(fmtDM(a.data)) + '">Antes</button>' : '') + (a.foto_depois ? '<button type="button" data-foto="' + esc(a.foto_depois) + '" data-rot="Depois · ' + esc(fmtDM(a.data)) + '">Depois</button>' : '') + (a.foto_antes && a.foto_depois ? '<button type="button" data-ad="' + esc(a.id_agendamento) + '">Story</button>' : '') + '</div>' : '') +
         '</div><div style="text-align:right">' + brl(a.valor_recebido || a.valor_final) + '<br>' + tagStatus(a.status) + '</div></div>').join('') : '<span>Sem histórico.</span>') + '</div>' +
       (r.avaliacoes.length ? '<div class="sec"><h3>Avaliações dela</h3></div>' + r.avaliacoes.map(v => '<div class="av-it' + (v.media < 3 ? ' baixa' : '') + '"><div class="t"><b>' + esc(v.servico_nome) + '</b>' + estrelas(v.media) + '</div>' + (v.comentario ? '<p>“' + esc(v.comentario) + '”</p>' : '') + '</div>').join('') : '') +
-      '<div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
+      '<div class="acts">' + ($('vApp').hidden ? '' : '<button class="btn red" data-excluir>Excluir cliente</button>') + '<button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
+    if (el.querySelector('[data-excluir]')) el.querySelector('[data-excluir]').onclick = () => excluirCliente(c);   // v4.2
     el.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFotoPrivada(b.dataset.foto, b.dataset.rot));
     el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { const a = r.historico.filter(x => x.id_agendamento === b.dataset.ad)[0]; if (a) montagemAntesDepois(a); });
     el.querySelector('[data-anamnese]').onclick = () => abrirAnamnese(c.whatsapp, { nome: c.nome });
@@ -2462,17 +2477,19 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     };
   }
 
-  // ---------- Bloquear cliente (manual ou com 3 faltas) ----------
+  // ---------- Bloquear cliente (manual ou por faltas) ----------
+  const nFaltas = n => n + (n === 1 ? ' falta' : ' faltas');
   function htmlBloqueio(b) {
     if (!b) return '';
     if (b.bloqueada) {
       const motivo = b.manual ? 'Você bloqueou esta cliente' + (b.desde ? ' em ' + fmtDM(b.desde.slice(0, 10)) : '') + '.'
-        : 'Ela chegou a ' + b.limite + ' faltas.';
+        : 'Ela chegou a ' + nFaltas(b.limite) + '.';
       return '<div class="bloq on"><b>Bloqueada no link</b><span>' + esc(motivo) + ' Ela não consegue agendar pelo link, só falando com você no WhatsApp.</span>' +
         '<button class="btn" type="button" data-bloquear="nao">Desbloquear</button></div>';
     }
+    if (!b.limite) return '<div class="bloq"><span>As faltas não bloqueiam ninguém no seu studio. Você pode mudar em Ajustes > Regras da agenda.</span><button class="lnk" type="button" data-bloquear="sim">Bloquear esta cliente agora</button></div>';
     return '<div class="bloq"><span>' + (b.faltas_contando ? 'Faltas que contam para o bloqueio: ' + b.faltas_contando + ' de ' + b.limite + '. ' : '') +
-      'Com ' + b.limite + ' faltas, a cliente não consegue mais agendar pelo link.</span><button class="lnk" type="button" data-bloquear="sim">Bloquear esta cliente agora</button></div>';
+      'Com ' + nFaltas(b.limite) + ', a cliente não consegue mais agendar pelo link.</span><button class="lnk" type="button" data-bloquear="sim">Bloquear esta cliente agora</button></div>';
   }
   async function bloquearCliente(c, bloquear, whats) {
     carregando(true, bloquear ? 'Bloqueando...' : 'Desbloqueando...');
@@ -2482,6 +2499,87 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       abrirFicha(whats);
       if (P.tab === 'clientes' && !$('vApp').hidden) desenharClientes(true);
     } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
+  }
+
+  // ---------- v4.2: Excluir cliente e zerar agendamentos (não têm volta) ----------
+  const linRes = (t, v, cl) => '<div><span>' + t + '</span><b' + (cl ? ' class="' + cl + '"' : '') + '>' + v + '</b></div>';
+  const nDe = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+  function avisosExclusao(r) {
+    return (r.futuros ? '<p class="obs" style="margin:12px 0 0"><b>' + nDe(r.futuros, 'horário ainda vai acontecer', 'horários ainda vão acontecer') + ':</b> ' +
+      r.proximos.map(a => esc(fmtDM(a.data)) + ' às ' + esc(a.hora) + ' (' + esc(primeiroNome(a.cliente_nome)) + ')').join(', ') + (r.futuros > r.proximos.length ? ' e mais ' + (r.futuros - r.proximos.length) : '') +
+      '. O sistema não avisa a cliente: fale com ela antes.</p>' : '') +
+      (r.sinal_futuro ? '<p class="obs" style="margin:10px 0 0"><b>' + brl(r.sinal_futuro) + ' de sinal já pago</b> nesses horários. O dinheiro não volta sozinho: se for devolver, faça pelo seu banco ou pelo Mercado Pago antes de apagar.</p>' : '');
+  }
+  /** Depois de apagar: nada do que foi apagado pode ficar na memória deste aparelho. */
+  async function recarregarDepoisDeApagar() {
+    limparCache(); CL.lista = null; MN.clientes = null; AT.fichas = {}; ANA.cache = {}; NT.lista = null; LumiOfertas.mudou();
+    try { await buscarTudo(); aplicarEstudio(); trocarAba(P.tab); } catch (e) { /* a próxima atualização traz */ }
+  }
+  function erroAoAbrir(titulo, e) {
+    if (e.tipo !== 'sessao') abrirSheet('<h3>' + titulo + '</h3><p class="err">' + esc(e.message) + '</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
+  }
+
+  async function excluirCliente(c, recado) {
+    const titulo = 'Excluir ' + esc(c.nome) + '?';
+    abrirSheet('<h3>' + titulo + '</h3><div class="empty" style="margin-top:12px">Conferindo o que ela tem...</div>');
+    let r;
+    try { r = (await api('excluirCliente', { whatsapp: c.whatsapp, conferir: true })).resumo; } catch (e) { return erroAoAbrir(titulo, e); }
+    abrirSheet('<h3>' + titulo + '</h3>' + (recado ? '<p class="err">' + esc(recado) + '</p>' : '') + '<p class="hint">Isto apaga para sempre a cliente e tudo o que é dela no seu studio.</p>' +
+      '<div class="res" style="margin-top:8px">' + linRes('Agendamentos', r.agendamentos) + (r.combos ? linRes('Combos comprados', r.combos) : '') +
+      (r.fichas ? linRes('Fichas de anamnese', r.fichas) : '') + (r.avaliacoes ? linRes('Avaliações', r.avaliacoes) : '') + (r.no_site ? linRes('Antes e depois no site', r.no_site) : '') +
+      (r.recebido ? linRes('Sai das suas Finanças', brl(r.recebido), 'red') : '') + (r.em_aberto ? linRes('Ela ainda te deve', brl(r.em_aberto), 'red') : '') + '</div>' + avisosExclusao(r) +
+      (r.combos_com_sessao ? '<p class="obs" style="margin:10px 0 0">Ela tem combo com sessão para fazer, que também some.</p>' : '') +
+      (r.bloqueada ? '<p class="obs" style="margin:10px 0 0">Ela está bloqueada. Depois de excluída, o bloqueio some e ela volta a conseguir agendar pelo link.</p>' : '') +
+      '<div class="acts"><button class="btn red" data-sim>Excluir para sempre</button><button class="btn" data-nao>Voltar</button></div>');
+    const el = $('sheetIn');
+    el.querySelector('[data-nao]').onclick = () => abrirFicha(c.whatsapp);
+    el.querySelector('[data-sim]').onclick = async () => {
+      carregando(true, 'Excluindo...');
+      try {
+        const x = await api('excluirCliente', { whatsapp: c.whatsapp, confirmacao: 'EXCLUIR', vistos: r.agendamentos, vistos_futuros: r.futuros });
+        await recarregarDepoisDeApagar();
+        carregando(false); fecharSheet(); toast(x.mensagem, 4500);
+      } catch (e) {
+        carregando(false);
+        if (e.tipo === 'mudou') return excluirCliente(c, e.message);
+        erroAoAbrir(titulo, e);
+      }
+    };
+  }
+
+  async function abrirZerar(recado) {
+    const titulo = 'Zerar agendamentos';
+    abrirSheet('<h3>' + titulo + '</h3><div class="empty" style="margin-top:12px">Contando...</div>');
+    let r;
+    try { r = (await api('zerarAgendamentos', { conferir: true })).resumo; } catch (e) { return erroAoAbrir(titulo, e); }
+    if (!r.agendamentos && !r.combos) { abrirSheet('<h3>' + titulo + '</h3><p class="hint">Sua agenda já está vazia. Não há nada para apagar.</p><div class="acts"><button class="lnk" data-fechar>Fechar</button></div>'); return; }
+    abrirSheet('<h3>' + titulo + '</h3>' + (recado ? '<p class="err">' + esc(recado) + '</p>' : '') + '<p class="hint">Apaga para sempre <b>todos</b> os agendamentos do studio, os passados e os futuros.</p>' +
+      '<div class="res" style="margin-top:8px">' + linRes('Agendamentos', r.agendamentos) + linRes('Já atendidos', r.atendidos) + linRes('Ainda vão acontecer', r.futuros, r.futuros ? 'red' : '') +
+      linRes('Sai das suas Finanças', '<span id="zeSai" style="color:inherit">' + brl(r.sai_sem_combos) + '</span>', 'red') + (r.em_aberto ? linRes('Contas em aberto que somem', '<span id="zeAberto" style="color:inherit">' + brl(r.aberto_sem_combos) + '</span>', 'red') : '') + '</div>' + avisosExclusao(r) +
+      '<p class="hint" style="margin:12px 0 0"><b>Também sai:</b> o histórico, as faltas, as notificações, os comprovantes e as fotos dos atendimentos' + (r.no_site_sem_nota ? ', e do seu site ' + nDe(r.no_site_sem_nota, 'antes e depois sem avaliação', 'antes e depois sem avaliação') : '') + '.</p>' +
+      '<p class="hint" style="margin:6px 0 0"><b>Continua:</b> clientes, observações, fichas de anamnese, avaliações respondidas, serviços, preços e configurações.</p>' +
+      (r.combos ? '<label class="fin-site"><input type="checkbox" id="zeCombos"><span><b>Apagar também os combos vendidos (' + r.combos + ')</b><small>Sem marcar, os combos pagos continuam valendo, com as sessões já feitas contadas, e o valor deles fica nas Finanças.</small></span></label>' : '') +
+      '<div class="f" style="margin-top:14px"><label>Para confirmar, digite ZERAR<input class="inp" id="zePalavra" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></div>' +
+      '<div class="acts"><button class="btn red" data-sim disabled>Zerar agendamentos</button><button class="lnk" data-fechar>Desistir</button></div>');
+    const el = $('sheetIn'), ck = $('zeCombos'), bt = el.querySelector('[data-sim]');
+    const olhar = () => { bt.disabled = $('zePalavra').value.trim().toUpperCase() !== 'ZERAR' || !(r.agendamentos || (ck && ck.checked)); };
+    $('zePalavra').addEventListener('input', olhar);
+    if (ck) ck.addEventListener('change', () => { $('zeSai').textContent = brl(ck.checked ? r.sai_com_combos : r.sai_sem_combos); if ($('zeAberto')) $('zeAberto').textContent = brl(ck.checked ? r.em_aberto : r.aberto_sem_combos); olhar(); });
+    bt.onclick = async () => {
+      const combos = !!(ck && ck.checked);
+      carregando(true, 'Fazendo a cópia de segurança e apagando... Pode levar 1 minuto.');
+      try {
+        await api('zerarAgendamentos', { confirmacao: 'ZERAR', combos: combos, vistos: r.agendamentos, vistos_futuros: r.futuros });
+        await recarregarDepoisDeApagar();
+        carregando(false);
+        abrirSheet('<div class="fim"><div class="ok">✓</div><h3>Agendamentos zerados</h3><p class="hint">' + nDe(r.agendamentos, 'agendamento apagado', 'agendamentos apagados') + '. Sua agenda está vazia e pronta para começar.</p></div><div class="acts"><button class="go" data-pronto>Pronto</button></div>');
+        $('sheetIn').querySelector('[data-pronto]').onclick = () => location.reload();   // recarrega: as fotos apagadas saem de todas as telas
+      } catch (e) {
+        carregando(false);
+        if (e.tipo === 'mudou') return abrirZerar(e.message);
+        erroAoAbrir(titulo, e);
+      }
+    };
   }
 
   // ---------- v2.2: Ficha de anamnese ----------
@@ -3326,7 +3424,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     aniversariantes: ['Aniversariantes do mês', 'Veja quem faz aniversário no mês e mande os parabéns pelo WhatsApp com um toque.'],
     anamnese_pdf: ['Ficha de anamnese', 'Fichas prontas para o tipo do seu studio, para baixar em PDF ou imprimir.'],
     anamnese_online: ['A ficha online', 'A cliente preenche a anamnese pelo celular, pelo link que vai no lembrete da véspera.'],
-    bloquear_cliente: ['Bloquear cliente', 'Com 3 faltas, ou quando você quiser, a cliente não agenda mais pelo link.'],
+    bloquear_cliente: ['Bloquear cliente', 'Com o número de faltas que você escolher, ou quando você quiser, a cliente não agenda mais pelo link.'],
     avisos: ['O aviso no celular', 'Receba um aviso na hora em que uma cliente agendar, remarcar ou cancelar.'],
     sinal_pix: ['O sinal', 'Peça um sinal no Pix para garantir o horário e diminuir as faltas.'],
     sinal_mp: ['O sinal pelo Mercado Pago', 'Pix que confirma sozinho e cai direto na sua conta.'],
