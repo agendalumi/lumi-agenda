@@ -282,7 +282,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     else {
       const meses = pl === 'completo' && D.periodos && D.periodos[D.periodo] ? D.periodos[D.periodo].meses || 1 : 1;
       t += ' Depois, <b>' + esc(D.nomes[pl]) + '</b> ' + (meses > 1 ? brl(mes) + '/mês (' + brl(mes * meses) + ' a cada ' + meses + ' meses)' : brl(mes) + ' por mês') + '.';
-      if (c && c.tipo === 'master') t += pl === 'completo' && D.periodo === 'mensal' ? ' Com o cupom <b>' + esc(c.codigo) + '</b>, a primeira mensalidade sai por <b>' + brl(mes * (1 - c.desconto / 100)) + '</b>.' : '';
+      if (c && c.tipo === 'master') t += c.desconto && pl === 'completo' && D.periodo === 'mensal' ? ' Com o cupom <b>' + esc(c.codigo) + '</b>, a primeira mensalidade sai por <b>' + brl(mes * (1 - c.desconto / 100)) + '</b>.' : '';
       else if (c && c.desconto) t += ' Com o cupom <b>' + esc(c.codigo) + '</b>: ' + esc(c.texto) + '.';
     }
     $('resumo').innerHTML = t;
@@ -298,7 +298,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     } else $('boxDesconto').hidden = true;
     $('cupomMsg').className = 'msg ok';
     $('cupomMsg').textContent = '✓ Cupom ' + c.codigo + ': ' + c.texto + (c.tipo === 'master' ? '.' : '.');
-    if (c.so_ultimate_mensal) { D.plano = 'completo'; D.perUlt = 'mensal'; $('dicaPlano').textContent = 'Seu cupom vale no Ultimate mensal. Você testa grátis e a primeira mensalidade, com o desconto, só vence no fim do teste.'; }
+    if (c.so_ultimate_mensal) { D.plano = 'completo'; D.perUlt = 'mensal'; $('dicaPlano').textContent = 'Seu cupom vale no Ultimate mensal. Você testa grátis e a primeira mensalidade só vence no fim do teste.'; }
   }
   async function aplicarCupom(silencioso) {
     const t = $('cupom').value.trim().toUpperCase();

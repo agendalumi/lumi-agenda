@@ -11,8 +11,8 @@
  * v3.2: Indicações. Todo studio tem um cupom (ex.: BELLA). A tela
  * Indicações mostra o ranking pelo líquido e o saldo que cada studio
  * ganhou (a cada 5 indicações pagas).
- * v3.3: aba Cupons. No alto, os SEUS cupons master (30 dias grátis + 50%
- * no mês seguinte do Ultimate mensal), com liga e desliga. Embaixo, todos
+ * v3.3: aba Cupons. No alto, os SEUS cupons master (1 mês grátis no
+ * Ultimate mensal, sem desconto na mensalidade: v4.5), com liga e desliga. Embaixo, todos
  * os studios em ordem alfabética: "Habilitar master" faz o próprio cupom
  * do studio (ex.: BELLA) valer como master, e "Fixar" deixa no alto.
  * v3.4: Página de vendas. O link (com ou sem cupom) para divulgar, a
@@ -157,7 +157,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   try { if (localStorage.getItem('lumi_master_modo') === 'lista') MODO = 'lista'; } catch (e) { /* navegador sem armazenamento */ }
   let ATUAL = null;        // studio aberto no detalhe
   let EDIT = {};           // campos em edição no detalhe
-  let REGRAS_IND = { normal: { desconto: 0, texto: 'Sem desconto' }, especial: { desconto: 50, dias_teste: 30, texto: '30 dias grátis + 50% de desconto no mês seguinte, assinando o Ultimate mensal', sufixo: '' } };
+  let REGRAS_IND = { normal: { desconto: 0, texto: 'Sem desconto' }, especial: { desconto: 0, dias_teste: 30, texto: '1 mês grátis, assinando o Ultimate mensal', sufixo: '' } };
+  const diasGratis = n => num(n) === 30 ? '1 mês grátis' : num(n) + ' dias grátis';
   let IND_DADOS = null;    // ranking da tela Indicações (masterIndicacoes)
   let IND_FILTRO = 'todos';
   let IND_ATUAL = null;    // studio aberto na tela de indicação
@@ -785,7 +786,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   const mesNome = m => { const n = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']; return n[num(m.slice(5, 7)) - 1] + '/' + m.slice(0, 4); };
   const SIT_IND = { em_dia: ['Em dia', 'g'], vence_hoje: ['Vence hoje', 'y'], atrasado: ['Atrasado', 'y'], bloqueado: ['Bloqueado', 'r'], vitalicio: ['Vitalício', 'g'], free: ['Free', 'n'] };
 
-  /** Mensagem para a dona com o cupom dela (o de 50% quando a condição especial está ligada). */
+  /** Mensagem para a dona com o cupom dela (o master quando está habilitado). */
   function msgCupom(e, cupomEsp) {
     const c = cupomEsp || e.cupom_indicacao, link = String(e.link_indicacao || '').replace(/\?c=.*$/, '?c=' + c);
     return 'Oi, ' + primeiroNome(e.nome_pessoa) + '! Seu cupom de indicação do Lumi Agenda é ' + c + '.\n\n' +
@@ -809,9 +810,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<p class="hint" style="margin:0">Cupom dela para indicar: ' + (e.cupom_indicacao ? '<span class="cupom">' + esc(e.cupom_indicacao) + '</span>' : '<b>nasce ao salvar</b>') +
       '</p>' +
       '<div class="campo"><span>Cupom master</span>' +
-      botoes('cupom_especial', [['nao', 'Desabilitado', (num(REGRAS_IND.normal.dias_teste) || 7) + ' dias grátis' + (num(REGRAS_IND.normal.desconto) ? ' + ' + num(REGRAS_IND.normal.desconto) + '%' : '')], ['sim', 'Habilitado', (num(REGRAS_IND.especial.dias_teste) || 30) + ' dias grátis + ' + REGRAS_IND.especial.desconto + '%']]) +
+      botoes('cupom_especial', [['nao', 'Desabilitado', (num(REGRAS_IND.normal.dias_teste) || 7) + ' dias grátis' + (num(REGRAS_IND.normal.desconto) ? ' + ' + num(REGRAS_IND.normal.desconto) + '%' : '')], ['sim', 'Habilitado', diasGratis(REGRAS_IND.especial.dias_teste || 30)]]) +
       '<p class="hint" style="margin:0">' + (EDIT.cupom_especial === 'sim'
-        ? 'Quem entrar com o cupom ' + esc(cup50 || 'dela') + ' ganha ' + esc(String(REGRAS_IND.especial.texto)) + '. Desabilitar depois não tira o desconto de quem já entrou.'
+        ? 'Quem entrar com o cupom ' + esc(cup50 || 'dela') + ' ganha ' + esc(String(REGRAS_IND.especial.texto)) + '. Desabilitar depois não tira o mês grátis de quem já entrou.'
         : 'Com o cupom normal, quem ela indicar ganha ' + esc(String(REGRAS_IND.normal.texto).toLowerCase()) + '. Habilite o master só nos studios que você escolher (também dá na aba Cupons).') + '</p></div>' +
       (sal ? '<div class="res"><div><span>Indicações que já contaram</span><b>' + sal.indicacoes_pagas + '</b></div>' +
         '<div><span>Para o próximo saldo</span><b>' + sal.na_fila + ' de ' + sal.por_premio + ' (faltam ' + sal.faltam + ')</b></div>' +
@@ -1118,7 +1119,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   // 12. v3.3: aba Cupons
   //  No alto (fixo): os SEUS cupons master, com liga e desliga.
   //  Embaixo: todos os studios em ordem alfabética, com "Habilitar master"
-  //  (o próprio cupom do studio passa a valer 30 dias + 50%) e "Fixar"
+  //  (o próprio cupom do studio passa a valer 1 mês grátis) e "Fixar"
   //  (igual fixar conversa no WhatsApp: fica no alto, mas sempre abaixo
   //  dos seus cupons).
   // ---------------------------------------------------------------
@@ -1132,11 +1133,11 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       desenharCupons();
     } catch (e) { if (e.tipo !== 'sessao' && !silencioso) toast(e.message, 5000); }
   }
-  const textoMaster = p => num(p.dias_teste || REGRAS_IND.especial.dias_teste || 30) + ' dias grátis + ' + num(p.desconto_pct || REGRAS_IND.especial.desconto) + '% no mês seguinte (Ultimate mensal)';
+  const textoMaster = p => diasGratis(p.dias_teste || REGRAS_IND.especial.dias_teste || 30) + ' (Ultimate mensal)';
   function desenharCupons() {
     const meus = (CUP.meus || []).filter(p => p.tipo === 'master');
     $('cupMeus').innerHTML = '<div style="display:flex;gap:10px;align-items:center"><h3 style="font-size:18px;flex:1">Meus cupons</h3><button class="go" type="button" id="cupNovo" style="width:auto;min-height:44px">+ Novo cupom</button></div>' +
-      '<p class="hint" style="margin:4px 0 10px">Cupons seus para divulgar (ex.: LUMI30). Quem se cadastra com eles ganha ' + esc(REGRAS_IND.especial.texto) + '. Desligue quando a promoção acabar: quem já entrou continua com o desconto.</p>' +
+      '<p class="hint" style="margin:4px 0 10px">Cupons seus para divulgar (ex.: LUMI30). Quem se cadastra com eles ganha ' + esc(REGRAS_IND.especial.texto) + '. Desligue quando a promoção acabar: quem já entrou continua com o mês grátis.</p>' +
       '<div class="pags">' + (meus.length ? meus.map(p => '<div class="promo cup-meu' + (sim(p.ativo) ? '' : ' off') + '"><div class="grow"><b>' + esc(p.nome) + '</b> <span class="cupom esp">' + esc(p.codigo) + '</span>' +
         '<small>' + esc(textoMaster(p)) + (p.valido_ate ? ' · até ' + fmtDMA(p.valido_ate) : '') + ' · ' + p.usos + ' cadastro(s), ' + p.pagos + ' pagando' + (sim(p.ativo) && !p.valendo ? ' · venceu' : '') + '</small></div>' +
         '<label class="sw" title="Ligar ou desligar"><input type="checkbox" data-ligar="' + esc(p.id_promo) + '"' + (sim(p.ativo) ? ' checked' : '') + '><i></i></label>' +
@@ -1175,9 +1176,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   }
   /** Janela para criar ou editar um cupom master seu. */
   function janelaCupomMaster(p) {
-    const pcts = [30, 40, 50, 60, 100], diasOp = [7, 15, 30, 45, 60];
-    let pct = p ? num(p.desconto_pct) : num(REGRAS_IND.especial.desconto) || 50, dias = p ? num(p.dias_teste) || 30 : num(REGRAS_IND.especial.dias_teste) || 30;
-    if (pcts.indexOf(pct) < 0) pcts.push(pct);
+    const diasOp = [7, 15, 30, 45, 60];
+    let dias = p ? num(p.dias_teste) || 30 : num(REGRAS_IND.especial.dias_teste) || 30;
     if (diasOp.indexOf(dias) < 0) diasOp.push(dias);
     let ativo = p ? sim(p.ativo) : true;
     const desenhar = () => {
@@ -1186,7 +1186,6 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
         '<form class="f" id="formCm" style="margin-top:10px"><label>Nome (só para você)<input class="inp" id="cmNome" required placeholder="Ex.: Lançamento Instagram" value="' + esc(nome) + '"></label>' +
         '<label>Cupom<input class="inp" id="cmCodigo" autocapitalize="characters" placeholder="Ex.: LUMI30" value="' + esc(cod) + '"></label>' +
         '<div class="campo"><span>Dias grátis</span><div class="opts" id="cmDias">' + diasOp.sort((a, b) => a - b).map(v => '<button type="button" class="opt' + (v === dias ? ' on' : '') + '" data-v="' + v + '">' + v + ' dias</button>').join('') + '</div></div>' +
-        '<div class="campo"><span>Desconto no mês seguinte (Ultimate mensal)</span><div class="opts" id="cmPct">' + pcts.sort((a, b) => a - b).map(v => '<button type="button" class="opt' + (v === pct ? ' on' : '') + '" data-v="' + v + '">' + v + '%</button>').join('') + '</div></div>' +
         '<label>Vale até (opcional)<input class="inp" id="cmAte" type="date" value="' + esc(ate) + '"></label>' +
         '<div class="campo"><span>Situação</span><div class="opts" id="cmAtivo"><button type="button" class="opt' + (ativo ? ' on' : '') + '" data-v="sim">Ligado</button><button type="button" class="opt' + (!ativo ? ' on' : '') + '" data-v="nao">Desligado</button></div></div>' +
         '<p class="err" id="errCm"></p><div class="acoes"><button class="btn" type="button" id="cmVoltar">Voltar</button><button class="go" type="submit">Salvar</button></div></form>';
@@ -1194,7 +1193,6 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     desenhar(); $('veu').hidden = false;
     $('janela').onclick = ev => {
       if (ev.target.closest('#cmVoltar')) { $('veu').hidden = true; return; }
-      const a = ev.target.closest('#cmPct [data-v]'); if (a) { pct = num(a.dataset.v); desenhar(); return; }
       const d = ev.target.closest('#cmDias [data-v]'); if (d) { dias = num(d.dataset.v); desenhar(); return; }
       const b = ev.target.closest('#cmAtivo [data-v]'); if (b) { ativo = b.dataset.v === 'sim'; desenhar(); }
     };
@@ -1202,7 +1200,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       ev.preventDefault();
       carregando(true, 'Salvando…');
       try {
-        await api('masterSalvarPromo', { promo: { id_promo: p ? p.id_promo : undefined, tipo: 'master', nome: $('cmNome').value, codigo: $('cmCodigo').value, desconto_pct: pct, dias_teste: dias, valido_ate: $('cmAte').value, ativo: ativo ? 'sim' : 'nao' } });
+        await api('masterSalvarPromo', { promo: { id_promo: p ? p.id_promo : undefined, tipo: 'master', nome: $('cmNome').value, codigo: $('cmCodigo').value, dias_teste: dias, valido_ate: $('cmAte').value, ativo: ativo ? 'sim' : 'nao' } });
         $('veu').hidden = true; await abrirCupons(true);
         toast('Cupom salvo ✓');
       } catch (err) { if (err.tipo !== 'sessao') $('errCm').textContent = err.message; }
@@ -1221,7 +1219,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     const p = CUP.meus.find(y => y.id_promo === x.dataset.ligar); if (!p) return;
     carregando(true, 'Salvando…');
     try {
-      await api('masterSalvarPromo', { promo: { id_promo: p.id_promo, tipo: 'master', nome: p.nome, codigo: p.codigo, desconto_pct: p.desconto_pct, dias_teste: p.dias_teste, valido_ate: p.valido_ate, ativo: x.checked ? 'sim' : 'nao' } });
+      await api('masterSalvarPromo', { promo: { id_promo: p.id_promo, tipo: 'master', nome: p.nome, codigo: p.codigo, dias_teste: p.dias_teste, valido_ate: p.valido_ate, ativo: x.checked ? 'sim' : 'nao' } });
       await abrirCupons(true);
       toast(x.checked ? 'Cupom ' + p.codigo + ' ligado ✓' : 'Cupom ' + p.codigo + ' desligado');
     } catch (err) { x.checked = !x.checked; if (err.tipo !== 'sessao') toast(err.message, 5000); }

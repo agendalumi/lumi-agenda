@@ -647,12 +647,14 @@ const VENDEDOR = {
   const periodo = (pl) => pl === 'completo' ? D.perUlt : 'mensal';
   const mesesDe = per => (D.periodos[per] && D.periodos[per].meses) || 1;
   const precoMes = (pl, per) => pl === 'completo' && per !== 'mensal' && D.periodos[per] && D.periodos[per].preco_mes ? D.periodos[per].preco_mes : Number(D.precos[pl] || 0);
-  const cupomVale = (pl, per) => !!D.cupom && Number(D.cupom.desconto) > 0 && (!D.cupom.so_ultimate_mensal || (pl === 'completo' && per === 'mensal'));
+  /** O cupom serve neste plano? (o master só no Ultimate mensal) */
+  const cupomServe = (pl, per) => !!D.cupom && (!D.cupom.so_ultimate_mensal || (pl === 'completo' && per === 'mensal'));
+  const cupomVale = (pl, per) => cupomServe(pl, per) && Number(D.cupom.desconto) > 0;
   function conta(pl, per) {
     const cheio = Math.round(precoMes(pl, per) * mesesDe(per) * 100) / 100;
     return { mes: precoMes(pl, per), meses: mesesDe(per), cheio: cheio, valor: cupomVale(pl, per) ? Math.round(cheio * (100 - D.cupom.desconto)) / 100 : cheio };
   }
-  const diasBonus = (pl, per) => D.cupom && D.cupom.dias_teste && (!D.cupom.so_ultimate_mensal || cupomVale(pl, per)) ? D.cupom.dias_teste : D.dias;
+  const diasBonus = (pl, per) => cupomServe(pl, per) && D.cupom.dias_teste ? D.cupom.dias_teste : D.dias;
   /** O cartão cobra sozinho todo mês? Só quando a chave pública do Mercado Pago está ligada no servidor. */
   const auto = () => (!D.veio || !!D.pag.cartao) && mesesDe(periodo(D.plano)) === 1;
   const formaAgora = () => { if (P.etapa === 2) return P.forma; const f = $('form').querySelector('[name=forma]:checked'); return f ? f.value : 'cartao'; };
@@ -725,7 +727,7 @@ const VENDEDOR = {
       $('cupomBt').onclick = () => aplicarCupom(); $('cupomTxt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupom(); } };
     }
   }
-  const textoCupom = c => c.so_ultimate_mensal ? c.desconto + '% de desconto na primeira mensalidade do ' + D.nomes.completo + ' e ' + c.dias_teste + ' dias grátis' : c.texto;
+  const textoCupom = c => c.texto;
   async function aplicarCupom() {
     const t = $('cupomTxt').value.trim().toUpperCase(), diz = (x, ruim) => { $('cupomMsg').className = 'cupmsg' + (ruim ? ' ruim' : ''); $('cupomMsg').textContent = x; };
     if (!t) { D.cupom = null; diz(''); desenharPlanos(); return true; }
@@ -735,7 +737,7 @@ const VENDEDOR = {
     try {
       D.cupom = (await apiGet({ acao: 'cupomCadastro', codigo: t })).cupom; ok = true;
       const pl = D.plano, per = periodo(pl);
-      if (D.cupom && !cupomVale(pl, per) && D.cupom.so_ultimate_mensal) diz('Este cupom vale só no ' + D.nomes.completo + ' mensal. Troque o plano para usar.', true); else diz(D.cupom ? textoCupom(D.cupom) : '');
+      if (D.cupom && !cupomServe(pl, per)) diz('Este cupom vale só no ' + D.nomes.completo + ' mensal. Troque o plano para usar.', true); else diz(D.cupom ? textoCupom(D.cupom) : '');
     } catch (e) { D.cupom = null; diz(e.api ? e.message : 'Não consegui conferir o cupom. Tente de novo.', true); }
     const m = [$('cupomMsg').className, $('cupomMsg').textContent];
     desenharPlanos(); $('cupomMsg').className = m[0]; $('cupomMsg').textContent = m[1];
@@ -807,7 +809,7 @@ const VENDEDOR = {
       const txt = $('cupomTxt').value.trim().toUpperCase();
       if (txt !== (D.cupom ? D.cupom.codigo : '') && !(await aplicarCupom())) { $('resumo').scrollIntoView({ block: 'center' }); return; }
       const pl = D.plano, per = periodo(pl), forma = new FormData($('form')).get('forma') || 'cartao';
-      const usaCupom = D.cupom && (!D.cupom.so_ultimate_mensal || (pl === 'completo' && per === 'mensal'));
+      const usaCupom = cupomServe(pl, per);
       const r = await api({ acao: 'assinar', nome_pessoa: $('nome').value.trim(), nome_studio: $('studio').value.trim(), whatsapp: soDig($('whats').value), email: $('email').value.trim(), cidade: $('cidade').value.trim(),
         plano: pl, periodo: per, cupom: usaCupom ? D.cupom.codigo : '', aceite: true, forma: forma, t: P.t || undefined, site: $('site').value });
       P.t = r.t || P.t; P.forma = forma; guardar();
