@@ -1,9 +1,13 @@
 /**
- * LUMI AGENDA – painel.js (versão v4.1.3, 29/12/2026)
+ * LUMI AGENDA – painel.js (versão v4.3, 30/12/2026)
  * Motor do painel da dona do studio: entrar, trocar senha, configurar a
  * agenda respondendo perguntas, ver a agenda do dia e da semana,
  * faturamento previsto, aniversariantes, folgas e ajustes.
  * O visual fica no index.html desta mesma pasta.
+ *
+ * v4.3: a aba Hoje tem 4 botões quadrados. Iniciar atendimentos leva para a
+ * tela de atendimento; Lembretes de amanhã, Agenda do dia e Link de
+ * agendamento abrem uma janela por cima (abrirJanela), que ela fecha.
  *
  * A linha LUMI_API abaixo precisa ser a MESMA URL que está no agenda.js.
  *
@@ -309,6 +313,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // 3. Telas, avisos e carregando
   // ---------------------------------------------------------------
   function mostrar(v) {
+    if (v !== 'vApp') fecharJanela();
     ['vEntrar', 'vSenha', 'vAssist', 'vApp', 'vAtend'].forEach(x => { $(x).hidden = x !== v; });
     if (v === 'vEntrar') { $('esqueciBox').hidden = true; document.querySelector('#vEntrar .auth').hidden = false; }
     $('btAtualizar').hidden = v !== 'vApp';
@@ -337,7 +342,32 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   function fecharSheet() { fecharCartao(); $('sheetIn').scrollTop = 0; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; if (VIVO.mudou || VIVO.desenhar) setTimeout(verNovidades, 900); }
   $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-fechar]')) fecharSheet(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden && $('carregando').hidden) fecharSheet(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !$('carregando').hidden) return; if (!$('sheet').hidden) fecharSheet(); else fecharJanela(); });
+
+  // v4.3: janelas da aba Hoje. Ficam embaixo do "sheet": o que ela abrir dali de dentro
+  // (um agendamento, a arte do story) aparece por cima e, ao fechar, a janela continua lá.
+  let janVolta = null;
+  function abrirJanela(id) {
+    fecharJanela();
+    janVolta = document.activeElement;
+    $(id).hidden = false;
+    $(id).querySelector('.corpo').scrollTop = 0;
+    document.documentElement.classList.add('com-janela');
+    $(id).querySelector('[data-fecha-jan]').focus({ preventScroll: true });
+  }
+  function fecharJanela() {
+    const j = document.querySelector('.jan:not([hidden])');
+    if (!j) return;
+    j.hidden = true;
+    document.documentElement.classList.remove('com-janela');
+    if (janVolta && janVolta.isConnected) janVolta.focus({ preventScroll: true });
+    janVolta = null;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-jan]');
+    if (b) abrirJanela(b.dataset.jan);
+    else if (e.target.classList.contains('jan') || e.target.closest('[data-fecha-jan]')) fecharJanela();
+  });
 
   function aplicarEstudio() {
     const e = ME.estabelecimento;
@@ -1581,6 +1611,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   function trocarAba(t) {
     P.tab = t;
+    if (t !== 'hoje') fecharJanela();
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     ['inicio', 'hoje', 'semana', 'clientes', 'financas', 'marketing', 'ajustes'].forEach(x => $('t' + x[0].toUpperCase() + x.slice(1)).classList.toggle('on', x === t));
     if (t === 'inicio') desenharPrimeiro();
@@ -1713,12 +1744,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     el.querySelector('button').onclick = fn;
   }
 
+  const nClientes = n => n === 1 ? '1 cliente' : n + ' clientes';
   async function desenharHoje() {
-    const dia = P.dia, seg = segundaDe(dia), h = hoje();
-    $('dTitulo').textContent = dia === h ? 'Hoje, ' + fmtDia(dia).split(', ').slice(1).join(', ') : fmtDia(dia);
+    const dia = P.dia, seg = segundaDe(dia), h = hoje(), cx = document.querySelector('.inicio');
+    const nomeDia = dia === h ? 'Hoje, ' + fmtDia(dia).split(', ').slice(1).join(', ') : fmtDia(dia);
+    $('dTitulo').textContent = nomeDia;
     $('dHoje').hidden = dia === h;
-    $('agDia').innerHTML = '<div class="empty">Carregando...</div>';
-    $('anivTitulo').textContent = 'Aniversariantes de ' + nomeMes(dia);
+    // Enquanto busca: na primeira vez avisa, depois só deixa o que já está na tela mais claro
+    if (!$('stats').innerHTML) $('stats').innerHTML = '<div class="empty">Carregando...</div>';
+    if ($('agDia').dataset.dia !== dia) { $('agDia').innerHTML = '<div class="empty">Carregando...</div>'; $('jAgendaS').textContent = nomeDia; }
+    cx.classList.add('espera');
     $('linkBox').innerHTML = htmlLink().replace(/^<div class="linkbox">|<\/div>$/g, '') +
       '<button class="btn" type="button" id="btStory">' + icone('divulgar') + 'Criar arte para o story</button>';
     ligarLink($('linkBox'));
@@ -1726,25 +1761,58 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     travarItem($('btStory'), 'story');
     let semana, mes;
     try { [semana, mes] = await Promise.all([semanaDe(seg), mesDe(dia)]); }
-    catch (e) { if (e.tipo !== 'sessao') erroComBotao($('agDia'), e.message, desenharHoje); return; }
+    catch (e) {
+      if (P.dia !== dia) return;
+      cx.classList.remove('espera');
+      if (e.tipo === 'sessao') return;
+      ['quads', 'periodo', 'extras'].forEach(x => { $(x).hidden = true; });
+      delete $('agDia').dataset.dia;
+      erroComBotao($('stats'), e.message, desenharHoje); erroComBotao($('agDia'), e.message, desenharHoje);
+      return;
+    }
     if (P.dia !== dia || P.tab !== 'hoje') return; // a dona já mudou de dia
-    const doDia = semana.filter(a => a.data === dia);
-    $('stats').innerHTML = htmlResumoDia(dia, doDia) +
-      '<div class="mini"><div class="stat"><span>Esta semana</span><b>' + brl(soma(semana)) + '</b><small>' + semana.filter(valido).length + ' cliente(s)</small></div>' +
-      '<div class="stat"><span>' + nomeMes(dia).replace(/^./, c => c.toUpperCase()) + '</span><b>' + brl(mes.faturamento_previsto.mes) + '</b><small>' + mes.total_atendimentos.mes + ' cliente(s)</small></div></div>';
-    if ($('btIniciar')) $('btIniciar').onclick = () => abrirAtendimentos(doDia);
-    if (dia === h) desenharLembretes();
+    const doDia = semana.filter(a => a.data === dia), nDia = doDia.filter(valido).length;
+    $('stats').innerHTML = htmlResumoDia(dia, doDia);
+    desenharQuadros(dia, doDia, nDia);
+    $('periodo').innerHTML = '<div><span>Esta semana</span><b>' + brl(soma(semana)) + '</b><span>' + nClientes(semana.filter(valido).length) + '</span></div>' +
+      '<div><span>' + nomeMes(dia).replace(/^./, c => c.toUpperCase()) + '</span><b>' + brl(mes.faturamento_previsto.mes) + '</b><span>' + nClientes(num(mes.total_atendimentos.mes)) + '</span></div>';
+    ['quads', 'periodo', 'extras'].forEach(x => { $(x).hidden = false; });
+    cx.classList.remove('espera');
+    desenharLembretes();
     desenharAtalhos();
+    $('jAgendaS').textContent = nomeDia + ' · ' + nClientes(nDia);
+    $('agDia').dataset.dia = dia;
     $('agDia').innerHTML = (doDia.length ? '' : '<div class="empty">' + fechadoOuLivre(dia) + '</div>') + agendaComVagas(dia, doDia);
     ligarCartoes($('agDia'), doDia);
     ligarVagas($('agDia'));
     desenharArtesDoDia(doDia);
     const an = mes.aniversariantes || [];
+    $('miAnivsT').textContent = $('jAnivsT').textContent = 'Aniversariantes de ' + nomeMes(dia);
+    $('miAnivsN').textContent = !pode('aniversariantes') ? 'Do plano ' + nomePlano(planoDoRecurso('aniversariantes')) : an.length ? nClientes(an.length) : 'Nenhuma neste mês';
     if (!pode('aniversariantes')) $('anivs').innerHTML = htmlTrava('aniversariantes', true);
     else $('anivs').innerHTML = an.length ? an.map(c => '<div class="aniv"><div class="d">' + pad(c.dia) + '</div><div><b>' + esc(c.nome) + '</b><span>' + fone(c.whatsapp) + '</span></div>' +
       '<a href="' + esc(wa(c.whatsapp, mensagemAniversario(c))) + '" target="_blank" rel="noopener">Parabéns</a></div>').join('')
       : '<div class="empty">Nenhuma cliente faz aniversário neste mês.</div>';
     if (mes.pagamento && dia.slice(0, 7) === h.slice(0, 7)) { P.pagamento = mes.pagamento; desenharAvisos(); }
+  }
+
+  /** v4.3: os 4 botões quadrados. O número dos lembretes chega depois, em desenharLembretes. */
+  const ICO_QUAD = {
+    iniciar: '<path d="M5.5 3.8v16.4L20 12z"/>',
+    lemb: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>',
+    agenda: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4M8 14h5M8 17h8"/>',
+    link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'
+  };
+  function desenharQuadros(dia, doDia, nDia) {
+    const ehHoje = dia === hoje(), falta = doDia.filter(a => a.status === 'confirmado').length, pode1 = ehHoje && falta > 0;
+    const quad = (k, extra, tit, sub, forte) => '<button type="button" class="quad' + (k === 'iniciar' ? ' ouro' : '') + '" ' + extra + '><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO_QUAD[k] + '</svg><span><b>' + tit + '</b><small' + (forte ? ' class="tem"' : '') + '>' + sub + '</small></span></button>';
+    const nLemb = $('qLembN') ? $('qLembN').outerHTML : '';
+    $('quads').innerHTML = quad('iniciar', 'id="btIniciar"' + (pode1 ? '' : ' disabled'), 'Iniciar atendimentos', !ehHoje ? 'Só no dia de hoje' : falta ? falta + ' para atender' : 'Ninguém para atender', pode1) +
+      quad('lemb', 'data-jan="jLemb"', 'Lembretes de amanhã', '...').replace('<small>', '<small id="qLembN">') +
+      quad('agenda', 'data-jan="jAgenda"', 'Agenda do dia', nDia ? nClientes(nDia) : 'Nenhuma cliente', nDia) +
+      quad('link', 'data-jan="jLink"', 'Link de agendamento', 'Copiar ou enviar');
+    if (nLemb) $('qLembN').outerHTML = nLemb;   // mantém o número enquanto confere de novo
+    $('btIniciar').onclick = () => abrirAtendimentos(doDia);
   }
 
   /** Cartão escuro do topo: saudação, quanto entra no dia e a próxima cliente. */
@@ -1765,7 +1833,6 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="lin"><span class="pill"><b>' + validos.length + '</b> cliente(s)</span>' +
       (feitos ? '<span class="pill"><b>' + feitos + '</b> atendida(s)</span>' : '') + '</div>' +
       (prox ? '<div class="prox"><div class="h">' + esc(prox.hora) + '</div><div><span>Próxima' + (quando ? ' · ' + quando : '') + '</span><b>' + esc(prox.cliente_nome) + ' · ' + esc(LumiOfertas.nomeServicos(prox, true)) + '</b></div></div>' : '') +
-      (dia === h && doDia.some(a => a.status === 'confirmado') ? '<button type="button" class="iniciar" id="btIniciar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Iniciar atendimentos</button>' : '') +
       '</div>';
   }
 
@@ -2196,22 +2263,32 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   // ---------- Lembretes de amanhã (um toque cada) ----------
   async function desenharLembretes() {
-    const amanha = somaDias(hoje(), 1);
+    const amanha = somaDias(hoje(), 1), cx = $('lembretes');
     let lista;
-    try { lista = (await semanaDe(segundaDe(amanha))).filter(a => a.data === amanha && a.status === 'confirmado'); } catch (e) { return; }
-    if (P.tab !== 'hoje' || P.dia !== hoje() || !lista.length || $('lembretes')) return;
+    try { lista = (await semanaDe(segundaDe(amanha))).filter(a => a.data === amanha && a.status === 'confirmado'); }
+    catch (e) { if (e.tipo !== 'sessao') { if ($('qLembN')) $('qLembN').textContent = 'Toque para ver'; erroComBotao(cx, e.message, desenharLembretes); } return; }
+    if (P.tab !== 'hoje' || !$('qLembN')) return;
     const studio = ME.estabelecimento.nome_studio;
     const texto = a => 'Oi, ' + primeiroNome(a.cliente_nome) + '! Passando para lembrar do seu horário amanhã no ' + studio + ': ' + a.servico_nome + ' às ' + a.hora +
       (a.link_lembrete ? '. Até amanhã! ✨' : '. Se tiver algum imprevisto, me avise por aqui para eu liberar o horário. Até amanhã! ✨') + linhaLembrete(a) + linhaAnamnese(a);
-    const feitos = lista.filter(a => a.lembrete_em).length;
-    $('stats').insertAdjacentHTML('beforeend', '<div class="lemb" id="lembretes"><div class="lh"><b>Lembretes de amanhã</b><span>' + feitos + ' de ' + lista.length + ' enviado(s)</span></div>' +
+    const contar = () => {   // no botão, só quem ainda precisa receber
+      const falta = lista.filter(a => !a.lembrete_em && !a.presenca_em && temWhats(a.cliente_whatsapp)).length;
+      const feitos = lista.filter(a => a.lembrete_em || a.presenca_em).length;
+      if ($('qLembN')) {
+        $('qLembN').textContent = !lista.length ? 'Ninguém amanhã' : falta ? falta + ' para enviar' : feitos ? 'Tudo enviado ✓' : 'Sem WhatsApp';
+        $('qLembN').classList.toggle('tem', falta > 0);
+      }
+      $('jLembS').textContent = lista.length ? feitos + ' de ' + lista.length + (feitos === 1 ? ' enviado' : ' enviados') : '';
+    };
+    contar();
+    cx.innerHTML = !lista.length ? '<div class="empty">Nenhuma cliente marcada para amanhã.</div>' :
       lista.map(a => '<div class="li"><div><b>' + esc(a.hora) + ' · ' + esc(a.cliente_nome) + '</b><small>' + esc(LumiOfertas.nomeServicos(a, true)) + (a.anamnese && a.anamnese.link ? tagAnamnese(a) : '') + '</small></div>' +
-        (a.presenca_em ? '<em>Confirmou ✓</em>' : a.lembrete_em ? '<em>Enviado ✓</em>' : !temWhats(a.cliente_whatsapp) ? '<em>Sem WhatsApp</em>' : '<a href="' + esc(wa(a.cliente_whatsapp, texto(a))) + '" target="_blank" rel="noopener" data-lemb="' + esc(a.id_agendamento) + '">Lembrar</a>') + '</div>').join('') + '</div>');
-    $('lembretes').querySelectorAll('[data-lemb]').forEach(b => b.addEventListener('click', () => {
+        (a.presenca_em ? '<em>Confirmou ✓</em>' : a.lembrete_em ? '<em>Enviado ✓</em>' : !temWhats(a.cliente_whatsapp) ? '<em>Sem WhatsApp</em>' : '<a href="' + esc(wa(a.cliente_whatsapp, texto(a))) + '" target="_blank" rel="noopener" data-lemb="' + esc(a.id_agendamento) + '">Lembrar</a>') + '</div>').join('');
+    cx.querySelectorAll('[data-lemb]').forEach(b => b.addEventListener('click', () => {
       const ag = lista.find(x => x.id_agendamento === b.dataset.lemb);
       if (ag) ag.lembrete_em = 'agora';
       api('marcarLembrete', { id_agendamento: b.dataset.lemb }).catch(() => {});
-      setTimeout(() => { const em = document.createElement('em'); em.textContent = 'Enviado ✓'; b.replaceWith(em); }, 400);
+      setTimeout(() => { const em = document.createElement('em'); em.textContent = 'Enviado ✓'; b.replaceWith(em); contar(); }, 400);
     }));
   }
 
@@ -4183,8 +4260,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function desenharArtesDoDia(doDia) {
     const lista = doDia.filter(a => a.status === 'concluido' && a.foto_antes && a.foto_depois)
       .sort((a, b) => paraMin(a.hora) - paraMin(b.hora));
-    $('artesDiaBox').hidden = !lista.length;
-    $('adTodas').hidden = lista.length < 2;
+    $('miArtes').hidden = !lista.length;
+    $('miArtesN').textContent = lista.length === 1 ? '1 arte pronta' : lista.length + ' artes prontas';
+    $('adTodas').hidden = $('artesPe').hidden = lista.length < 2;
     if (!lista.length) { $('artesDia').innerHTML = ''; return; }
     $('artesDia').innerHTML = lista.map(a => '<div class="adia"><div class="h">' + esc(a.hora) + '</div>' +
       '<div><b>' + esc(a.cliente_nome) + '</b><span>' + esc(LumiOfertas.nomeServicos(a, true)) + ' · <button type="button" class="lnk" data-ver="' + esc(a.id_agendamento) + '" style="min-height:auto;padding:0;font-size:13px">ver</button></span></div>' +
