@@ -140,12 +140,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       r.studio = 'a promoção ' + r.nome_promo;
     }
     const nome = r.studio || 'Um studio parceiro';
-    const presente = r.desconto_pct > 0;
+    const presente = r.desconto_pct > 0 || r.master;
     if (!r.promo) {
     document.title = (presente ? nome + ' te deu um presente' : nome + ' te indicou') + ' · Lumi Agenda';
     $('selo').textContent = 'Indicação de ' + nome;
     $('titulo').textContent = presente ? nome + ' te deu um presente' : nome + ' indicou o Lumi Agenda para você';
-    if (presente) {
+    if (r.desconto_pct > 0) {
       $('pct').textContent = r.desconto_pct + '%';
       const n = r.cobrancas_desconto;
       $('regra').textContent = r.master ? 'de desconto no mês seguinte (Ultimate mensal)' : !n ? 'de desconto em todas as mensalidades' : n === 1 ? 'de desconto na primeira mensalidade' : 'de desconto nas ' + n + ' primeiras mensalidades';

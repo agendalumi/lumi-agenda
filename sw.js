@@ -15,7 +15,7 @@
  * v8 (beta): recebe os avisos de novo agendamento (Firebase) e mostra
  * a notificação no celular da dona. Tocar no aviso abre o painel.
  */
-const CACHE = 'lumi-v67';
+const CACHE = 'lumi-v68';
 const ESPERA_HTML_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
