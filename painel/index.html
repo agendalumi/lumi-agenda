@@ -402,8 +402,41 @@ body.modo-app footer{padding-bottom:110px}
 
 
 /* ---------- Beta: atendimento, clientes, finanças, avaliações ---------- */
-.hero .iniciar{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:16px;min-height:54px;border:0;border-radius:16px;background:var(--gold);color:#17151c;font:700 16px Outfit,sans-serif;letter-spacing:-.01em}
-.hero .iniciar .i{width:20px;height:20px;fill:currentColor;stroke:none}
+/* v4.3: aba Hoje com 4 botões quadrados e janelas */
+.inicio{display:grid;gap:10px}
+.inicio>.stats{margin:0}.inicio>.atalhos{margin-top:0}
+.inicio.espera>.stats,.inicio.espera>.quads,.inicio.espera>.periodo{opacity:.5;pointer-events:none}
+.quads{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quad{display:grid;align-content:space-between;justify-items:start;gap:10px;min-height:112px;text-align:left;border:1px solid var(--line);border-radius:18px;padding:14px 16px;background:var(--card);box-shadow:var(--sh);transition:transform .12s,border-color .15s}
+.quad:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+.quad:active{transform:scale(.98)}
+.quad .i{width:24px;height:24px}
+.quad b{display:block;font:700 17px/1.2 Outfit,sans-serif;letter-spacing:-.02em}
+.quad small{display:block;margin-top:2px;color:var(--mute);font-size:13px;line-height:1.35}
+.quad small.tem{color:var(--ink);font-weight:600}
+.quad.ouro{background:var(--gold);border-color:var(--gold);color:#17151c}
+.quad.ouro small{color:#17151c}
+.quad.ouro .i{fill:currentColor;stroke:none}
+.quad:disabled{background:var(--soft);border-color:var(--line);color:var(--mute);box-shadow:none;cursor:default}
+.quad:disabled small{color:var(--mute);font-weight:400}
+.periodo{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh)}
+.periodo>div{padding:10px 16px}.periodo>div+div{border-left:1px solid var(--line)}
+.periodo span{display:block;color:var(--mute);font-size:12.5px}
+.periodo b{font:700 17px Outfit,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.sheet.jan{z-index:29}
+.jan .in{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;max-height:min(82vh,760px);max-height:min(82dvh,760px)}
+.jan .in::before{flex:none}
+.jan .jt{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.jan .jt>div{flex:1}.jan .jt h3{margin:0}
+.jan .jt span{color:var(--mute);font-size:14px}.jan .jt span:empty{display:none}
+.jan .corpo{overflow:auto;overscroll-behavior:contain;margin:0 -22px;padding:14px 22px calc(26px + env(safe-area-inset-bottom,0px));-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+.jan .pe{padding:4px 0 calc(18px + env(safe-area-inset-bottom,0px))}.jan .pe .btn{width:100%}
+.jan .corpo:not(:last-child){padding-bottom:26px}
+.jan .lemb{margin:0;padding:0;border:0;box-shadow:none;background:none}
+.jan .lemb .li{padding:12px 0}.jan .lemb .li:first-child{border-top:0;margin-top:-10px}
+html.com-janela{overflow:hidden}
+@media(min-width:700px){.quads{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1100px){.inicio{grid-template-columns:1.15fr 1fr}.inicio>:not(.stats):not(.quads){grid-column:1/-1}.quads{grid-template-columns:1fr 1fr}.inicio .hero{height:100%}}
 .falta{display:inline-flex;align-items:center;gap:4px;margin-left:6px;font:600 11px Inter,sans-serif;color:#8a5a00;color:light-dark(#8a5a00,#f1c75e);background:var(--ybg);border-radius:99px;padding:1px 7px;vertical-align:2px;text-decoration:none}
 .lemb{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--sh);margin-top:10px}
 .lemb .lh{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -868,22 +901,15 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
         <button class="ico" id="dAnt" aria-label="Dia anterior">‹</button>
         <button class="ico" id="dProx" aria-label="Próximo dia">›</button>
       </div>
-      <div class="cols">
-        <div>
-          <div class="stats" id="stats"></div>
-          <div class="atalhos" id="atalhos" aria-label="Atalhos do dia"></div>
-          <div class="sec"><h3>Agenda do dia</h3><button class="lnk" id="dNovo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo agendamento</button></div>
-          <div class="ags" id="agDia"></div>
-        </div>
-        <div>
-          <div class="sec"><h3>Seu link de agendamento</h3></div>
-          <div class="panel linkbox" id="linkBox"></div>
-          <div id="artesDiaBox" hidden>
-            <div class="sec"><h3>Artes do dia</h3><button class="lnk" id="adTodas" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Baixar todas</button></div>
-            <div class="artes-dia" id="artesDia"></div>
-          </div>
-          <div class="sec"><h3 id="anivTitulo">Aniversariantes do mês</h3></div>
-          <div class="anivs" id="anivs"></div>
+      <!-- v4.3: resumo do dia, 4 botões quadrados e os atalhos. O conteúdo de cada botão fica nas janelas, no fim desta página -->
+      <div class="inicio">
+        <div class="stats" id="stats"></div>
+        <div class="quads" id="quads"></div>
+        <div class="periodo" id="periodo" hidden></div>
+        <div class="atalhos" id="atalhos" aria-label="Atalhos do dia"></div>
+        <div class="menu extras" id="extras" hidden>
+          <button class="mi" type="button" id="miArtes" data-jan="jArtes" hidden><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m4 16 4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15.5" cy="9" r="1.4"/></svg></i><div><b>Artes do dia</b><span id="miArtesN"></span></div></button>
+          <button class="mi" type="button" id="miAnivs" data-jan="jAnivs"><i class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20.5h16M5 20.5v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M12 11.5V8M5 16c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M12 3.5c1.3 1.3 1.3 3 0 3.5-1.3-.5-1.3-2.2 0-3.5z"/></svg></i><div><b id="miAnivsT">Aniversariantes</b><span id="miAnivsN"></span></div></button>
         </div>
       </div>
     </section>
@@ -978,6 +1004,30 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
   </div>
 </main>
 
+<!-- v4.3: janelas da aba Hoje. Abrem por cima da tela e fecham no X, tocando fora ou na tecla Esc -->
+<div class="sheet jan" id="jLemb" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="jLembT">
+  <div class="jt"><div><h3 id="jLembT">Lembretes de amanhã</h3><span id="jLembS"></span></div><button class="ico" type="button" data-fecha-jan aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="corpo"><div class="lemb" id="lembretes"></div></div>
+</div></div>
+<div class="sheet jan" id="jAgenda" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="jAgendaT">
+  <div class="jt"><div><h3 id="jAgendaT">Agenda do dia</h3><span id="jAgendaS"></span></div><button class="ico" type="button" data-fecha-jan aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="corpo"><div class="ags" id="agDia"></div></div>
+  <div class="pe"><button class="go" type="button" id="dNovo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo agendamento</button></div>
+</div></div>
+<div class="sheet jan" id="jLink" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="jLinkT">
+  <div class="jt"><div><h3 id="jLinkT">Link de agendamento</h3><span id="jLinkS"></span></div><button class="ico" type="button" data-fecha-jan aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="corpo"><div class="linkbox" id="linkBox"></div></div>
+</div></div>
+<div class="sheet jan" id="jArtes" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="jArtesT">
+  <div class="jt"><div><h3 id="jArtesT">Artes do dia</h3><span id="jArtesS"></span></div><button class="ico" type="button" data-fecha-jan aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="corpo"><div class="artes-dia" id="artesDia"></div></div>
+  <div class="pe" id="artesPe"><button class="btn" type="button" id="adTodas" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>Baixar todas</button></div>
+</div></div>
+<div class="sheet jan" id="jAnivs" hidden><div class="in" role="dialog" aria-modal="true" aria-labelledby="jAnivsT">
+  <div class="jt"><div><h3 id="jAnivsT">Aniversariantes</h3><span id="jAnivsS"></span></div><button class="ico" type="button" data-fecha-jan aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="corpo"><div class="anivs" id="anivs"></div></div>
+</div></div>
+
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn" role="dialog" aria-modal="true"></div></div>
 <div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando...</span></div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -996,7 +1046,7 @@ details.dica summary{cursor:pointer;min-height:40px;display:flex;align-items:cen
 <script src="../calculo.js?v=65"></script>
 <script src="midias-studio.js?v=65"></script>
 <script src="ofertas.js?v=65"></script>
-<script src="painel.js?v=65"></script>
+<script src="painel.js?v=67"></script>
 <script src="calculadora.js?v=65"></script>
 </body>
 </html>
