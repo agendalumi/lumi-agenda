@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – master.js                                   v3.4
+ * LUMI AGENDA – master.js                                   v4.6
  * Motor do painel master (só para você): entrar com a senha master,
  * ver números e alertas, cadastrar studios, dar baixa no Pix, cobrar
  * pelo WhatsApp, mudar plano/modelo/cor/status, gerar senha nova e
@@ -17,6 +17,8 @@
  * do studio (ex.: BELLA) valer como master, e "Fixar" deixa no alto.
  * v3.4: Página de vendas. O link (com ou sem cupom) para divulgar, a
  * mensagem pronta para o WhatsApp e quem começou a assinar por ela.
+ * v4.6: Agendamentos. Implementações e videochamadas pagas pelas clientes,
+ * os seus horários da semana (domingo a sábado) e o valor da videochamada.
  * O visual fica no index.html desta mesma pasta.
  *
  * A linha LUMI_API precisa ser a MESMA URL que está no agenda.js e no painel.js.
@@ -152,6 +154,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   };
   let TOKEN = guardaToken.ler('lumi_master_token');
   let LISTA = [];          // estabelecimentos vindos de masterListar
+  let AVISO_AG = null;     // v4.6: novidades da aba Agendamentos (vem junto com a lista)
   let FILTRO = 'todos';
   let MODO = 'blocos';     // ver os studios em blocos ou em lista
   try { if (localStorage.getItem('lumi_master_modo') === 'lista') MODO = 'lista'; } catch (e) { /* navegador sem armazenamento */ }
@@ -196,10 +199,15 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       if (err.tipo === 'sessao') sessaoExpirada(err.message);
       throw err;
     }
-    if (acao === 'masterListar') LOCAL.salvar(j);
+    if (acao === 'masterListar') { LOCAL.salvar(j); AVISO_AG = j.agendamentos || null; pintarNovas(); }
     return j;
   }
 
+  /** Bolinha com o número de novidades nos botões "Agendamentos". */
+  function pintarNovas() {
+    const n = AVISO_AG ? num(AVISO_AG.novas) : 0;
+    document.querySelectorAll('[data-ag-novas]').forEach(b => { b.hidden = !n; b.textContent = n + (n === 1 ? ' nova' : ' novas'); });
+  }
   function carregando(on, txt) { $('carregando').hidden = !on; $('carregandoTxt').textContent = txt || 'Carregando…'; }
   let tToast = 0;
   function toast(msg, ms) {
@@ -228,7 +236,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   // ---------------------------------------------------------------
   // 4. Telas
   // ---------------------------------------------------------------
-  const TELAS = ['telaEntrar', 'telaInicio', 'telaNovo', 'telaCadastrado', 'telaStudio', 'telaIndicacoes', 'telaIndicador', 'telaCupons', 'telaVendas'];
+  const TELAS = ['telaEntrar', 'telaInicio', 'telaNovo', 'telaCadastrado', 'telaStudio', 'telaIndicacoes', 'telaIndicador', 'telaCupons', 'telaVendas', 'telaAgenda'];
   function mostrar(id) {
     TELAS.forEach(t => { $(t).hidden = t !== id; });
     const logado = id !== 'telaEntrar';
@@ -239,6 +247,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     $('sIndic').classList.toggle('on', id === 'telaIndicacoes' || id === 'telaIndicador');
     $('sCupons').classList.toggle('on', id === 'telaCupons');
     $('sVendas').classList.toggle('on', id === 'telaVendas');
+    $('sAgenda').classList.toggle('on', id === 'telaAgenda');
     window.scrollTo(0, 0);
   }
 
@@ -270,9 +279,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     sessaoExpirada('');
   });
 
-  $('btnAtualizar').addEventListener('click', () => carregarLista(true));
+  $('btnAtualizar').addEventListener('click', () => $('telaAgenda').hidden ? carregarLista(true) : abrirAgenda(true));
   // Barra lateral (computador)
-  $('sAtualizar').addEventListener('click', () => carregarLista(true));
+  $('sAtualizar').addEventListener('click', () => $('btnAtualizar').click());
   $('sSair').addEventListener('click', () => $('btnSair').click());
   $('sNovo').addEventListener('click', () => $('btnNovo').click());
   $('ptNovo').addEventListener('click', () => $('btnNovo').click());
@@ -281,6 +290,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   $('btnIndicM').addEventListener('click', () => abrirIndicacoes());
   $('sCupons').addEventListener('click', () => abrirCupons());
   $('btnCuponsM').addEventListener('click', () => abrirCupons());
+  $('sAgenda').addEventListener('click', () => abrirAgenda());
+  $('btnAgendaM').addEventListener('click', () => abrirAgenda());
   $('sVendas').addEventListener('click', () => abrirVendas());
   $('btnVendasM').addEventListener('click', () => abrirVendas());
   document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => { mostrar('telaInicio'); desenharInicio(); }));
@@ -339,7 +350,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     // Alertas: quem vence hoje, está atrasado ou foi bloqueado
     const alertas = vivos.filter(e => e.status !== 'suspenso' && ['vence_hoje', 'atrasado', 'bloqueado'].indexOf((e.pagamento || {}).situacao) >= 0)
       .sort((a, b) => situacao(b).peso - situacao(a).peso);
-    $('alertas').innerHTML = alertas.map(e => {
+    $('alertas').innerHTML = avisoAgenda() + alertas.map(e => {
       const s = situacao(e), p = e.pagamento, au = autoDe(e);
       const txt = au.ligada ? (au.erro ? 'O cartão foi recusado. ' + au.erro + ' Ela já foi avisada para trocar o cartão ou pagar no Pix.' : 'Cobrança automática no cartão. A baixa é sozinha, você não precisa fazer nada.')
         : p.situacao === 'bloqueado' ? 'Link bloqueado. Volta na hora quando você der baixa.'
@@ -356,6 +367,15 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     desenharLista();
   }
 
+  /** Aviso no alto dos studios: compra nova ou videochamada hoje. */
+  function avisoAgenda() {
+    const a = AVISO_AG; if (!a || !(a.novas || a.hoje)) return '';
+    const partes = [];
+    if (a.hoje) partes.push(a.hoje === 1 ? '1 videochamada hoje' : a.hoje + ' videochamadas hoje');
+    if (a.implementacoes) partes.push(a.implementacoes === 1 ? '1 implementação para fazer' : a.implementacoes + ' implementações para fazer');
+    return '<div class="alerta y"><div class="grow"><b>' + (a.novas ? (a.novas === 1 ? 'Compra nova em Agendamentos' : a.novas + ' compras novas em Agendamentos') : 'Agendamentos de hoje') + '</b>' + esc(partes.join(' · ') || 'Veja quem comprou.') + '</div>' +
+      '<button class="btn" type="button" data-ir-agenda>Ver</button></div>';
+  }
   const kpi = (rot, val, sub) => '<div class="kpi"><span>' + esc(rot) + '</span><b>' + esc(val) + '</b><small>' + esc(sub) + '</small></div>';
 
   function filtroFn(f) {
@@ -1268,7 +1288,7 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       const paga = a.situacao === 'paga', quando = String(paga ? a.pago_em : a.criado_em), per = PERIODOS[a.periodo];
       const msg = paga ? 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Seja bem-vinda! 💛 Conseguiu entrar no painel?'
         : 'Oi, ' + a.nome_pessoa.split(' ')[0] + '! Aqui é do Lumi Agenda. Vi que você começou a assinar e não terminou. Posso te ajudar? 💛';
-      return '<div class="cup-st"><div class="grow"><b>' + esc(a.nome_studio) + '</b><small>' + esc(a.nome_pessoa) + ' · ' + esc(NOMES_PLANOS[a.plano] || a.plano) + (per && a.periodo !== 'mensal' ? ' ' + esc(per.nome.toLowerCase()) : '') + ' · ' + brl(a.valor) + (a.cupom ? ' · ' + esc(a.cupom) : '') + '</small>' +
+      return '<div class="cup-st"><div class="grow"><b>' + esc(a.nome_studio) + '</b><small>' + esc(a.nome_pessoa) + ' · ' + esc(NOMES_PLANOS[a.plano] || a.plano) + (per && a.periodo !== 'mensal' ? ' ' + esc(per.nome.toLowerCase()) : '') + ' · ' + brl(a.valor) + (a.adicionais ? ' · com ' + esc(a.adicionais.toLowerCase()) : '') + (a.cupom ? ' · ' + esc(a.cupom) : '') + '</small>' +
         '<small>' + (paga ? '<span class="tag g">' + (a.forma === 'cartão automático' ? 'Cartão automático' : 'Pagou' + (a.forma ? ' · ' + esc(a.forma) : '')) + '</span> ' : '<span class="tag y">Não terminou</span> ') + esc(fmtDMA(quando.slice(0, 10))) + ' às ' + esc(quando.slice(11, 16)) + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</small></div>' +
         '<div class="cup-acts"><a class="btn" href="' + esc(wa(a.whatsapp, msg)) + '" target="_blank" rel="noopener">WhatsApp</a>' + (paga ? '<button class="btn" type="button" data-reenviar="' + esc(a.id_assinatura) + '">Reenviar acesso</button>' : '') + '</div></div>';
     }).join('') : '<div class="empty">' + (l.length ? 'Ninguém neste filtro.' : 'Ninguém ainda. Divulgue o link acima e quem começar a assinar aparece aqui.') + '</div>';
@@ -1292,6 +1312,258 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       try { const r = await api('masterReenviarAcesso', { id_assinatura: b.dataset.reenviar }); toast(r.mensagem, 4000); }
       catch (e) { if (e.tipo !== 'sessao') toast(e.message, 5000); }
       finally { carregando(false); }
+    }
+  });
+  // ---------------------------------------------------------------
+  // 14. v4.6: aba Agendamentos
+  //  O que as clientes já pagaram: implementação (R$ 149,90) e
+  //  videochamada. Mesmo desenho da tela Hoje do painel: cartão escuro,
+  //  4 quadrados e uma janela para cada assunto.
+  //  Seus horários vão de domingo a sábado e se repetem sozinhos.
+  // ---------------------------------------------------------------
+  let AG = null;                 // resposta de masterAgenda
+  let AG_JAN = '';               // janela aberta: impl, video, horas, valor ou remarcar
+  let AG_DIAS = [], AG_MUDOU = false;   // horários da semana aberta (ainda sem salvar)
+  let AG_REM = null;             // remarcação em andamento
+  let agVolta = null;
+
+  const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const MESES_AG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const diaDaSemana = s => new Date(s + 'T12:00:00Z').getUTCDay();
+  const maisDias = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const maiusc = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const minDe = h => num(h.slice(0, 2)) * 60 + num(h.slice(3, 5));
+  const horaDe = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const agoraMin = () => { try { return minDe(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())); } catch (e) { return 0; } };
+  const duracaoTxt = m => { const h = Math.floor(m / 60), r = m % 60; return !h ? r + ' min' : !r ? h + (h === 1 ? ' hora' : ' horas') : h + ' h ' + r + ' min'; };
+  const semanaTxt = d => { const f = maisDias(d, 6), m = s => MESES_AG[num(s.slice(5, 7)) - 1]; return num(d.slice(8)) + (m(d) === m(f) ? '' : ' de ' + m(d)) + ' a ' + num(f.slice(8)) + ' de ' + m(f); };
+  const diaTxt = s => SEMANA[diaDaSemana(s)] + ', ' + s.slice(8, 10) + '/' + s.slice(5, 7);
+  const lista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
+  const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+  const icAg = p => '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  const IC_AG = {
+    impl: icAg('<path d="M14.5 6.5a4 4 0 0 0-5.3 5L4 16.7V20h3.3l5.2-5.2a4 4 0 0 0 5-5.3l-2.6 2.6-2.5-.5-.5-2.5z"/>'),
+    video: icAg('<rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>'),
+    horas: icAg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13v2.5l2 1.2"/>'),
+    valor: icAg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')
+  };
+
+  async function abrirAgenda(avisar) {
+    mostrar('telaAgenda');
+    if (!AG) $('agTela').innerHTML = '<div class="empty">Carregando…</div>'; else desenharAgenda();
+    try {
+      AG = await api('masterAgenda', { visto: true });
+      if (AVISO_AG) AVISO_AG.novas = 0;
+      pintarNovas(); desenharAgenda();
+      if (avisar === true) toast('Atualizado.');
+    } catch (e) {
+      if (e.tipo === 'sessao') return;
+      if (!AG) $('agTela').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; else toast(e.message, 5000);
+    }
+  }
+
+  function desenharAgenda() {
+    const r = AG.resumo, prox = AG.videos.filter(v => v.data && !v.passou)[0], novas = l => l.filter(x => x.nova).length;
+    const pend = AG.videos.filter(v => v.passou).length;
+    const quad = (k, tit, sub, forte, n) => '<button type="button" class="quad' + (forte === 'ouro' ? ' ouro' : '') + '" data-ag="' + k + '">' + IC_AG[k] + (n ? '<em>' + plural(n, 'nova', 'novas') + '</em>' : '') +
+      '<span><b>' + tit + '</b><small' + (forte ? ' class="tem"' : '') + '>' + esc(sub) + '</small></span></button>';
+    $('agAvisos').innerHTML = (AG.pagamento_ligado ? '' : '<div class="alerta r" style="margin-bottom:10px"><div class="grow"><b>Pagamento desligado</b>Ninguém consegue comprar. Na planilha: menu Lumi Agenda &gt; Mercado Pago: receber assinaturas e mensalidades (chaves).</div></div>') +
+      (AG.tem_horarios ? '' : '<div class="alerta y" style="margin-bottom:10px"><div class="grow"><b>Escolha os seus horários</b>A videochamada só aparece para as clientes depois que você salvar a primeira semana.</div><button class="btn" type="button" data-ag="horas">Escolher</button></div>');
+    $('agTela').innerHTML = '<div class="hero"><div class="sau">Semana de ' + esc(semanaTxt(r.inicio)) + '</div>' +
+      '<div class="val">' + brl(r.valor) + '<small>já pago</small></div>' +
+      '<div class="lin"><span class="pill"><b>' + r.videos + '</b> ' + (r.videos === 1 ? 'videochamada' : 'videochamadas') + '</span><span class="pill"><b>' + r.implementacoes + '</b> ' + (r.implementacoes === 1 ? 'implementação' : 'implementações') + '</span></div>' +
+      (prox ? '<button type="button" class="prox" data-ag="video"><div class="h">' + esc(prox.hora) + '</div><div><span>Próxima · ' + esc(prox.data === AG.hoje ? 'hoje' : prox.data === maisDias(AG.hoje, 1) ? 'amanhã' : diaTxt(prox.data)) + '</span><b>' + esc(prox.nome_pessoa) + (prox.assunto ? ' · ' + esc(prox.assunto) : '') + '</b></div></button>' : '') + '</div>' +
+      '<div class="quads">' +
+      quad('impl', 'Implementações', AG.implementacoes.length ? AG.implementacoes.length + ' para fazer' : 'Nenhuma para fazer', AG.implementacoes.length ? 'ouro' : '', novas(AG.implementacoes)) +
+      quad('video', 'Videochamadas marcadas', pend ? pend + ' para concluir' : AG.videos.length ? plural(AG.videos.length, 'cliente', 'clientes') : 'Nenhuma cliente', AG.videos.length, novas(AG.videos)) +
+      quad('horas', 'Meus horários', !AG.tem_horarios ? 'Falta escolher' : r.livres ? plural(r.livres, 'livre', 'livres') + ' na semana' : 'Nenhum livre na semana', AG.tem_horarios) +
+      quad('valor', 'Valor e duração', brl(AG.valor) + ' · ' + duracaoTxt(AG.duracao), 1) + '</div>';
+  }
+
+  // ---- janelas ----
+  function janelaAg(qual, titulo, sub, corpo, pe) {
+    const nova = $('agJan').hidden, mesma = AG_JAN === qual, rol = mesma ? $('agC').scrollTop : 0;
+    if (nova) agVolta = document.activeElement;
+    AG_JAN = qual;
+    $('agT').textContent = titulo; $('agS').textContent = sub || '';
+    $('agC').innerHTML = corpo; $('agP').innerHTML = pe || ''; $('agP').hidden = !pe;
+    $('agJan').hidden = false; $('agC').scrollTop = rol;
+    document.documentElement.classList.add('com-janela');
+    if (nova) $('agFechar').focus({ preventScroll: true });
+  }
+  async function podeSair() {
+    if (AG_JAN !== 'horas' || !AG_MUDOU) return true;
+    return !!(await perguntar('Sair sem salvar?', 'Você mudou os horários desta semana e ainda não salvou.', 'Sair sem salvar'));
+  }
+  async function fecharAg() {
+    if ($('agJan').hidden || !(await podeSair())) return;
+    $('agJan').hidden = true; AG_JAN = ''; AG_MUDOU = false; AG_REM = null;
+    document.documentElement.classList.remove('com-janela');
+    if (agVolta && agVolta.isConnected) agVolta.focus({ preventScroll: true });
+  }
+  function abrirJanAg(k) {
+    if (k === 'impl') return janelaImpl();
+    if (k === 'video') return janelaVideos();
+    if (k === 'horas') { AG_MUDOU = false; copiarDias(); return janelaHoras(); }
+    if (k === 'valor') return janelaValor();
+  }
+
+  const itemAg = (x, linhas, botoes, tag) => '<div class="lx"><div>' + (x.nova || tag ? '<div class="tags">' + (x.nova ? '<span class="tag y">Nova</span>' : '') + (tag || '') + '</div>' : '') +
+    linhas.filter(Boolean).map((l, i) => i ? '<small>' + l + '</small>' : '<b>' + l + '</b>').join('') + '</div><div class="bs">' + botoes + '</div></div>';
+  const zap = (x, msg) => '<a class="btn wa" href="' + esc(wa(x.whatsapp, msg)) + '" target="_blank" rel="noopener">WhatsApp</a>';
+  const btAg = (op, x, txt) => '<button class="btn" type="button" data-agop="' + op + '" data-id="' + esc(x.id) + '">' + txt + '</button>';
+  const pessoa = x => esc(x.nome_pessoa) + (x.studio ? ' · ' + esc(x.studio) : '');
+  function feitasAg(tipo) {
+    const l = AG.feitas.filter(x => x.tipo === tipo);
+    return !l.length ? '' : '<p class="ag-sep">Últimas concluídas</p>' + l.map(x => itemAg(Object.assign({}, x, { nova: false }), [pessoa(x), (x.situacao === 'perdida' ? 'Não apareceu' + (x.data ? ' em ' + esc(diaTxt(x.data)) : '') : 'Feita' + (x.feito_em ? ' em ' + esc(fmtDMA(x.feito_em.slice(0, 10)).slice(0, 5)) : ''))], btAg('desfazer', x, 'Desfazer'))).join('');
+  }
+
+  function janelaImpl() {
+    const l = AG.implementacoes;
+    janelaAg('impl', 'Implementações', l.length ? l.length + ' para fazer' : 'Nenhuma para fazer',
+      (l.length ? l.map(x => itemAg(x, [esc(x.nome_pessoa), esc(x.studio), esc(fone(x.whatsapp)), 'Paga em ' + esc(fmtDMA(x.pago_em.slice(0, 10)).slice(0, 5))],
+        zap(x, 'Oi, ' + primeiroNome(x.nome_pessoa) + '! Aqui é do Lumi Agenda. Vamos deixar o seu Lumi pronto? 💛 Me manda por aqui as suas fotos, os serviços com preço e duração e os seus dias e horários.') + btAg('feito', x, 'Já fiz'))).join('')
+        : '<div class="empty">Quando alguém comprar a implementação, aparece aqui.</div>') + feitasAg('implementacao'));
+  }
+
+  function janelaVideos() {
+    const l = AG.videos, fim = maisDias(AG.resumo.inicio, 6), sem = l.filter(v => v.data && v.data <= fim && !v.passou).length;
+    const passou = l.filter(v => v.passou), marcar = l.filter(v => !v.data), vem = l.filter(v => v.data && !v.passou);
+    const oi = x => 'Oi, ' + primeiroNome(x.nome_pessoa) + '! Aqui é do Lumi Agenda. ';
+    const linhas = x => [x.data ? maiusc(esc(diaTxt(x.data))) + ', às ' + esc(x.hora) : 'Falta escolher o horário', pessoa(x),
+      esc(fone(x.whatsapp)) + (x.duracao && x.duracao !== 60 ? ' · ' + duracaoTxt(x.duracao) : ''), x.assunto ? 'Assunto: ' + esc(x.assunto) : '', x.data ? '' : esc(x.observacao || '')];
+    janelaAg('video', 'Videochamadas marcadas', l.length ? (sem === l.length || !vem.length ? plural(l.length, 'cliente', 'clientes') + (sem ? ' nesta semana' : '') : plural(l.length, 'cliente', 'clientes') + ', ' + sem + ' nesta semana') : 'Nenhuma cliente',
+      passou.map(x => itemAg(x, linhas(x), btAg('feito', x, 'Já fiz') + btAg('faltou', x, 'Não apareceu'), '<span class="tag n">Já passou</span>')).join('') +
+      vem.map(x => itemAg(x, linhas(x), zap(x, oi(x) + 'A nossa videochamada é ' + (x.data === AG.hoje ? 'hoje' : 'na ' + diaTxt(x.data)).replace('na sábado', 'no sábado').replace('na domingo', 'no domingo') + ', às ' + x.hora + '. Eu te chamo por vídeo aqui no WhatsApp. Deixe as suas dúvidas anotadas! 💛') + btAg('remarcar', x, 'Remarcar'))).join('') +
+      marcar.map(x => itemAg(x, linhas(x), zap(x, oi(x) + 'Vamos marcar a sua videochamada? Você escolhe o horário no painel, sem pagar de novo. 💛') + btAg('remarcar', x, 'Marcar'), '<span class="tag y">Sem horário</span>')).join('') +
+      (l.length ? '' : '<div class="empty">Quando alguém pagar uma videochamada, aparece aqui com o dia e a hora.</div>') + feitasAg('video'));
+  }
+
+  // ---- meus horários ----
+  const copiarDias = () => { AG_DIAS = AG.dias.map(d => ({ data: d.data, on: !!d.inicio, ini: d.inicio || '15:00', fim: d.fim || '22:00', reservados: d.reservados })); };
+  /** O que cabe no dia, com a mesma conta do servidor: um horário a cada (duração + intervalo). */
+  function vagasDoDia(d) {
+    const cabem = [], livres = [];
+    for (let m = minDe(d.ini); m + AG.duracao <= minDe(d.fim); m += AG.duracao + AG.intervalo) cabem.push(m);
+    cabem.forEach(m => {
+      if (d.data === AG.hoje && m <= agoraMin()) return;
+      if (!d.reservados.some(r => { const i = minDe(r.hora), f = i + (r.duracao || 60); return m < f + AG.intervalo && m + AG.duracao + AG.intervalo > i; })) livres.push(horaDe(m));
+    });
+    return { cabem: cabem.length, livres: livres };
+  }
+  function textoDoDia(d) {
+    const res = d.reservados.map(r => r.hora + ', ' + r.nome + (r.pagando ? ' (pagando)' : '')).join(' · ');
+    const nRes = plural(d.reservados.length, 'reservado', 'reservados');
+    if (!d.on) return res ? '<p>' + nRes + ': ' + esc(res) + '. Continua marcado.</p>' : '';
+    const v = vagasDoDia(d);
+    if (!v.cabem) return '<p class="ruim">Não cabe uma videochamada de ' + duracaoTxt(AG.duracao) + '. Aumente o horário.</p>';
+    if (d.data < AG.hoje) return '<p>Esse dia já passou. Vale para as próximas semanas.</p>';
+    if (res) return '<p>' + plural(v.livres.length, 'livre', 'livres') + ' e ' + nRes + ': ' + esc(res) + '</p>';
+    if (!v.livres.length) return '<p>Os horários de hoje já passaram.</p>';
+    return '<p>' + plural(v.livres.length, 'horário', 'horários') + ': ' + lista(v.livres) + '</p>';
+  }
+  function opcoesHora(sel) {
+    const l = [];
+    for (let m = 360; m <= 1410; m += 30) l.push(horaDe(m));
+    if (l.indexOf(sel) < 0) { l.push(sel); l.sort(); }
+    return l.map(x => '<option' + (x === sel ? ' selected' : '') + '>' + x + '</option>').join('');
+  }
+  function janelaHoras() {
+    janelaAg('horas', 'Meus horários', 'De domingo a sábado',
+      '<div class="vh"><button class="ico" type="button" data-agsem="-7" aria-label="Semana anterior"' + (AG.semana <= AG.primeira ? ' disabled' : '') + '>‹</button><b>' + esc(semanaTxt(AG.semana)) + '</b><button class="ico" type="button" data-agsem="7" aria-label="Próxima semana"' + (AG.semana >= AG.ultima ? ' disabled' : '') + '>›</button></div>' +
+      '<p class="hint" style="margin:0 0 12px;font-size:14px">' + (!AG.tem_horarios ? 'Ligue os dias em que você atende e salve. As próximas semanas repetem sozinhas.' : AG.propria ? 'Se você não mudar nada, a próxima semana repete estes horários.' : 'Repetindo os horários da última semana que você salvou.') + '</p>' +
+      AG_DIAS.map((d, i) => '<div class="dl" data-dia="' + i + '"><div class="a"><b>' + maiusc(SEMANA[i]) + ', ' + d.data.slice(8) + '</b><label class="sw"><input type="checkbox" data-agon aria-label="Atender ' + SEMANA[i] + '"' + (d.on ? ' checked' : '') + '><i></i></label></div>' +
+        (d.on ? '<div class="r"><select class="inp" data-aghora="ini" aria-label="Início">' + opcoesHora(d.ini) + '</select>até<select class="inp" data-aghora="fim" aria-label="Fim">' + opcoesHora(d.fim) + '</select></div>' : '') + textoDoDia(d) + '</div>').join(''),
+      '<button class="go" type="button" data-agsalvar="semana">Salvar a semana</button>');
+  }
+  async function trocarSemana(n) {
+    if (!(await podeSair())) return;
+    await fazAg('masterAgenda', { semana: maisDias(AG.semana, n) }, 'Buscando…', () => { AG_MUDOU = false; copiarDias(); janelaHoras(); $('agC').scrollTop = 0; });
+  }
+
+  // ---- valor e duração ----
+  function janelaValor() {
+    const sel = (id, rot, l, v, nome) => '<label>' + rot + '<select class="inp" id="' + id + '">' + (l.indexOf(v) < 0 ? l.concat(v).sort((a, b) => a - b) : l).map(m => '<option value="' + m + '"' + (m === v ? ' selected' : '') + '>' + (m ? duracaoTxt(m) : nome) + '</option>').join('') + '</select></label>';
+    janelaAg('valor', 'Valor e duração', 'Vale para as próximas reservas',
+      '<div class="f"><div class="ag-2"><label>Valor<input class="inp" id="agValor" inputmode="decimal" autocomplete="off" value="' + esc(brl(AG.valor).replace(/\s/g, ' ')) + '"></label>' +
+      sel('agDur', 'Duração', [30, 45, 60, 90, 120, 150, 180, 240], AG.duracao, '') + sel('agInt', 'Intervalo', [0, 10, 15, 20, 30, 45, 60], AG.intervalo, 'Sem intervalo') + sel('agTol', 'Tolerância', [0, 5, 10, 15, 20, 30], AG.tolerancia, 'Sem tolerância') + '</div>' +
+      '<p class="hint" style="margin:0;font-size:14px">Quem já pagou continua com o valor e a duração que comprou.</p><p class="err" id="agErr"></p></div>',
+      '<button class="go" type="button" data-agsalvar="valor">Salvar</button>');
+  }
+
+  // ---- remarcar ----
+  async function abrirRemarcar(id) {
+    const x = AG.videos.find(v => v.id === id); if (!x) return;
+    carregando(true, 'Buscando horários…');
+    try { const j = await api('videoHorarios', { id: id }); AG_REM = { x: x, dias: j.dias, data: '', hora: '' }; janelaRemarcar(); }
+    catch (e) { if (e.tipo !== 'sessao') toast(e.message, 5000); }
+    finally { carregando(false); }
+  }
+  function janelaRemarcar() {
+    const r = AG_REM, dia = r.dias.find(d => d.data === r.data);
+    janelaAg('remarcar', r.x.data ? 'Remarcar' : 'Marcar', r.x.nome_pessoa + (r.x.data ? ' · marcada para ' + diaTxt(r.x.data) + ', às ' + r.x.hora : ''),
+      r.dias.length ? '<div class="ag-dias">' + (r.todos ? r.dias : r.dias.slice(0, 8)).map(d => '<button type="button" class="opt' + (d.data === r.data ? ' on' : '') + '" data-agdia="' + d.data + '">' + maiusc(SEMANA[diaDaSemana(d.data)].slice(0, 3)) + '<b>' + d.data.slice(8) + '</b><small>' + MESES_AG[num(d.data.slice(5, 7)) - 1].slice(0, 3) + '</small></button>').join('') + '</div>' + (r.todos || r.dias.length <= 8 ? '' : '<button class="lnk" type="button" data-agmais>Ver mais dias</button>') +
+        (dia ? '<p class="ag-h">' + maiusc(diaTxt(dia.data)) + '</p><div class="ag-horas">' + dia.horas.map(h => '<button type="button" class="opt' + (h === r.hora ? ' on' : '') + '" data-aghr="' + h + '">' + h + '</button>').join('') + '</div>' : '')
+        : '<div class="empty">Nenhum horário livre nos próximos dias. Abra mais horários em Meus horários.</div>',
+      '<button class="go" type="button" data-agsalvar="remarcar"' + (r.hora ? '' : ' disabled') + '>' + (r.hora ? 'Confirmar ' + diaTxt(r.data) + ', às ' + r.hora : r.dias.length ? 'Escolha o dia e a hora' : 'Sem horários') + '</button><button class="lnk" type="button" data-ag="video">Voltar</button>');
+  }
+
+  /** Chama a API e troca a tela pela resposta (todas as ações devolvem a agenda inteira). */
+  async function fazAg(acao, dados, txt, depois) {
+    carregando(true, txt || 'Salvando…');
+    try {
+      AG = await api(acao, dados); desenharAgenda();
+      if (depois) depois();
+      return true;
+    } catch (e) { if (e.tipo !== 'sessao') { if (AG_JAN === 'valor' && $('agErr')) $('agErr').textContent = e.message; else toast(e.message, 5000); } return false; }
+    finally { carregando(false); }
+  }
+
+  $('telaAgenda').addEventListener('click', ev => { const b = ev.target.closest('[data-ag]'); if (b && AG) abrirJanAg(b.dataset.ag); });
+  $('alertas').addEventListener('click', ev => { if (ev.target.closest('[data-ir-agenda]')) abrirAgenda(); });
+  $('agFechar').addEventListener('click', fecharAg);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('veu').hidden) fecharAg(); });
+  $('agJan').addEventListener('change', ev => {
+    const l = ev.target.closest('[data-dia]'); if (!l) return;
+    const d = AG_DIAS[num(l.dataset.dia)];
+    if ('agon' in ev.target.dataset) {
+      d.on = ev.target.checked;
+      // Dia ligado agora começa com o mesmo horário de outro dia que você já usa
+      if (d.on && !AG.dias[num(l.dataset.dia)].inicio) { const o = AG_DIAS.find(z => z.on && z !== d); if (o) { d.ini = o.ini; d.fim = o.fim; } }
+    }
+    if (ev.target.dataset.aghora) d[ev.target.dataset.aghora] = ev.target.value;
+    AG_MUDOU = true; janelaHoras();
+  });
+  $('agJan').addEventListener('click', async ev => {
+    if (ev.target === $('agJan')) return fecharAg();
+    const b = ev.target.closest('button'); if (!b || !AG) return;
+    const s = b.dataset;
+    if (s.ag) { AG_REM = null; return abrirJanAg(s.ag); }
+    if (s.agsem) return trocarSemana(num(s.agsem));
+    if ('agmais' in s) { AG_REM.todos = true; return janelaRemarcar(); }
+    if (s.agdia) { AG_REM.data = s.agdia; AG_REM.hora = ''; janelaRemarcar(); return $('agC').querySelector('.ag-horas').scrollIntoView({ block: 'nearest' }); }
+    if (s.aghr) { AG_REM.hora = s.aghr; return janelaRemarcar(); }
+    if (s.agsalvar === 'semana') {
+      const ruim = AG_DIAS.findIndex(d => d.on && !vagasDoDia(d).cabem);
+      if (ruim >= 0) return toast('Confira o horário de ' + SEMANA[ruim] + '.', 4000);
+      return fazAg('masterSalvarSemana', { semana: AG.semana, dias: AG_DIAS.map(d => d.on ? [d.ini, d.fim] : null) }, 'Salvando…', () => { AG_MUDOU = false; copiarDias(); janelaHoras(); toast('Semana salva. As próximas repetem sozinhas.', 3500); });
+    }
+    if (s.agsalvar === 'valor') {
+      $('agErr').textContent = '';
+      return fazAg('masterSalvarVideo', { valor: num($('agValor').value), duracao: num($('agDur').value), intervalo: num($('agInt').value), tolerancia: num($('agTol').value) }, 'Salvando…', () => { fecharAg(); toast('Salvo. Vale para as próximas reservas.', 3500); });
+    }
+    if (s.agsalvar === 'remarcar') {
+      const r = AG_REM;
+      return fazAg('masterAdicional', { id: r.x.id, op: 'remarcar', data: r.data, hora: r.hora }, 'Remarcando…', () => { AG_REM = null; janelaVideos(); toast('Pronto. Avise ' + primeiroNome(r.x.nome_pessoa) + ' no WhatsApp.', 4500); });
+    }
+    if (s.agop === 'remarcar') return abrirRemarcar(s.id);
+    if (s.agop) {
+      const x = AG.videos.concat(AG.implementacoes, AG.feitas).find(v => v.id === s.id); if (!x) return;
+      if (s.agop === 'faltou' && !(await perguntar(primeiroNome(x.nome_pessoa) + ' não apareceu?', x.faltas ? 'É a segunda vez. A videochamada é encerrada e, para marcar outra, precisa pagar de novo.' : 'É a primeira vez, então dá para escolher outro horário no painel, sem pagar de novo.', 'Confirmar'))) return;
+      return fazAg('masterAdicional', { id: s.id, op: s.agop }, 'Salvando…', () => {
+        if (AG_JAN === 'impl') janelaImpl(); else janelaVideos();
+        toast(s.agop === 'feito' ? 'Concluída.' : s.agop === 'desfazer' ? 'Voltou para a lista.' : 'Anotado.');
+      });
     }
   });
 })();

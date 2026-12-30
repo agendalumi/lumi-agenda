@@ -338,6 +338,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function abrirSheet(html) {
     fecharCartao();
     $('sheetIn').innerHTML = html;
+    $('sheet').classList.toggle('centro', html.indexOf('vz-meio') >= 0);   // v4.6: aviso da videochamada, no meio da tela
     $('sheet').hidden = false;
   }
   function fecharSheet() { fecharCartao(); $('sheetIn').scrollTop = 0; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; if (VIVO.mudou || VIVO.desenhar) setTimeout(verNovidades, 900); }
@@ -1605,6 +1606,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   /** Veio pelo botão do e-mail: abre a mensalidade. E confere se a cobrança automática do dia já entrou. */
   function mensalidadeAoAbrir() {
+    LumiVideo.aoAbrir();   // v4.6: aviso da videochamada marcada (espera as outras janelas fecharem)
     if (MENS.abrir) { MENS.abrir = false; if (podePagarOnline() || autoDona().ligada) abrirConfirmarPagamento(); }
     conferirAuto();
   }
@@ -1995,10 +1997,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if ($('auTrocar')) $('auTrocar').onclick = () => abrirAuto();
     if ($('auDesligar')) $('auDesligar').onclick = () => perguntarDesligarAuto();
     desenharIndicacaoDona();
+    LumiVideo.ajustes();   // v4.6
   }
   document.querySelectorAll('.mi[data-g]').forEach(b => b.addEventListener('click', () => abrirAssistente(b.dataset.g, false)));
   $('btOfertas').onclick = () => LumiOfertas.abrir('combos');   // v4 agendamento
   $('btSenha').onclick = () => abrirTrocaSenha(false);
+  $('btVideo').onclick = () => LumiVideo.abrir();   // v4.6: videochamada.js
   $('btConta').onclick = () => abrirConta();
   $('btAvaliacoes').onclick = () => abrirAvaliacoes();
   $('btAnamnese').onclick = () => abrirHubAnamnese();
@@ -6167,7 +6171,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     navigator.serviceWorker.register('../sw.js').catch(() => { /* sem problema */ });
   }
 
-  // v4: ponte para os arquivos do painel que ficam separados (midias-studio.js e ofertas.js)
+  // v4: ponte para os arquivos do painel que ficam separados (midias-studio.js, ofertas.js e videochamada.js)
   Object.assign(window.LumiPainel = window.LumiPainel || {}, {
     $: $, esc: esc, api: api, toast: toast, carregando: carregando, mostrar: mostrar, iniciar: iniciar,
     abrirSheet: abrirSheet, fecharSheet: fecharSheet, sheetBotoes: sheetBotoes, icone: icone,
@@ -6177,6 +6181,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     montagemAntesDepois: montagemAntesDepois, arquivoAntesDepois: arquivoAntesDepois, verFotoPrivada: verFotoPrivada, fotosNaMemoria: AT.fotos,
     // v4 agendamento (ofertas.js)
     dur: dur, fone: fone, wa: wa, temWhats: temWhats, NOME_FORMA: NOME_FORMA, limparCache: limparCache, trocarAba: trocarAba, abrirManual: abrirManual, abrirImportar: abrirImportar,
+    copiarTexto: copiarTexto, guardarCartao: c => { CARTAO = c; },   // v4.6 (videochamada.js)
     nomeSv: nomeSv, clientes: listaClientes, esquecerFichas: () => { AT.fichas = {}; CL.lista = null; MN.clientes = null; }
   });
 

@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – cartao-mp.js                                   v4.0
+ * LUMI AGENDA – cartao-mp.js                                   v4.6
  * Cartão de crédito digitado DENTRO do Lumi.
  * Dois usos: ligar a cobrança automática de todo mês (automatico: true)
  * ou pagar uma vez só, à vista (1x).
@@ -16,7 +16,8 @@
  *     valor, email, escuro,
  *     automatico,         // true = liga a cobrança de todo mês; não cobra nada nesta tela
  *     botao,              // texto do botão (opcional)
- *     enviar(dados),      // manda para a API; devolve { situacao, msg, url, ... }
+ *     dois,               // true = paga os adicionais agora E liga a mensalidade: pede dois códigos do mesmo cartão
+ *     enviar(dados, segundo), // manda para a API (segundo = código da mensalidade, com dois); devolve { situacao, msg, url, ... }
  *     conferir(),         // pergunta à API como está o pagamento
  *     aoPagar(resposta),  // aprovado (ou cobrança automática ligada)
  *     semCartao(msg),     // o formulário não abriu (bloqueador, internet fraca)
@@ -38,6 +39,7 @@ window.LumiCartao = (function () {
     + '.lc-banco{margin:0 0 10px;font-size:14px;line-height:1.5}.lc iframe.lc-3ds{display:block;width:100%;height:440px;border:0;border-radius:14px;background:#fff}'
     + '.lc-so{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:12.5px;opacity:.7;text-align:center}'
     + '.lc-tipo{margin:0 0 14px;padding:11px 14px;border-radius:12px;font-size:14px;line-height:1.45;background:#f4efe6;background:light-dark(#f4efe6,#2a2632)}.lc-tipo b{font-weight:700}'
+    + '.lc-pagar{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:14px;font:700 16.5px/1.2 Outfit,Inter,sans-serif;background:#17151c;color:#fff;cursor:pointer}.lc-pagar.ouro{background:#f1c75e;color:#17151c}.lc-pagar:disabled{opacity:.55;cursor:default}.lc-pagar[hidden]{display:none}'
     + '@media (prefers-reduced-motion:reduce){.lc-roda{animation-duration:2.4s}}';
 
   function carregarSdk() {
@@ -60,15 +62,17 @@ window.LumiCartao = (function () {
     if (!document.getElementById('lcCss')) { const c = document.createElement('style'); c.id = 'lcCss'; c.textContent = CSS; document.head.appendChild(c); }
     const id = 'lcForm' + (++n);
     let brick = null, vivo = true, timer = 0, ouvindo = null;
-    const auto = !!op.automatico;
+    const auto = !!op.automatico, dois = !!op.dois;
+    let botaoDeles = !dois, semToken = 0;   // com dois, o botão é o nosso: é assim que o formulário deixa pedir mais de um código
     const deuCerto = s => s === 'paga' || s === 'pago' || s === 'ativa';
-    op.el.innerHTML = '<div class="lc"><p class="lc-tipo">' + (auto ? '<b>Use um cartão de crédito.</b> Débito e pré-pago não servem para a cobrança automática.' : '<b>Só cartão de crédito, à vista.</b> Débito não passa aqui. Para pagar com o saldo da conta, use o Pix.') + '</p><div class="lc-carga" role="status"><span class="lc-roda" aria-hidden="true"></span>Abrindo o formulário do cartão de crédito...</div><div id="' + id + '"></div><p class="lc-msg" role="alert"></p>'
+    op.el.innerHTML = '<div class="lc"><p class="lc-tipo">' + (auto ? '<b>Use um cartão de crédito.</b> Débito e pré-pago não servem para a ' + (dois ? 'mensalidade' : 'cobrança') + ' automática.' : '<b>Só cartão de crédito, à vista.</b> Débito não passa aqui. Para pagar com o saldo da conta, use o Pix.') + '</p><div class="lc-carga" role="status"><span class="lc-roda" aria-hidden="true"></span>Abrindo o formulário do cartão de crédito...</div><div id="' + id + '"></div><button type="button" class="lc-pagar' + (op.escuro ? ' ouro' : '') + '" hidden></button><p class="lc-msg" role="alert"></p>'
       + '<p class="lc-so">Dados protegidos pelo Mercado Pago. O Lumi não guarda o seu cartão.</p></div>';
-    const caixa = op.el.querySelector('.lc'), carga = caixa.querySelector('.lc-carga'), msg = caixa.querySelector('.lc-msg'), form = document.getElementById(id);
+    const caixa = op.el.querySelector('.lc'), carga = caixa.querySelector('.lc-carga'), msg = caixa.querySelector('.lc-msg'), form = document.getElementById(id), pagarBt = caixa.querySelector('.lc-pagar');
+    pagarBt.onclick = () => pagarDois();
     const ocupado = sim => { if (vivo && op.ocupado) op.ocupado(sim); };
     const avisar = t => { msg.textContent = t || ''; if (t) msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 
-    function tirarForm() { try { if (brick) brick.unmount(); } catch (e) { /* já saiu */ } brick = null; }
+    function tirarForm() { pagarBt.hidden = true; try { if (brick) brick.unmount(); } catch (e) { /* já saiu */ } brick = null; }
     function parar() { clearTimeout(timer); timer = 0; if (ouvindo) { window.removeEventListener('message', ouvindo); ouvindo = null; } }
     function desistir(texto) { if (!vivo) return; ocupado(false); carga.hidden = true; carga.style.display = 'none'; tirarForm(); if (op.semCartao) op.semCartao(texto); else avisar(texto); }
 
@@ -88,13 +92,13 @@ window.LumiCartao = (function () {
             // Sempre à vista, uma cobrança só
             paymentMethods: { minInstallments: 1, maxInstallments: 1, types: { excluded: ['debit_card', 'prepaid_card'] } },
             visual: {
-              hideFormTitle: true,
+              hideFormTitle: true, hidePaymentButton: !botaoDeles,
               texts: { formSubmit: op.botao || 'Pagar ' + Number(op.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + ' à vista' },
               style: { theme: op.escuro ? 'dark' : 'default', customVariables: { baseColor: ouro, buttonTextColor: op.escuro ? '#17151c' : '#ffffff', borderRadiusMedium: '12px', borderRadiusLarge: '16px', formPadding: '0px' } }
             }
           },
           callbacks: {
-            onReady: () => { clearTimeout(relogio); carga.style.display = 'none'; },
+            onReady: () => { clearTimeout(relogio); carga.style.display = 'none'; if (!botaoDeles) { pagarBt.textContent = op.botao; pagarBt.disabled = false; pagarBt.hidden = false; } },
             onSubmit: (f, extra) => pagar(f, extra || {}),
             onError: e => {
               console.error('Cartão:', e);
@@ -106,14 +110,35 @@ window.LumiCartao = (function () {
       } catch (e) { clearTimeout(relogio); console.error(e); desistir('O formulário do cartão não abriu agora.'); }
     }
 
-    async function pagar(f, extra) {
-      avisar('');
+    /** Paga hoje e liga a mensalidade: cada um usa um código de cartão, e cada código só vale uma vez. */
+    const prazo = (p, ms) => Promise.race([Promise.resolve(p), new Promise((ok, falha) => setTimeout(() => falha(new Error('demorou')), ms))]);
+    async function pagarDois() {
+      if (!brick || pagarBt.disabled) return;
+      avisar(''); pagarBt.disabled = true; pagarBt.textContent = 'Conferindo o cartão...';
+      const soltar = () => { if (vivo && brick) { pagarBt.disabled = false; pagarBt.textContent = op.botao; } };
+      let f = null, extra = {}, f2 = null;
+      try { f = await prazo(brick.getFormData(), 20000); } catch (e) { f = null; }
+      if (!vivo) return;
+      if (!f || !f.token) {
+        if (++semToken >= 3) { botaoDeles = true; tirarForm(); return abrir('Vamos tentar de outro jeito: digite o cartão de novo e toque em pagar.'); }
+        soltar(); return avisar('Confira os dados do cartão e preencha todos os campos.');
+      }
+      try { extra = await prazo(brick.getAdditionalData(), 5000) || {}; } catch (e) { extra = {}; }
+      try { f2 = await prazo(brick.getFormData(), 12000); } catch (e) { f2 = null; }   // sem o segundo código, o servidor cobra só os adicionais e a mensalidade é ligada no painel
+      if (!vivo) return;
+      if (f2 && (!f2.token || f2.token === f.token)) f2 = null;
+      try { await pagar(f, extra, f2); } catch (e) { soltar(); }
+    }
+    function dadosDe(f, extra) {
       const doc = (f.payer && f.payer.identification) || {};
-      const dados = { token: f.token, metodo: f.payment_method_id, tipo: f.payment_type_id || extra.paymentTypeId || 'credit_card', emissor: f.issuer_id || '',
+      return { token: f.token, metodo: f.payment_method_id, tipo: f.payment_type_id || extra.paymentTypeId || 'credit_card', emissor: f.issuer_id || '',
         doc_tipo: doc.type || 'CPF', doc: doc.number || '', nome: extra.cardholderName || '', final: String(extra.lastFourDigits || '').replace(/\D/g, '').slice(-4), chave: chaveNova(), dispositivo: window.MP_DEVICE_SESSION_ID || '' };
+    }
+    async function pagar(f, extra, f2) {
+      avisar('');
       let r;
       ocupado(true);
-      try { r = await op.enviar(dados); }
+      try { r = await op.enviar(dadosDe(f, extra), f2 ? dadosDe(f2, extra) : null); }
       catch (e) {
         if (!vivo) return;
         if (!e || !e.semRede) { ocupado(false); avisar((e && e.message) || 'Não deu certo agora. Tente de novo.'); throw e; }   // o formulário libera o botão de novo
@@ -127,7 +152,7 @@ window.LumiCartao = (function () {
       if (deuCerto(r.situacao)) { parar(); tirarForm(); vivo = false; return op.aoPagar(r); }
       if (r.situacao === 'recusado') return avisar(r.msg || 'O cartão não foi aprovado.');
       if (r.situacao === 'desafio' && r.url) return desafio(r.url);
-      if (auto) return esperar('Conferindo o cartão', 'A resposta do banco demorou. Estamos vendo se a cobrança automática ficou ligada. Não coloque o cartão de novo ainda.', true);
+      if (auto && !dois) return esperar('Conferindo o cartão', 'A resposta do banco demorou. Estamos vendo se a cobrança automática ficou ligada. Não coloque o cartão de novo ainda.', true);
       esperar(r.situacao === 'duvida' ? 'Conferindo o pagamento' : 'Pagamento em análise',
         r.situacao === 'duvida' ? 'A resposta do banco demorou. Estamos vendo se o pagamento entrou. Não pague de novo ainda.'
           : 'O Mercado Pago está confirmando com o seu banco. Costuma levar poucos minutos e esta tela atualiza sozinha.', r.situacao === 'duvida');
@@ -164,7 +189,7 @@ window.LumiCartao = (function () {
           if (!vivo) return;
           if (deuCerto(r.situacao)) return responder(r);
           if (r.situacao === 'recusado') return abrir(r.msg);
-          if (rapido && r.situacao !== 'processando' && voltas >= 8) return abrir(auto ? 'A cobrança automática não foi ligada e nada foi cobrado. Você pode tentar de novo.' : 'O pagamento não entrou e nada foi cobrado até agora. Você pode tentar de novo.');
+          if (rapido && r.situacao !== 'processando' && voltas >= 8) return abrir(auto && !dois ? 'A cobrança automática não foi ligada e nada foi cobrado. Você pode tentar de novo.' : 'O pagamento não entrou e nada foi cobrado até agora. Você pode tentar de novo.');
         } catch (e) { /* tenta na próxima */ }
         timer = setTimeout(olhar, document.hidden ? 20000 : voltas < 12 ? 5000 : voltas < 60 ? 12000 : 40000);
       };
