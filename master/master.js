@@ -513,8 +513,9 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       '<label class="f" style="margin-top:12px;font-size:14px">Observação (opcional)<input class="inp" id="janelaExtra" placeholder="Ex.: Pix recebido às 14h"></label>');
     if (!r) return;
     carregando(true, 'Registrando o pagamento…');
+    // Vai sempre com o código da cobrança: se a internet cair e você repetir, não dá baixa no mês seguinte
     try {
-      const j = await api('masterBaixa', { id_estabelecimento: id, id_pagamento: idPagamento || undefined, observacao: r.extra || '' });
+      const j = await api('masterBaixa', { id_estabelecimento: id, id_pagamento: idPagamento || (e.pagamento || {}).id_pagamento || undefined, observacao: r.extra || '' });
       toast(j.status === 'bloqueado' ? 'Baixa registrada. Ainda há outra mensalidade atrasada.' : 'Baixa registrada. Link liberado ✓', 3500);
       await carregarLista();
     } catch (err) { if (err.tipo !== 'sessao') toast(err.message, 4000); }

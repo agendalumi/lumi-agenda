@@ -1522,9 +1522,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (W.grupo !== 'tudo' && W.grupo !== 'novo' && Q[id] && Q[id].g !== W.grupo && Q[id].g !== 'resumo') id = 'resumo';
     if (!semHistorico && W.q) W.hist.push(W.q);
     W.q = id;
+    W.desde = Date.now();
     desenhar();
     window.scrollTo(0, 0);
   }
+
+  // v4.7: dois toques rápidos no mesmo lugar pulavam a pergunta seguinte (ou respondiam ela sem querer). O segundo toque não conta.
+  const toqueDuplo = () => Date.now() - (W.desde || 0) < 300;
 
   function mostrarErro(m) { const e = $('wErro'); if (e) e.textContent = m || ''; }
 
@@ -1541,16 +1545,17 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       (q.semBotao ? '' : '<button type="button" class="go" id="wSeguir">' + (q.botao || 'Continuar') + '</button>') + '</div></div>';
     const corpo = $('wCorpo');
     corpo.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
+      if (toqueDuplo()) return;
       if (q.ler) q.ler(d, corpo);
       const r = q.tocar(d, b.dataset.v, corpo);
       if (r === 'redesenhar') { desenhar(); return; }
       if (r && r.indexOf('ir:') === 0) { irPara(r.slice(3)); return; }
       if (r && r.indexOf('erro:') === 0) { mostrarErro(r.slice(5)); return; }
-      if (r === 'avancar') { corpo.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o === b)); setTimeout(seguir, 160); }
+      if (r === 'avancar') { corpo.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o === b)); clearTimeout(W.espera); W.espera = setTimeout(() => { if (corpo.isConnected) seguir(); }, 160); }
     }));
     if (q.extra) q.extra(d, corpo);
-    if ($('wSeguir')) $('wSeguir').addEventListener('click', seguir);
-    if ($('wVoltar')) $('wVoltar').addEventListener('click', voltar);
+    if ($('wSeguir')) $('wSeguir').addEventListener('click', () => { if (!toqueDuplo()) seguir(); });
+    if ($('wVoltar')) $('wVoltar').addEventListener('click', () => { if (!toqueDuplo()) voltar(); });
     const primeiroCampo = corpo.querySelector('input[type=text]:not([data-k=cod]):not([data-k=pct]),input[type=tel]');
     if (primeiroCampo && !primeiroCampo.value && innerWidth > 700) primeiroCampo.focus();
     corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !q.semEnter && !/cod/.test(i.dataset.k || '')) { e.preventDefault(); seguir(); } }));
@@ -1571,10 +1576,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function voltar() {
     if (!W.hist.length) { abrirApp(); return; }
     W.q = W.hist.pop();
+    W.desde = Date.now();
     desenhar();
   }
 
   async function salvarAssistente() {
+    if (W.salvando) return;
+    W.salvando = true;
+    try { await gravarAssistente(); } finally { W.salvando = false; }
+  }
+  async function gravarAssistente() {
     const d = W.d, g = W.grupo, t = g === 'tudo';
     const cfg = {}, nichoAntes = NICHO();
     carregando(true, 'Salvando...');
