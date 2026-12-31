@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – videochamada.js (v4.6)
+ * LUMI AGENDA – videochamada.js (v4.8)
  * A videochamada com o criador do Lumi, no painel da dona:
  *   1. aviso ao abrir o painel, com o dia e a hora, e o botão de remarcar;
  *   2. escolher outro horário (só aparecem os que estão livres);
@@ -73,7 +73,7 @@ window.LumiVideo = (function () {
   function mostrarEscolher() {
     const x = dados().escolher;
     folha('<div class="vz-meio"><div class="vz-t"><h3>' + (x.faltou ? 'Vamos remarcar a sua videochamada?' : 'Escolha o horário da sua videochamada') + '</h3></div><p class="vz-p" style="margin-top:10px">' +
-      (x.faltou ? 'A gente não conseguiu falar com você no horário marcado. Escolha outro, sem pagar de novo.' : 'O pagamento já está feito. Falta só escolher o dia e a hora.') + '</p>' +
+      (x.faltou ? 'A gente não conseguiu falar com você no horário marcado. Escolha outro, sem pagar de novo.' : x.valor > 0 ? 'O pagamento já está feito. Falta só escolher o dia e a hora.' : 'Ela é um presente do seu cupom. Falta só escolher o dia e a hora.') + '</p>' +
       '<button class="go" type="button" data-ir>Escolher horário</button><button class="btn" type="button" data-depois>Agora não</button></div>');
     q('[data-ir]').onclick = () => escolher('remarcar', x.id);
     q('[data-depois]').onclick = () => { LS.por('lumi_video_depois', x.id + L().hoje()); L().fecharSheet(); };

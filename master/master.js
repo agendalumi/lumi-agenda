@@ -1,5 +1,5 @@
 /**
- * LUMI AGENDA – master.js                                   v4.6
+ * LUMI AGENDA – master.js                                   v4.8
  * Motor do painel master (só para você): entrar com a senha master,
  * ver números e alertas, cadastrar studios, dar baixa no Pix, cobrar
  * pelo WhatsApp, mudar plano/modelo/cor/status, gerar senha nova e
@@ -19,6 +19,8 @@
  * mensagem pronta para o WhatsApp e quem começou a assinar por ela.
  * v4.6: Agendamentos. Implementações e videochamadas pagas pelas clientes,
  * os seus horários da semana (domingo a sábado) e o valor da videochamada.
+ * v4.8: Cupons > Cupom para divulgação (1 mês e videochamada grátis, um
+ * studio por código): gerar, editar, ligar, desligar e excluir.
  * O visual fica no index.html desta mesma pasta.
  *
  * A linha LUMI_API precisa ser a MESMA URL que está no agenda.js e no painel.js.
@@ -796,7 +798,8 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
     const n = vivos.find(e => e.cupom_indicacao === c);
     if (n) return { dono: n, cupom: c, especial: false };
     const meu = IND_DADOS && (IND_DADOS.promocoes || []).find(p => p.tipo === 'master' && p.codigo === c && p.valendo);
-    return meu ? { dono: { nome_studio: 'você (cupom master ' + c + ')' }, cupom: c, especial: true } : null;
+    const dv = IND_DADOS && (IND_DADOS.divulgacao || []).indexOf(c) >= 0;   // v4.8
+    return meu || dv ? { dono: { nome_studio: 'você (cupom ' + (dv ? 'para divulgação ' : 'master ') + c + ')' }, cupom: c, especial: true } : null;
   }
   const promoInfo = v => { const c = soCupom(v); return c && IND_DADOS && (IND_DADOS.promocoes || []).find(p => p.codigo === c && p.valendo); };
   const nomeDoStudio = id => { const e = LISTA.find(x => x.id_estabelecimento === id); return e ? e.nome_studio : 'studio excluído'; };
@@ -1154,8 +1157,58 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
       desenharCupons();
     } catch (e) { if (e.tipo !== 'sessao' && !silencioso) toast(e.message, 5000); }
   }
+  // ---- v4.8: cupom para divulgação (1 mês + videochamada grátis, um studio por código) ----
+  let DV_TODOS = false;
+  function desenharDivulga() {
+    const cx = $('cupDivulga'), l = CUP.divulgacao;
+    cx.hidden = !l; if (!l) return;   // o servidor ainda é o antigo
+    const a = l.find(p => !p.usado), resto = l.filter(p => p !== a), ver = DV_TODOS ? resto : resto.slice(0, 5);
+    const chave = p => '<label class="sw" title="Ligar ou desligar"><input type="checkbox" data-dvligar="' + esc(p.id) + '" aria-label="Cupom ' + esc(p.codigo) + ' ligado"' + (p.ativo ? ' checked' : '') + '><i></i></label>';
+    cx.innerHTML = '<h3 style="font-size:18px">Cupom para divulgação</h3>' +
+      '<p class="hint" style="margin:4px 0 0">Dá <b>1 mês grátis e a videochamada grátis</b> no Ultimate mensal. Cada código vale para um studio só.</p>' +
+      (a ? '<div class="dv-atual' + (a.ativo ? '' : ' off') + '"><div class="dv-topo"><span class="dv-cod">' + esc(a.codigo) + '</span>' + chave(a) + '</div>' +
+        '<small>' + (a.nome ? 'Para ' + esc(a.nome) + ' · ' : '') + (a.ativo ? 'Ligado, ainda não foi usado' : 'Desligado: ninguém consegue usar') + '</small>' +
+        '<div class="dv-acts"><button class="btn" type="button" data-copiar="' + esc(a.codigo) + '">Copiar código</button><button class="btn" type="button" data-copiar="' + esc(a.link) + '">Copiar link</button><button class="btn" type="button" data-dveditar="' + esc(a.id) + '">Editar</button></div></div>'
+        : '<div class="empty" style="margin:12px 0">Nenhum cupom esperando. Gere um novo para mandar.</div>') +
+      '<button class="go" type="button" id="dvGerar" style="width:100%">Gerar novo cupom</button>' +
+      (resto.length ? '<h4 style="font-size:15px;margin:18px 0 0">Cupons anteriores</h4><p class="hint" style="margin:2px 0 0">Continuam valendo até alguém usar ou você desligar.</p><div class="dv-lista">' + ver.map(p =>
+        '<div class="promo cup-meu' + (p.usado || p.ativo ? '' : ' off') + '"><div class="grow"><b>' + esc(p.codigo) + '</b><small>' + (p.nome ? 'Para ' + esc(p.nome) + ' · ' : '') +
+        (p.usado ? '<span class="tag g">Usado</span> por ' + esc(p.usado.studio) + ', em ' + fmtDMA(p.usado.em) : (p.ativo ? 'Esperando usar' : 'Desligado') + ' · criado em ' + fmtDMA(p.criado_em.slice(0, 10))) + '</small></div>' +
+        (p.usado ? '' : chave(p) + '<button class="btn" type="button" data-copiar="' + esc(p.codigo) + '">Copiar</button><button class="btn" type="button" data-dveditar="' + esc(p.id) + '">Editar</button>') + '</div>').join('') + '</div>' +
+        (resto.length > ver.length ? '<button class="btn" type="button" id="dvTodos" style="width:100%;margin-top:8px">Ver todos (' + resto.length + ')</button>' : '') : '');
+  }
+  /** Chama o servidor e redesenha. Devolve a resposta, ou null se não deu. */
+  async function fazDivulga(op, dados, espera, noErro) {
+    carregando(true, espera);
+    try {
+      const r = await api('masterDivulgacao', Object.assign({ op: op }, dados));
+      CUP.divulgacao = r.divulgacao;
+      if (IND_DADOS) IND_DADOS.divulgacao = r.divulgacao.filter(p => p.ativo && !p.usado).map(p => p.codigo);
+      desenharDivulga(); return r;
+    } catch (e) { if (e.tipo !== 'sessao') { if (noErro) noErro(e.message); else toast(e.message, 5000); } return null; }
+    finally { carregando(false); }
+  }
+  function janelaDivulga(p) {
+    $('janela').innerHTML = '<h3>Editar cupom</h3><form class="f" style="margin-top:10px"><label>Código<input class="inp" id="dvCod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Ex.: LUMI SLR" value="' + esc(p.codigo) + '"></label>' +
+      '<label>Para qual studio? (só você vê)<input class="inp" id="dvNome" autocomplete="off" maxlength="60" placeholder="Ex.: Studio Lívia Ribeiro" value="' + esc(p.nome) + '"></label>' +
+      '<p class="hint" style="margin:0">Se você já mandou este código, mande o novo: o antigo para de funcionar.</p>' +
+      '<p class="err" id="errDv"></p><div class="acoes"><button class="btn" type="button" data-dvvoltar>Voltar</button><button class="go" type="submit">Salvar</button></div>' +
+      '<button class="btn" type="button" data-dvexcluir style="width:100%;color:var(--red)">Excluir este cupom</button></form>';
+    $('veu').hidden = false;
+    $('janela').onclick = async ev => {
+      if (ev.target.closest('[data-dvvoltar]')) { $('veu').hidden = true; return; }
+      if (!ev.target.closest('[data-dvexcluir]')) return;
+      if (!(await perguntar('Excluir o cupom ' + p.codigo + '?', 'Se alguém já recebeu este código, ele para de funcionar.', 'Excluir'))) return;
+      if (await fazDivulga('excluir', { id: p.id }, 'Excluindo…')) toast('Cupom excluído');
+    };
+    $('janela').onsubmit = async ev => {
+      ev.preventDefault();
+      if (await fazDivulga('salvar', { id: p.id, codigo: $('dvCod').value, nome: $('dvNome').value }, 'Salvando…', m => { $('errDv').textContent = m; })) { $('veu').hidden = true; toast('Cupom salvo ✓'); }
+    };
+  }
   const textoMaster = p => diasGratis(p.dias_teste || REGRAS_IND.especial.dias_teste || 30) + ' (Ultimate mensal)';
   function desenharCupons() {
+    desenharDivulga();
     const meus = (CUP.meus || []).filter(p => p.tipo === 'master');
     $('cupMeus').innerHTML = '<div style="display:flex;gap:10px;align-items:center"><h3 style="font-size:18px;flex:1">Meus cupons</h3><button class="go" type="button" id="cupNovo" style="width:auto;min-height:44px">+ Novo cupom</button></div>' +
       '<p class="hint" style="margin:4px 0 10px">Cupons seus para divulgar (ex.: LUMI30). Quem se cadastra com eles ganha ' + esc(REGRAS_IND.especial.texto) + '. Desligue quando a promoção acabar: quem já entrou continua com o mês grátis.</p>' +
@@ -1230,12 +1283,17 @@ const VAGAS_IMPLEMENTACAO_GRATIS = 5;
   }
   $('telaCupons').addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.id === 'dvGerar') return void fazDivulga('gerar', {}, 'Gerando…').then(r => { if (r) toast('Novo cupom: ' + r.codigo + ' ✓', 3500); });
+    if (b.id === 'dvTodos') { DV_TODOS = true; return desenharDivulga(); }
+    if (b.dataset.dveditar) return janelaDivulga(CUP.divulgacao.find(p => p.id === b.dataset.dveditar));
     if (b.id === 'cupNovo') return janelaCupomMaster(null);
     if (b.dataset.editmaster) return janelaCupomMaster(CUP.meus.find(p => p.id_promo === b.dataset.editmaster));
     if (b.dataset.master) return marcarStudioCupom(b.dataset.master, 'master');
     if (b.dataset.fixar) return marcarStudioCupom(b.dataset.fixar, 'fixado');
   });
   $('telaCupons').addEventListener('change', async ev => {
+    const dv = ev.target.closest('[data-dvligar]');
+    if (dv) { if (await fazDivulga('ligar', { id: dv.dataset.dvligar, ativo: dv.checked }, 'Salvando…')) toast(dv.checked ? 'Cupom ligado ✓' : 'Cupom desligado'); else dv.checked = !dv.checked; return; }
     const x = ev.target.closest('[data-ligar]'); if (!x) return;
     const p = CUP.meus.find(y => y.id_promo === x.dataset.ligar); if (!p) return;
     carregando(true, 'Salvando…');
