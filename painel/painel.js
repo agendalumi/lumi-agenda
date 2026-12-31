@@ -5,6 +5,9 @@
  * faturamento previsto, aniversariantes, folgas e ajustes.
  * O visual fica no index.html desta mesma pasta.
  *
+ * v4.6: regras do sinal (cancelou, faltou, remarcou demais), limite de
+ * remarcações, sinal para devolver e pop-up de novidade (novidades.js).
+ *
  * v4.3: a aba Hoje tem 4 botões quadrados. Iniciar atendimentos leva para a
  * tela de atendimento; Lembretes de amanhã, Agenda do dia e Link de
  * agendamento abrem uma janela por cima (abrirJanela), que ela fecha.
@@ -338,6 +341,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   function abrirSheet(html) {
     fecharCartao();
     $('sheetIn').innerHTML = html;
+    $('sheet').classList.toggle('centro', /vz-meio|nv-pop/.test(html));   // v4.6: videochamada e novidades ficam no meio da tela
     $('sheet').hidden = false;
   }
   function fecharSheet() { fecharCartao(); $('sheetIn').scrollTop = 0; $('sheet').hidden = true; $('sheetIn').innerHTML = ''; if (VIVO.mudou || VIVO.desenhar) setTimeout(verNovidades, 900); }
@@ -591,6 +595,29 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   /** v4.2: com quantas faltas a cliente deixa de agendar pelo link (vazio = 3, 0 = nunca). */
   const limiteFaltas = c => { const v = c && c.faltas_bloqueio; return v == null || v === '' ? 3 : num(v); };
 
+  // v4.6: limites de remarcação (vazio = sem limite)
+  const limiteRem = v => /^\d{1,2}$/.test(String(v == null ? '' : v).trim()) ? +v : '';
+  const nVezes = n => n + (n === 1 ? ' vez' : ' vezes');
+  /** Quanto do sinal ainda desconta no dia: o perdido (remarcou demais) e o já devolvido não descontam. */
+  const sinalVale = a => a.sinal_situacao === 'perdido' || a.sinal_situacao === 'devolvido' ? 0 : num(a.sinal_valor);
+  const sinalPago = a => num(a.sinal_valor) > 0 && !!(a.comprovante_id || a.mp_pagamento_id);
+  /** Por que o sinal não desconta (atendimento, finalizar e detalhes do horário). */
+  function avisoSinal(a) {
+    if (!num(a.sinal_valor) || sinalVale(a)) return '';
+    if (a.sinal_situacao === 'devolvido') return 'Este sinal já foi devolvido para a cliente. Ele não será descontado do valor final.';
+    const n = num(a.remarcacoes_cliente), lim = limiteRem((ME.config || {}).sinal_remarcacoes);
+    return 'A cliente remarcou ' + (lim !== '' && n > lim ? nVezes(n) + ', mais do que o definido (' + (lim ? 'até ' + lim : 'nenhuma') + ')' : 'mais vezes do que o definido') + (aproveita(a) ? '. Você escolheu aproveitar o sinal mesmo assim.' : '. O sinal não será descontado do valor final.');
+  }
+  /** Passou do limite de remarcações: a dona escolhe na hora. Vale até finalizar (a.sinal_op fica só nesta tela). */
+  const podeAproveitar = a => a.sinal_situacao === 'perdido' && a.status !== 'concluido' && num(a.sinal_valor) > 0;
+  const aproveita = a => podeAproveitar(a) && a.sinal_op === 'aproveitar';
+  const caixinhasSinal = a => !podeAproveitar(a) ? '' : '<div class="sn-op" role="radiogroup" aria-label="O que fazer com o sinal">' +
+    [['cheio', 'Cobrar o valor cheio', 'ela perdeu o sinal'], ['aproveitar', 'Aproveitar o sinal', 'desconta ' + brl(a.sinal_valor)]].map(o => {
+      const on = (a.sinal_op === 'aproveitar') === (o[0] === 'aproveitar');
+      return '<button type="button" role="radio" aria-checked="' + on + '" data-sop="' + o[0] + '"><i>' + (on ? '✕' : '') + '</i><span>' + o[1] + ' <small>(' + o[2] + ')</small></span></button>';
+    }).join('') + '</div>';
+  const formaSinal = a => a.mp_pagamento_id ? 'no Mercado Pago' : 'no Pix';
+
   // Rascunho: uma cópia de tudo o que a dona já tem, para ela mexer sem estragar nada até confirmar
   function montarRascunho() {
     const e = ME.estabelecimento, c = ME.config, sv = ME.servicos || [];
@@ -619,6 +646,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       regras: c.regras || '',
       sinalModo: c.sinal_modo === 'mp' && ME.mercado_pago && ME.mercado_pago.conectado ? 'mp' : 'pix',
       sinal: sim(c.sinal_ligado), sinalValor: num(c.sinal_valor) || '', sinalPix: c.sinal_pix || '', sinalTitular: c.sinal_titular || e.nome_pessoa || '',
+      sinalCancela: c.sinal_perde_cancelar || '', sinalFalta: c.sinal_perde_falta || '', sinalRem: limiteRem(c.sinal_remarcacoes), remMax: limiteRem(c.remarcacoes_max),   // v4.6
       aniv: sim(c.aniversario_ligado), anivPct: num(c.aniversario_pct) || 10,
       avaliacao: c.avaliacao_ligada == null || c.avaliacao_ligada === '' ? true : sim(c.avaliacao_ligada),
       perguntas: String(c.avaliacao_perguntas || 'atendimento,pontualidade,resultado,ambiente,indicaria').split(',').filter(Boolean),
@@ -707,6 +735,15 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // Em "Refazer todas as perguntas", os grupos de plano acima ficam de fora
   const grupoLiberado = g => g === 'sinal' ? pode('sinal_pix') : g === 'cupons' ? pode('cupom') : g === 'avaliacao' ? pode('avaliacao') : true;
   const depoisDe = g => { let i = GRUPOS.indexOf(g) + 1; while (GRUPOS[i] && !grupoLiberado(GRUPOS[i])) i++; return inicioDo(GRUPOS[i] || 'fim'); };
+
+  // v4.6: 1, 2, 3, sem limite ou o número que ela digitar ('' = sem limite, null = digitou errado)
+  const opcoesVezes = (v, sub, dica) => '<div class="opts g2">' + [1, 2, 3].map(n => opt(n, nVezes(n), v === n, sub(n))).join('') + opt('sem', 'Sem limite', v === '', 'quantas quiser') + '</div>' +
+    '<div class="f" style="margin-top:12px"><label>Outro número<input class="inp" type="text" inputmode="numeric" maxlength="2" data-k="vezes" placeholder="Ex.: 5" value="' + (v !== '' && v !== null && [1, 2, 3].indexOf(v) < 0 ? v : '') + '"></label></div>' + (dica ? '<p class="hint" style="margin:8px 0 0">' + dica + '</p>' : '');
+  const lerVezes = (v, el, min) => {
+    const t = el.querySelector('[data-k=vezes]').value.trim();
+    if (!t) return v === '' || [1, 2, 3].indexOf(v) >= 0 ? v : null;
+    return /^\d{1,2}$/.test(t) && +t >= min && +t <= 20 ? +t : null;
+  };
 
   // Cada pergunta: grupo, título, dica, conteúdo, o que fazer ao tocar, validação e próxima pergunta
   const Q = {
@@ -1061,6 +1098,16 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       g: 'agenda', titulo: 'Com quanta antecedência a cliente pode cancelar ou remarcar pelo link?',
       html: d => '<div class="opts g2">' + [12, 24, 48].map(h => opt(h, h + ' horas', d.cancel && d.prazo === h, h === 24 ? 'o mais comum' : '')).join('') + opt('nao', 'Não deixar', !d.cancel, 'só falando com você') + '</div>',
       tocar: (d, v) => { if (v === 'nao') d.cancel = false; else { d.cancel = true; d.prazo = +v; } return 'avancar'; },
+      prox: d => d.cancel ? 'remarcar' : 'janela'
+    },
+    // v4.6: limite geral, com ou sem sinal
+    remarcar: {
+      g: 'agenda', titulo: 'Quantas vezes a cliente pode remarcar o mesmo horário pelo link?',
+      dica: 'Passou do limite, o link pede para ela falar com você. Só contam as vezes que ela remarca pelo link: quando você remarca, não conta.',
+      html: d => opcoesVezes(d.remMax, () => ''),
+      tocar: (d, v, el) => { d.remMax = v === 'sem' ? '' : +v; el.querySelector('[data-k=vezes]').value = ''; return 'avancar'; },
+      ler: (d, el) => { d.remMax = lerVezes(d.remMax, el, 1); },
+      erro: d => d.remMax === null ? 'Digite um número de 1 a 20, ou escolha uma das opções.' : '',
       prox: () => 'janela'
     },
     janela: {
@@ -1169,10 +1216,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       g: 'sinal', titulo: 'Qual o valor do sinal?', dica: 'O mesmo valor para todos os serviços. Se o serviço custar menos, o sinal fica igual ao preço.',
       html: d => '<div class="opts g4">' + [20, 30, 50].map(v => opt(v, 'R$ ' + v, num(d.sinalValor) === v)).join('') + '</div>' +
         '<div class="f" style="margin-top:12px"><label>Outro valor (R$)<input class="inp" type="text" inputmode="decimal" data-k="outro" placeholder="Ex.: 40" value="' + ([20, 30, 50].indexOf(num(d.sinalValor)) < 0 && d.sinalValor ? esc(String(d.sinalValor).replace('.', ',')) : '') + '"></label></div>',
-      tocar: (d, v) => { d.sinalValor = +v; return 'avancar'; },
+      tocar: (d, v, el) => { d.sinalValor = +v; el.querySelector('[data-k=outro]').value = ''; return 'avancar'; },   // v4.6: limpa o campo, senão o número antigo voltava
       ler: (d, el) => { const o = num(el.querySelector('[data-k=outro]').value); if (o) d.sinalValor = o; },
       erro: d => num(d.sinalValor) > 0 ? '' : 'Escolha ou digite o valor do sinal.',
-      prox: d => d.sinalModo === 'mp' && mpLiberado() ? (mpConectado() ? depoisDe('sinal') : 'sinalMp') : 'sinalPix'
+      prox: d => d.sinalModo === 'mp' && mpLiberado() ? (mpConectado() ? 'sinalCancela' : 'sinalMp') : 'sinalPix'
     },
     sinalMp: {
       g: 'sinal', titulo: 'Conecte sua conta do Mercado Pago',
@@ -1188,7 +1235,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
           const b = $('mpJa'); if (!b) return; b.disabled = true; b.textContent = 'Conferindo...';
           const ok = await conferirMp();
           if (W.q !== 'sinalMp') return;
-          if (ok) { toast('Mercado Pago conectado ✓'); irPara(depoisDe('sinal')); return; }
+          if (ok) { toast('Mercado Pago conectado ✓'); irPara('sinalCancela'); return; }
           b.disabled = false; b.textContent = 'Já conectei';
           mostrarErro('Ainda não encontrei a conexão. Toque em "Conectar Mercado Pago", autorize e volte aqui.');
         };
@@ -1197,7 +1244,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         const aoVoltar = () => { if (document.hidden || W.q !== 'sinalMp') return; document.removeEventListener('visibilitychange', aoVoltar); conferir(); };
         document.addEventListener('visibilitychange', aoVoltar);
       },
-      prox: () => depoisDe('sinal')
+      prox: () => 'sinalCancela'
     },
     sinalPix: {
       g: 'sinal', titulo: 'Qual a sua chave Pix?', dica: 'A cliente copia essa chave para pagar. Confira com cuidado.',
@@ -1205,6 +1252,34 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         '<label>Nome de quem recebe<input class="inp" type="text" data-k="tit" maxlength="80" placeholder="Como aparece no Pix" value="' + esc(d.sinalTitular) + '"></label></div>',
       ler: (d, el) => { d.sinalPix = el.querySelector('[data-k=pix]').value.trim(); d.sinalTitular = el.querySelector('[data-k=tit]').value.trim(); },
       erro: d => d.sinalPix.length >= 5 ? '' : 'Digite a chave Pix.',
+      prox: () => 'sinalCancela'
+    },
+    // v4.6: o que acontece com o sinal
+    sinalCancela: {
+      g: 'sinal', titulo: 'Se a cliente cancelar, ela perde o sinal?',
+      dica: 'A cliente lê a sua regra antes de pagar o sinal, no ticket e na hora de cancelar.',
+      html: d => '<div class="opts">' + opt('sim', 'Sim, ela perde o sinal', d.sinalCancela === 'sim', 'Aparece para ela: "O sinal pago não será ressarcido em caso de cancelamento".') +
+        opt('nao', 'Não, eu devolvo', d.sinalCancela === 'nao', 'O painel te avisa quando ela cancelar, e você devolve o valor pelo Pix.') + '</div>',
+      tocar: (d, v) => { d.sinalCancela = v; return 'avancar'; },
+      erro: d => d.sinalCancela ? '' : 'Escolha uma das opções.',
+      prox: () => 'sinalFalta'
+    },
+    sinalFalta: {
+      g: 'sinal', titulo: 'E se ela faltar sem avisar, perde o sinal?',
+      dica: 'Vale quando você marca que a cliente faltou.',
+      html: d => '<div class="opts">' + opt('sim', 'Sim, ela perde o sinal', d.sinalFalta === 'sim', 'o mais comum') + opt('nao', 'Não, eu devolvo', d.sinalFalta === 'nao', 'O painel te lembra de devolver o valor pelo Pix.') + '</div>',
+      tocar: (d, v) => { d.sinalFalta = v; return 'avancar'; },
+      erro: d => d.sinalFalta ? '' : 'Escolha uma das opções.',
+      prox: d => d.cancel ? 'sinalRem' : depoisDe('sinal')
+    },
+    sinalRem: {
+      g: 'sinal', titulo: 'Quantas vezes ela pode remarcar sem perder o sinal?',
+      dica: 'Passou do número, o sinal não desconta mais do valor do atendimento. Ela é avisada antes de remarcar. Quando você remarca, não conta.',
+      html: d => opcoesVezes(d.sinalRem, n => 'na ' + (n + 1) + 'ª ela perde', 'Digite 0 se ela já perde na primeira vez que remarcar.') +
+        (d.remMax === '' ? '' : '<p class="hint" style="margin:12px 0 0">Hoje ela pode remarcar até ' + nVezes(d.remMax) + ' no total (Regras da agenda). ' + 'Para este limite do sinal valer, ele precisa ser menor do que ' + d.remMax + '.</p>'),
+      tocar: (d, v, el) => { d.sinalRem = v === 'sem' ? '' : +v; el.querySelector('[data-k=vezes]').value = ''; return 'avancar'; },
+      ler: (d, el) => { d.sinalRem = lerVezes(d.sinalRem, el, 0); },
+      erro: d => d.sinalRem === null ? 'Digite um número de 0 a 20, ou escolha uma das opções.' : '',
       prox: () => depoisDe('sinal')
     },
     avaliacao: {
@@ -1360,7 +1435,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     try { r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); } catch (e) { /* tudo bem */ }
     apagarRascunho();
     if (!r || r.tk !== TOKEN.slice(-16) || Date.now() - r.em > 3 * 3600e3 || !r.d || !r.ia) return false;
-    W.d = r.d; W.hist = r.hist || []; W.ia = r.ia;
+    W.d = Object.assign({}, W.d, r.d); W.hist = r.hist || []; W.ia = r.ia;   // v4.6: rascunho de uma versão antiga não tem as perguntas novas
     return true;
   }
 
@@ -1395,11 +1470,17 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (t || g === 'servicos') d.servicos.forEach(s => L.push([esc(nomeComPublico(d, s)), dur(num(s.duracao_min)) + ' · ' + brl(s.preco)]));
     if (t || g === 'agenda') {
       L.push(['Cancelar ou remarcar', d.cancel ? 'Até ' + d.prazo + ' h antes' : 'Só falando com você']);
+      if (d.cancel) L.push(['Remarcar pelo link', d.remMax === '' ? 'Sem limite' : 'Até ' + nVezes(d.remMax)]);
       L.push(['Agenda aberta para', NOMES_JANELA[d.janela]]);
       L.push(['Horários ocupados', d.ocupados ? 'Aparecem riscados' : 'Ficam escondidos']);
       if (W.grupo === 'agenda' && pode('bloquear_cliente')) L.push(['Bloquear no link', d.faltas ? 'Com ' + nFaltas(d.faltas) : 'Nunca por faltas']);
     }
     if (t || g === 'sinal') L.push(['Sinal', d.sinal ? brl(d.sinalValor) + ' · ' + (d.sinalModo === 'mp' && mpConectado() ? 'Mercado Pago' : 'Pix ' + esc(d.sinalPix)) : 'Sem sinal']);
+    if ((t || g === 'sinal') && d.sinal && d.sinalCancela) {
+      L.push(['Se ela cancelar', d.sinalCancela === 'sim' ? 'Perde o sinal' : 'Você devolve o sinal']);
+      L.push(['Se ela faltar', d.sinalFalta === 'sim' ? 'Perde o sinal' : 'Você devolve o sinal']);
+      if (d.cancel) L.push(['Remarcar sem perder', d.sinalRem === '' ? 'Sem limite' : d.sinalRem ? 'Até ' + nVezes(d.sinalRem) : 'Perde na primeira vez']);
+    }
     if (t || g === 'cupons') {
       L.push(['Cupom', d.cupomLigado ? d.cupons.map(c => esc(c.codigo) + ' (' + num(c.desconto_pct) + '%)').join(', ') : 'Desligado']);
       L.push(['Aniversário', d.aniv ? 'Cupom PARABENS de ' + d.anivPct + '%' : 'Sem cupom']);
@@ -1423,16 +1504,22 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return L;
   }
 
-  function abrirAssistente(grupo, primeiro) {
+  function abrirAssistente(grupo, primeiro, fila) {
+    W.fila = fila || [];   // v4.6: as perguntas da novidade
     W.grupo = grupo; W.primeiro = !!primeiro; W.hist = []; W.d = montarRascunho(); W.cupPct = 10; W.cupCod = ''; W.cupSv = []; W.cupEd = -1;
     novoServico(-1);
     mostrar('vAssist');
     if (primeiro && voltarRascunho()) { irPara('svIa', true); return; }
-    irPara(primeiro ? 'intro' : inicioDo(grupo === 'tudo' ? 'nicho' : grupo), true);
+    irPara(primeiro ? 'intro' : grupo === 'novo' ? W.fila[0] : inicioDo(grupo === 'tudo' ? 'nicho' : grupo), true);
+  }
+
+  /** v4.6: pop-up de novidade: só as perguntas que não existiam quando ela configurou. */
+  function responderNovidade(fila) {
+    abrirAssistente('novo', false, fila);
   }
 
   function irPara(id, semHistorico) {
-    if (W.grupo !== 'tudo' && Q[id] && Q[id].g !== W.grupo && Q[id].g !== 'resumo') id = 'resumo';
+    if (W.grupo !== 'tudo' && W.grupo !== 'novo' && Q[id] && Q[id].g !== W.grupo && Q[id].g !== 'resumo') id = 'resumo';
     if (!semHistorico && W.q) W.hist.push(W.q);
     W.q = id;
     desenhar();
@@ -1446,7 +1533,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const tit = typeof q.titulo === 'function' ? q.titulo() : q.titulo;
     const gi = W.grupo === 'tudo' ? GRUPOS.indexOf(q.g) : (q.g === 'resumo' ? 1 : 0);
     const total = W.grupo === 'tudo' ? GRUPOS.length + 1 : 2;
-    $('wBar').style.width = (q.g === 'intro' ? 4 : q.g === 'resumo' ? 96 : Math.round((gi + 0.5) / total * 100)) + '%';
+    $('wBar').style.width = (W.grupo === 'novo' ? Math.round((W.fila.indexOf(W.q) + 0.5) / W.fila.length * 100) : q.g === 'intro' ? 4 : q.g === 'resumo' ? 96 : Math.round((gi + 0.5) / total * 100)) + '%';
     const podeVoltar = W.hist.length > 0 || W.grupo !== 'tudo' || !W.primeiro;
     $('wCaixa').innerHTML = '<div class="wq"><h2>' + esc(tit) + '</h2>' + (q.dica ? '<p class="hint">' + esc(typeof q.dica === 'function' ? q.dica() : q.dica) + '</p>' : '<div style="height:16px"></div>') +
       '<div id="wCorpo">' + q.html(d) + '</div><p class="err" id="wErro" role="alert" style="margin-top:12px"></p>' +
@@ -1475,7 +1562,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const e = q.erro ? q.erro(d) : '';
     if (e) { mostrarErro(e); return; }
     if (q.antes) q.antes(d);
-    const p = q.prox(d);
+    const p = W.grupo === 'novo' ? W.fila[W.fila.indexOf(W.q) + 1] || 'salvar' : q.prox(d);
     if (p === 'salvar') { salvarAssistente(); return; }
     if (q.limparHistorico) { while (W.hist.length && /^(sv|catalogo|precos)/.test(W.hist[W.hist.length - 1])) W.hist.pop(); irPara(p, true); return; }
     irPara(p);
@@ -1502,6 +1589,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       if (t || g === 'servicos') { const m = soMudados('servicos', d.servicos, d.antes.servicos, 'id_servico'); tudo.servicos = m.servicos; tudo.vistos_servicos = m.vistos; }
       if (t || g === 'agenda') Object.assign(cfg, { cancelamento_ligado: d.cancel ? 'sim' : 'nao', prazo_cancelar_horas: d.prazo, janela_dias: d.janela, mostrar_ocupados: d.ocupados ? 'sim' : 'nao' });
       if (g === 'agenda' && pode('bloquear_cliente')) cfg.faltas_bloqueio = d.faltas;   // v4.2
+      const nova = q => g === 'novo' && W.fila.indexOf(q) >= 0;   // v4.6: veio do pop-up de novidade
+      if (((t || g === 'agenda') && d.cancel) || nova('remarcar')) Object.assign(cfg, { remarcacoes_max: d.remMax, novidades: 'limite46' });
+      if (nova('sinalCancela')) Object.assign(cfg, { sinal_perde_cancelar: d.sinalCancela, sinal_perde_falta: d.sinalFalta, sinal_remarcacoes: d.sinalRem });
       if (t || g === 'cupons') {
         cfg.cupom_ligado = d.cupomLigado ? 'sim' : 'nao';
         if (d.cupomLigado) { const m = soMudados('cupons', d.cupons, d.antes.cupons, 'codigo'); tudo.cupons = m.cupons; tudo.vistos_cupons = m.vistos; }
@@ -1511,6 +1601,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         const modo = d.sinalModo === 'mp' && mpConectado() && mpLiberado() ? 'mp' : 'pix';
         Object.assign(cfg, !d.sinal ? { sinal_ligado: 'nao' } : modo === 'mp' ? { sinal_ligado: 'sim', sinal_valor: num(d.sinalValor), sinal_modo: 'mp' }
           : { sinal_ligado: 'sim', sinal_valor: num(d.sinalValor), sinal_modo: 'pix', sinal_pix: d.sinalPix, sinal_titular: d.sinalTitular });
+        if (d.sinal) Object.assign(cfg, { sinal_perde_cancelar: d.sinalCancela, sinal_perde_falta: d.sinalFalta, sinal_remarcacoes: d.sinalRem });   // v4.6
       }
       if (t || g === 'cupons') Object.assign(cfg, { aniversario_ligado: d.aniv ? 'sim' : 'nao', aniversario_pct: d.anivPct });
       if (t || g === 'avaliacao') Object.assign(cfg, d.avaliacao ? { avaliacao_ligada: 'sim', avaliacao_perguntas: d.perguntas.join(',') } : { avaliacao_ligada: 'nao' });
@@ -1536,11 +1627,23 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         toast('Tipo do studio salvo! Agora confira os seus serviços.', 5000);
         abrirAssistente('servicos', false);
         W.d.trocou = true; desenhar();   // oferece tirar os serviços do tipo antigo
-      } else if (W.primeiro) telaPronta(); else { toast('Alterações salvas!'); abrirApp(); }
+      } else if (W.primeiro) telaPronta(); else if (g === 'novo') novidadeRespondida(d); else { toast('Alterações salvas!'); abrirApp(); }
     } catch (err) {
       carregando(false);
       if (err.tipo !== 'sessao') mostrarErro(err.message);
     }
+  }
+
+  /** v4.6: fim das perguntas da novidade, com o que ela escolheu. */
+  function novidadeRespondida(d) {
+    const tem = q => W.fila.indexOf(q) >= 0, L = [];
+    if (tem('sinalCancela')) { L.push(['Se ela cancelar', d.sinalCancela === 'sim' ? 'Perde o sinal' : 'Você devolve']); L.push(['Se ela faltar', d.sinalFalta === 'sim' ? 'Perde o sinal' : 'Você devolve']); }
+    if (tem('sinalRem')) L.push(['Remarcar sem perder o sinal', d.sinalRem === '' ? 'Sem limite' : d.sinalRem ? 'Até ' + nVezes(d.sinalRem) : 'Perde na primeira vez']);
+    if (tem('remarcar')) L.push(['Remarcar pelo link', d.remMax === '' ? 'Sem limite' : 'Até ' + nVezes(d.remMax)]);
+    $('wBar').style.width = '100%';
+    $('wCaixa').innerHTML = '<div class="wq"><h2>Tudo certo! 🎉</h2><p class="hint">As suas clientes já veem estas regras. Para mudar, é só ir em Ajustes' + (tem('sinalCancela') ? ' > Sinal' : '') + (tem('remarcar') ? (tem('sinalCancela') ? ' ou' : ' >') + ' Regras da agenda' : '') + '.</p>' +
+      '<div class="res">' + L.map(l => '<div><span>' + l[0] + '</span><b>' + l[1] + '</b></div>').join('') + '</div><button type="button" class="go" id="wVoltei" style="margin-top:16px">Voltar ao painel</button></div>';
+    $('wVoltei').onclick = () => abrirApp();
   }
 
   function telaPronta() {
@@ -1605,6 +1708,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
   /** Veio pelo botão do e-mail: abre a mensalidade. E confere se a cobrança automática do dia já entrou. */
   function mensalidadeAoAbrir() {
+    LumiVideo.aoAbrir();   // v4.6: aviso da videochamada marcada (espera as outras janelas fecharem)
+    setTimeout(LumiNovidades.aoAbrir, 700);   // v4.6: pop-up com as perguntas novas, para quem já tinha configurado
     if (MENS.abrir) { MENS.abrir = false; if (podePagarOnline() || autoDona().ligada) abrirConfirmarPagamento(); }
     conferirAuto();
   }
@@ -1661,7 +1766,11 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     else if (ME.avaliacoes_baixas) h += '<div class="aviso r">' + ME.avaliacoes_baixas + ' avaliação(ões) com nota baixa. Vale chamar a cliente para entender o que houve. <button type="button" class="lnk" id="avAval" style="min-height:auto;padding:0;color:inherit;font-weight:600">Ver avaliações</button></div>';
     else if (ME.avaliacoes_novas) h += '<div class="aviso g">' + ME.avaliacoes_novas + ' avaliação(ões) nova(s) das suas clientes ⭐ <button type="button" class="lnk" id="avAval" style="min-height:auto;padding:0;color:inherit;font-weight:600">Ver agora</button></div>';
     h += avisoPremioIndicacao();
+    const dv = ME.sinais_devolver || [];   // v4.6
+    if (dv.length) h += '<div class="aviso r"><div>' + (dv.length === 1 ? 'Devolva o sinal de ' + brl(dv[0].valor) + ' para ' + esc(primeiroNome(dv[0].cliente_nome)) + ', que ' + (dv[0].status === 'faltou' ? 'faltou' : 'cancelou') + ' (horário de ' + fmtDM(dv[0].data) + ').' : 'Você tem ' + dv.length + ' sinais para devolver.') +
+      ' <button type="button" class="lnk" id="avDevolver" style="min-height:auto;padding:0;color:inherit;font-weight:700">Ver</button></div></div>';
     $('avisos').innerHTML = h;
+    if ($('avDevolver')) $('avDevolver').onclick = abrirSinaisDevolver;
     if ($('avPremioOk')) $('avPremioOk').onclick = premioVisto;
     if ($('avModelo')) $('avModelo').onclick = () => desenharMeuSite();
     if ($('avLiberar')) $('avLiberar').onclick = () => abrirLiberar();
@@ -1674,7 +1783,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     return '<button type="button" class="ag' + (x ? ' x' : '') + '" data-ag="' + esc(a.id_agendamento) + '">' +
       '<div class="h">' + esc(a.hora) + '<small>' + (mostrarDia ? fmtDM(a.data) : dur(num(a.duracao_min))) + '</small></div>' +
       '<b>' + esc(a.cliente_nome) + '</b>' +
-      '<span>' + (num(a.cliente_faltas) ? '<span class="falta" title="Esta cliente já faltou ' + num(a.cliente_faltas) + ' vez(es)">faltou ' + num(a.cliente_faltas) + 'x</span>' : '') + esc(LumiOfertas.nomeServicos(a)) + (num(a.sinal_valor) ? ' · sinal ' + brl(a.sinal_valor) : '') + '</span>' +
+      '<span>' + (num(a.cliente_faltas) ? '<span class="falta" title="Esta cliente já faltou ' + num(a.cliente_faltas) + ' vez(es)">faltou ' + num(a.cliente_faltas) + 'x</span>' : '') + esc(LumiOfertas.nomeServicos(a)) + (num(a.sinal_valor) ? a.sinal_situacao === 'perdido' ? ' · sinal perdido' : ' · sinal ' + brl(a.sinal_valor) : '') + '</span>' +
       '<em>' + brl(a.valor_final) + '<small><span class="st ' + esc(classeStatus(a)) + '">' + esc(rotuloStatus(a)) + '</span></small></em></button>';
   }
 
@@ -1887,10 +1996,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       ['Quando', fmtDia(a.data) + ', ' + a.hora],
       ...(LumiOfertas.linhasAg(a) || [['Serviço', a.servico_nome + ' · ' + dur(num(a.duracao_min))]]),   // v4 agendamento
       ['Valor', brl(a.valor_final) + (a.cupom ? ' (cupom ' + a.cupom + ', ' + num(a.desconto_pct) + '%)' : '')],
-      ...(num(a.sinal_valor) ? [[a.status === 'aguardando_pagamento' ? 'Sinal (ainda não pago)' : a.mp_pagamento_id ? 'Sinal pago no Mercado Pago' : 'Sinal pago no Pix', brl(a.sinal_valor)], ['Cobrar no dia', brl(num(a.valor_final) - num(a.sinal_valor))]] : []),
+      ...(num(a.sinal_valor) ? [[a.status === 'aguardando_pagamento' ? 'Sinal (ainda não pago)' : 'Sinal pago ' + formaSinal(a), brl(a.sinal_valor), sinalVale(a) ? '' : 'sn-off'], ...(a.status === 'cancelado' ? [] : [['Cobrar no dia', brl(num(a.valor_final) - sinalVale(a))]])] : []),
       ['WhatsApp', temWhats(a.cliente_whatsapp) ? fone(a.cliente_whatsapp) : 'Não informado'],
       ['Situação', rotuloStatus(a) + (a.presenca_em ? ' pelo lembrete' : '')]
     ];
+    const rt = num(a.remarcacoes), rc = num(a.remarcacoes_cliente);   // v4.6: quem remarcou (as da dona não contam no limite)
+    if (rt) linhas.push(['Remarcações', a.remarcacoes_cliente == null || a.remarcacoes_cliente === '' ? nVezes(rt) : [rc ? rc + ' pela cliente' : '', rt > rc ? (rt - rc) + ' por você' : ''].filter(Boolean).join(' · ')]);
+    if (sinalPago(a) && SITUACAO_SINAL[a.sinal_situacao]) linhas.push(['O sinal', SITUACAO_SINAL[a.sinal_situacao]]);
     if (a.observacao) linhas.push(['Obs.', a.observacao]);
     let acoes = '';
     if (a.status === 'confirmado') {
@@ -1905,11 +2017,14 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     }
     const alerta = num(a.cliente_faltas) ? '<p class="obs" style="margin:10px 0 0">Esta cliente já faltou ' + num(a.cliente_faltas) + ' vez(es). Vale mandar o lembrete.</p>' : '';
     abrirSheet('<h3>' + esc(a.cliente_nome) + '</h3>' + alerta + '<div class="res" style="margin-top:8px">' +
-      linhas.map(l => '<div><span>' + l[0] + '</span><b>' + esc(l[1]) + '</b></div>').join('') + '</div>' +
+      linhas.map(l => '<div' + (l[2] ? ' class="' + l[2] + '"' : '') + '><span>' + l[0] + '</span><b>' + esc(l[1]) + '</b></div>').join('') + '</div>' +
+      (a.status !== 'cancelado' && avisoSinal(a) ? '<p class="obs" style="margin:10px 0 0">' + esc(avisoSinal(a)) + '</p>' : '') +
+      (a.sinal_situacao === 'devolver' ? '<button class="btn" data-devolver style="width:100%;margin-top:12px">Devolver o sinal de ' + brl(a.sinal_valor) + '</button>' : '') +
       (a.comprovante_id ? '<button class="btn" data-comp style="width:100%;margin-top:12px">Ver comprovante do sinal</button>' : '') +
       '<div class="acts">' + acoes + (a.anamnese ? '<button class="btn" data-anamnese>Ficha de anamnese' + tagAnamnese(a) + '</button>' : '') + (temWhats(a.cliente_whatsapp) ? '<button class="btn" data-ficha>Ficha da cliente</button>' : '') + '<button class="lnk" data-fechar>Fechar</button></div>');
     const el = $('sheetIn');
     if (el.querySelector('[data-comp]')) el.querySelector('[data-comp]').onclick = () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome);
+    if (el.querySelector('[data-devolver]')) el.querySelector('[data-devolver]').onclick = () => abrirDevolver(a);
     if (el.querySelector('[data-ficha]')) el.querySelector('[data-ficha]').onclick = () => abrirFicha(a.cliente_whatsapp);
     if (el.querySelector('[data-anamnese]')) el.querySelector('[data-anamnese]').onclick = () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a });
     if (el.querySelector('[data-iniciar]')) el.querySelector('[data-iniciar]').onclick = () => { fecharSheet(); abrirAtendimentos([a], true); };
@@ -1917,6 +2032,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => mudarStatus(a, b.dataset.st));
     const bc = el.querySelector('[data-cancelar]');
     if (bc) bc.onclick = () => {
+      if (sinalPago(a) && sinalVale(a)) return cancelarComSinal(a);   // v4.6
       abrirSheet('<h3>Cancelar este horário?</h3><p class="hint">O horário de ' + esc(a.cliente_nome) + ' (' + esc(fmtDia(a.data)) + ', ' + esc(a.hora) + ') fica livre de novo na agenda. Avise a cliente pelo WhatsApp.</p>' +
         '<div class="acts"><button class="btn red" data-sim>Sim, cancelar</button><button class="btn" data-nao>Não, voltar</button></div>');
       $('sheetIn').querySelector('[data-sim]').onclick = () => mudarStatus(a, 'cancelado', 'Cancelado pelo studio');
@@ -1924,12 +2040,53 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     };
   }
 
-  async function mudarStatus(a, status, obs) {
+  // ---------- v4.6: sinal que ficou com o studio ou que precisa voltar para a cliente ----------
+  const SITUACAO_SINAL = { perdido: 'Perdido, remarcou demais', aceito: 'Passou do limite, você aproveitou', retido: 'Ficou com você', devolver: 'Falta devolver', devolvido: 'Devolvido ✓' };
+
+  /** A dona cancela um horário com sinal pago: ela diz na hora o que acontece com ele. */
+  function cancelarComSinal(a) {
+    const regra = (ME.config || {}).sinal_perde_cancelar, v = brl(a.sinal_valor);
+    const fica = '<button class="btn red" data-sinal="fica">Cancelar e ficar com o sinal</button>', volta = '<button class="btn red" data-sinal="devolver">Cancelar e devolver o sinal</button>';
+    abrirSheet('<h3>Cancelar este horário?</h3><p class="hint">O horário de ' + esc(a.cliente_nome) + ' (' + esc(fmtDia(a.data)) + ', ' + esc(a.hora) + ') fica livre de novo na agenda. Avise a cliente pelo WhatsApp.</p>' +
+      '<p class="obs" style="margin:0">Ela pagou ' + v + ' de sinal. ' + (regra === 'sim' ? 'Pela sua regra, se foi ela quem pediu para cancelar, o sinal fica com você.' : regra === 'nao' ? 'Pela sua regra, o sinal volta para a cliente.' : 'Escolha o que fazer com ele.') + '</p>' +
+      '<div class="acts">' + (regra === 'nao' ? volta + fica : fica + volta) + '<button class="btn" data-nao>Não, voltar</button></div>');
+    sheetBotoes('[data-sinal]', b => mudarStatus(a, 'cancelado', 'Cancelado pelo studio', b.dataset.sinal));
+    $('sheetIn').querySelector('[data-nao]').onclick = () => abrirAgendamento(a);
+  }
+
+  /** Quem precisa receber o sinal de volta, como fazer e o "Já devolvi". */
+  function abrirDevolver(a) {
+    const mp = a.mp != null ? a.mp : !!a.mp_pagamento_id, valor = brl(a.valor != null ? a.valor : a.sinal_valor), faltou = a.status === 'faltou';
+    const msg = 'Oi, ' + primeiroNome(a.cliente_nome) + '! Seu horário de ' + fmtDM(a.data) + ' às ' + a.hora + ' no ' + ME.estabelecimento.nome_studio + (faltou ? ' passou' : ' foi cancelado') + ' e vou devolver o seu sinal de ' + valor + '. Me passa a sua chave Pix, por favor?';
+    abrirSheet('<h3>Devolver o sinal</h3><p class="hint">' + (mp ? 'O sinal foi pago pelo Mercado Pago. Devolva pelo app do Mercado Pago ou faça um Pix para a cliente.' : 'Faça o Pix pelo app do seu banco. Se não tiver a chave da cliente, peça pelo WhatsApp.') + ' O Lumi não movimenta o seu dinheiro: ele só te lembra.</p>' +
+      '<div class="res"><div><span>Cliente</span><b>' + esc(a.cliente_nome) + '</b></div><div><span>Valor</span><b>' + valor + '</b></div><div><span>Horário</span><b>' + esc(fmtDM(a.data)) + ' às ' + esc(a.hora) + (faltou ? ' (faltou)' : ' (cancelado)') + '</b></div></div>' +
+      '<div class="acts">' + (temWhats(a.cliente_whatsapp) ? '<a class="btn wa" href="' + esc(wa(a.cliente_whatsapp, msg)) + '" target="_blank" rel="noopener">Pedir a chave Pix no WhatsApp</a>' : '') +
+      '<button class="go" data-ja>Já devolvi</button><button class="lnk" data-fechar>Agora não</button></div>');
+    $('sheetIn').querySelector('[data-ja]').onclick = async () => {
+      carregando(true, 'Salvando...');
+      try {
+        const r = await api('sinalDevolvido', { id_agendamento: a.id_agendamento });
+        ME.sinais_devolver = r.sinais_devolver; carregando(false); fecharSheet(); limparCache(); toast('Anotado: sinal devolvido ✓'); trocarAba(P.tab);
+      } catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
+    };
+  }
+  /** Lista, quando tem mais de um sinal para devolver. */
+  function abrirSinaisDevolver() {
+    const l = ME.sinais_devolver || [];
+    if (l.length === 1) return abrirDevolver(l[0]);
+    abrirSheet('<h3>Sinais para devolver</h3><p class="hint">Toque em cada um para ver como devolver.</p><div class="acts">' +
+      l.map((x, i) => '<button class="btn" data-dv="' + i + '">' + esc(x.cliente_nome) + ' · ' + brl(x.valor) + '</button>').join('') + '<button class="lnk" data-fechar>Fechar</button></div>');
+    sheetBotoes('[data-dv]', b => abrirDevolver(l[+b.dataset.dv]));
+  }
+
+  async function mudarStatus(a, status, obs, sinal) {
     carregando(true, 'Salvando...');
     try {
-      const r = await api('mudarStatusAgendamento', Object.assign({ id_agendamento: a.id_agendamento, status: status }, obs ? { observacao: obs } : {}));
+      const r = await api('mudarStatusAgendamento', Object.assign({ id_agendamento: a.id_agendamento, status: status }, obs ? { observacao: obs } : {}, sinal ? { sinal: sinal } : {}));
       carregando(false);
       fecharSheet();
+      if (r.sinais_devolver) ME.sinais_devolver = r.sinais_devolver;   // v4.6
+      if (r.sinal_situacao === 'devolver') setTimeout(() => abrirDevolver(Object.assign({}, a, { status: status })), 350);
       limparCache(); CL.lista = null; LumiOfertas.mudou();
       toast(r.aviso || { concluido: 'Marcada como atendida.', faltou: 'Marcada como falta.', cancelado: 'Horário cancelado e liberado.', confirmado: 'Voltou para confirmado.' }[status], r.aviso ? 8000 : 0);
       trocarAba(P.tab);
@@ -1946,12 +2103,13 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const e = ME.estabelecimento, c = ME.config, d = montarRascunho();
     $('rHorarios').textContent = textoDias(d.dias) + (d.dias.length && d.mesmo ? ' · ' + d.ini + ' às ' + d.fim : '');
     $('rServicos').textContent = d.servicos.length + ' serviço(s)';
-    $('rAgenda').textContent = (d.cancel ? 'Cancelar até ' + d.prazo + ' h antes' : 'Sem cancelar pelo link') + ' · agenda ' + (d.janela ? 'de ' : '') + NOMES_JANELA[d.janela].toLowerCase() + (!pode('bloquear_cliente') ? '' : d.faltas ? ' · bloqueia com ' + d.faltas + (d.faltas === 1 ? ' falta' : ' faltas') : ' · não bloqueia por faltas');
+    $('rAgenda').textContent = (d.cancel ? 'Cancelar até ' + d.prazo + ' h antes' + (d.remMax === '' ? '' : ' · remarcar até ' + nVezes(d.remMax)) : 'Sem cancelar pelo link') + ' · agenda ' + (d.janela ? 'de ' : '') + NOMES_JANELA[d.janela].toLowerCase() + (!pode('bloquear_cliente') ? '' : d.faltas ? ' · bloqueia com ' + d.faltas + (d.faltas === 1 ? ' falta' : ' faltas') : ' · não bloqueia por faltas');
     $('rLiberar').textContent = 'Aberta até ' + fmtDMA(fimDaAgenda()) + (liberadaAte() ? ' · liberada por você' : '');
     const futuros = (ME.bloqueios || []).filter(b => (b.data_fim || b.data) >= hoje()).length;
     $('rBloqueios').textContent = futuros ? futuros + ' próximo(s)' : 'Feche um dia ou um horário';
     $('rCupons').textContent = !pode('cupom') ? 'Cupons de desconto e cupom de aniversário' : (sim(c.cupom_ligado) && (ME.cupons || []).length ? 'Ligado · ' + ME.cupons.map(x => x.codigo).join(', ') : 'Sem cupom') + (d.aniv ? ' · aniversário ' + d.anivPct + '%' : '');
-    $('rSinal').textContent = !pode('sinal_pix') ? 'Peça um sinal no Pix para diminuir as faltas' : d.sinal ? brl(d.sinalValor) + ' · ' + (d.sinalModo === 'mp' && mpLiberado() ? 'Mercado Pago' : 'Pix ' + d.sinalPix) : 'Sem sinal';
+    $('rSinal').textContent = !pode('sinal_pix') ? 'Peça um sinal no Pix para diminuir as faltas' : d.sinal ? brl(d.sinalValor) + ' · ' + (d.sinalModo === 'mp' && mpLiberado() ? 'Mercado Pago' : 'Pix ' + d.sinalPix) +
+      (!d.sinalCancela ? ' · escolha o que acontece se ela cancelar' : d.sinalCancela === 'sim' ? ' · quem cancela perde' : ' · quem cancela recebe de volta') : 'Sem sinal';
     $('btAvisos').hidden = !avisosDisponiveis();
     if (avisosDisponiveis()) $('rAvisos').textContent = !pode('avisos') ? 'Aviso na hora de cada agendamento' : avisosLigadosAqui() ? 'Ligados neste aparelho' : 'Desligados neste aparelho';
     $('btInstalar').hidden = instalado();
@@ -1995,10 +2153,12 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if ($('auTrocar')) $('auTrocar').onclick = () => abrirAuto();
     if ($('auDesligar')) $('auDesligar').onclick = () => perguntarDesligarAuto();
     desenharIndicacaoDona();
+    LumiVideo.ajustes();   // v4.6
   }
   document.querySelectorAll('.mi[data-g]').forEach(b => b.addEventListener('click', () => abrirAssistente(b.dataset.g, false)));
   $('btOfertas').onclick = () => LumiOfertas.abrir('combos');   // v4 agendamento
   $('btSenha').onclick = () => abrirTrocaSenha(false);
+  $('btVideo').onclick = () => LumiVideo.abrir();   // v4.6: videochamada.js
   $('btConta').onclick = () => abrirConta();
   $('btAvaliacoes').onclick = () => abrirAvaliacoes();
   $('btAnamnese').onclick = () => abrirHubAnamnese();
@@ -2319,7 +2479,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (AT.i >= total) return desenharFimDoDia();
     const a = AT.lista[AT.i];
     $('atPasso').textContent = AT.unico ? fmtDia(a.data) : 'Cliente ' + (AT.i + 1) + ' de ' + total;
-    const sinal = num(a.sinal_valor), cobrar = num(a.valor_final) - sinal;
+    const sinal = sinalVale(a), cobrar = num(a.valor_final) - (aproveita(a) ? num(a.sinal_valor) : sinal), semSinal = avisoSinal(a);   // v4.6: o sinal perdido aparece, mas não desconta
+    const verComp = a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '';
     const f = AT.fotos[a.id_agendamento] || (AT.fotos[a.id_agendamento] = {});
     const tile = (tipo, rot) => '<label class="foto" data-tipo="' + tipo + '"><b>' + rot + '</b>' +
       (f[tipo] ? '<img src="' + f[tipo] + '" alt="Foto de ' + rot.toLowerCase() + '">' : a['foto_' + tipo] ? '<span>Foto salva ✓<br><small>toque para ver ou trocar</small></span>' :
@@ -2344,7 +2505,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="at-sec"><p class="at-dica">📸 ' + dicaFotos(f) + '</p><div class="fotos">' + tile('antes', 'Antes') + tile('depois', 'Depois') + '</div>' +
       ((f.antes || a.foto_antes) && (f.depois || a.foto_depois) ? '<button class="btn" data-montagem style="width:100%;margin-top:10px">Criar story do antes e depois</button>' : '') + '</div>' +
       '<div class="at-sec at-val"><div><span>' + ((a.itens || []).length > 1 ? 'Valor dos serviços' : 'Valor do serviço') + '</span><b>' + brl(a.valor_final) + '</b></div>' +
-      (sinal ? '<div><span>Sinal pago</span><b>− ' + brl(sinal) + (a.comprovante_id ? ' <button class="lnk" data-comp style="min-height:auto;padding:0 0 0 6px;font-size:13px">ver</button>' : '') + '</b></div>' : '') +
+      (sinal ? '<div><span>Sinal pago</span><b>− ' + brl(sinal) + verComp + '</b></div>' : '') +
+      (semSinal ? '<div' + (aproveita(a) ? '' : ' class="sn-off"') + '><span>Sinal ' + formaSinal(a) + '</span><b>' + (aproveita(a) ? '− ' : '') + brl(a.sinal_valor) + verComp + '</b></div><p class="sn-av">' + esc(semSinal) + '</p>' + caixinhasSinal(a) : '') +
       '<div class="cobrar"><span>' + (a.status === 'concluido' ? 'Cobrado da cliente' : 'Cobrar da cliente') + '</span><span>' + brl(a.status === 'concluido' && a.valor_recebido !== '' && a.valor_recebido != null ? num(a.valor_recebido) - sinal : cobrar) + '</span></div></div>' +
       '<div class="at-acts">' + acoes + (temWhats(a.cliente_whatsapp) ? '<button class="lnk" data-ficha>Ver ficha completa</button>' : '') + '</div></div>';
     const c = $('atCorpo');
@@ -2370,6 +2532,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     });
     const on = (sel, fn) => { const b = c.querySelector(sel); if (b) b.onclick = fn; };
     on('[data-comp]', () => verFotoPrivada(a.comprovante_id, 'Comprovante do sinal · ' + a.cliente_nome));
+    c.querySelectorAll('[data-sop]').forEach(b => b.onclick = () => { a.sinal_op = b.dataset.sop; const y = window.scrollY; desenharAt(); window.scrollTo(0, y); });
     on('[data-ficha]', () => abrirFicha(a.cliente_whatsapp));
     on('[data-anamnese]', () => abrirAnamnese(a.cliente_whatsapp, { nome: a.cliente_nome, ag: a }));
     on('[data-montagem]', () => montagemAntesDepois(a));
@@ -2381,13 +2544,22 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         '<div class="acts"><button class="btn red" data-sim>Sim, marcar falta</button><button class="btn" data-fechar>Não, voltar</button></div>');
       $('sheetIn').querySelector('[data-sim]').onclick = async () => {
         carregando(true, 'Salvando...');
-        try { await api('mudarStatusAgendamento', { id_agendamento: a.id_agendamento, status: 'faltou' }); a.status = 'faltou'; fecharSheet(); carregando(false); toast('Marcada como falta.'); AT.unico ? sairAt() : irProxima(); }
+        try {
+          const r = await api('mudarStatusAgendamento', { id_agendamento: a.id_agendamento, status: 'faltou' });
+          a.status = 'faltou'; a.sinal_situacao = r.sinal_situacao || a.sinal_situacao; if (r.sinais_devolver) ME.sinais_devolver = r.sinais_devolver;   // v4.6
+          fecharSheet(); carregando(false);
+          toast(r.sinal_situacao === 'devolver' ? 'Marcada como falta. O sinal para devolver ficou no Início.' : r.sinal_situacao === 'retido' ? 'Marcada como falta. O sinal ficou com você.' : 'Marcada como falta.'); AT.unico ? sairAt() : irProxima();
+        }
         catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
       };
     });
     on('[data-desfazer]', async () => {
       carregando(true, 'Salvando...');
-      try { await api('mudarStatusAgendamento', { id_agendamento: a.id_agendamento, status: 'confirmado' }); a.status = 'confirmado'; carregando(false); desenharAt(); }
+      try {
+        const r = await api('mudarStatusAgendamento', { id_agendamento: a.id_agendamento, status: 'confirmado' });
+        a.status = 'confirmado'; if (r.sinal_situacao != null) a.sinal_situacao = r.sinal_situacao; if (r.sinais_devolver) ME.sinais_devolver = r.sinais_devolver;
+        carregando(false); desenharAt();
+      }
       catch (e) { carregando(false); if (e.tipo !== 'sessao') toast(e.message, 5000); }
     });
   }
@@ -2435,16 +2607,26 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   /** Confirma o valor recebido e finaliza. Depois oferece mandar a avaliação no WhatsApp. */
   function finalizar(a, depois) {
-    const sinal = num(a.sinal_valor), perguntaSite = pode('site') && !!(a.foto_antes || a.foto_depois);   // v4 mídias
+    const sinal = sinalVale(a), semSinal = avisoSinal(a), perguntaSite = pode('site') && !!(a.foto_antes || a.foto_depois);   // v4 mídias
     const its = Array.isArray(a.itens) ? a.itens : [], libera = its.filter(i => i.tipo === 'combo' && i.id_compra)[0], jaPago = its.length && its.every(i => i.tipo === 'sessao');   // v4 agendamento
     abrirSheet('<h3>Finalizar atendimento</h3><p class="hint">' + esc(a.cliente_nome) + ' · ' + esc(LumiOfertas.nomeServicos(a, true)) + '</p>' +
+      (semSinal ? '<div class="sn-fin" id="finSinal"></div>' : '') +
       '<div class="f"><label>Valor total do atendimento (R$)<input class="inp" id="finValor" type="text" inputmode="decimal" value="' + esc(String(num(a.valor_final).toFixed(2)).replace('.', ',')) + '"></label></div>' +
       (sinal ? '<p class="hint" style="margin:8px 0 0">Inclui o sinal de ' + brl(sinal) + ' já pago. Cobrar agora: <b>' + brl(num(a.valor_final) - sinal) + '</b>.</p>' : '') +
+      (semSinal ? '<p class="hint" id="finCobrar" style="margin:8px 0 0"></p>' : '') +
       (jaPago ? '<p class="hint" style="margin:8px 0 0">Sessão de combo já pago: deixe 0,00, a não ser que ela tenha feito algo a mais.</p>' : libera ? '<p class="hint" style="margin:8px 0 0">Inclui o combo ' + esc(libera.combo) + '. Ao finalizar, as outras sessões ficam liberadas para ela.</p>' : '') +
       (pode('financas_mais') ? '<div class="mini-h">Como ela pagou?</div><div class="chips" id="finForma">' + FORMAS.map((f, i) => '<button type="button" class="opt' + (i ? '' : ' on') + '" data-forma="' + f[0] + '">' + f[1] + '</button>').join('') + '</div>' : '') +
       (perguntaSite ? '<label class="fin-site"><input type="checkbox" id="finSite"><span><b>' + esc(primeiroNome(a.cliente_nome)) + ' autorizou mostrar no site</b><small>O antes e depois entra no seu site' + (NICHO() === 'depilacao' ? ', sem o nome,' : '') + ' assim que você finalizar. Marque só se ela deixou.</small></span></label>' : '') +
       '<p class="err" id="finErro" style="margin-top:8px"></p><div class="acts"><button class="go" data-ok>Finalizar</button><button class="lnk" data-fechar>Voltar</button></div>');
     $('sheetIn').querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { $('sheetIn').querySelectorAll('[data-forma]').forEach(x => x.classList.toggle('on', x === b)); });
+    // v4.6: passou do limite de remarcações: valor cheio ou aproveitar o sinal
+    const desenharSinalFin = () => {
+      $('finSinal').innerHTML = '<div class="sn-lin' + (aproveita(a) ? '' : ' sn-off') + '"><span>Sinal ' + formaSinal(a) + '</span><b>' + brl(a.sinal_valor) + '</b></div><p class="sn-av">' + esc(avisoSinal(a)) + '</p>' + caixinhasSinal(a);
+      sheetBotoes('[data-sop]', b => { a.sinal_op = b.dataset.sop; desenharSinalFin(); });
+      const v = num(String($('finValor').value).replace(/[^\d,.-]/g, ''));
+      $('finCobrar').innerHTML = aproveita(a) ? 'Inclui o sinal de ' + brl(a.sinal_valor) + ' já pago. Cobrar agora: <b>' + brl(Math.max(0, v - num(a.sinal_valor))) + '</b>.' : 'O sinal não entra na conta. Cobrar agora: <b>' + brl(v) + '</b>.';
+    };
+    if (semSinal) { desenharSinalFin(); $('finValor').addEventListener('input', desenharSinalFin); }
     $('sheetIn').querySelector('[data-ok]').onclick = async () => {
       const fb = $('sheetIn').querySelector('[data-forma].on'), forma = fb ? fb.dataset.forma : '';
       const v = num(String($('finValor').value).replace(/[^\d,.-]/g, ''));
@@ -2452,7 +2634,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       const site = perguntaSite ? { autoriza_site: $('finSite').checked } : {};   // v4 mídias
       carregando(true, 'Finalizando...');
       try {
-        const r = await api('finalizarAtendimento', Object.assign({ id_agendamento: a.id_agendamento, valor_recebido: v }, forma ? { forma_pagamento: forma } : {}, site));
+        const r = await api('finalizarAtendimento', Object.assign({ id_agendamento: a.id_agendamento, valor_recebido: v }, forma ? { forma_pagamento: forma } : {}, podeAproveitar(a) ? { sinal: aproveita(a) ? 'aproveitar' : 'cheio' } : {}, site));
         carregando(false); limparCache();
         if (r.publicar) LumiMidias.publicar();   // v4 mídias: coloca no site por trás, sem a dona esperar
         const extra = LumiOfertas.depoisDeFinalizar(r);   // v4 agendamento: avisar a próxima cliente e combo completo
@@ -4156,7 +4338,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<label>Dia<input class="inp" type="date" id="mnData" value="' + esc(MN.data) + '"></label>' +
       '<label>Horário (qualquer um, de 00:00 a 23:59)<input class="inp" type="time" id="mnHora" step="300" value="' + esc(MN.hora) + '"></label>') +
       (pux ? '<div class="res"><div><span>Serviço</span><b>' + esc(pux.servico_nome) + '</b></div><div><span>Tempo do serviço</span><b>' + dur(num(pux.duracao_min)) + '</b></div><div><span>Valor</span><b>' + brl(pux.valor_final) + '</b></div>' +
-        (num(pux.sinal_valor) ? '<div><span>Sinal já pago</span><b>' + brl(pux.sinal_valor) + '</b></div>' : '') + '</div><div hidden>' : '<div class="f">') +
+        (sinalVale(pux) ? '<div><span>Sinal já pago</span><b>' + brl(pux.sinal_valor) + '</b></div>' : '') + '</div><div hidden>' : '<div class="f">') +
       (vg && !pux ? '<p class="hint" style="margin:0">Ou marque uma cliente nova neste horário:</p>' : '') +
       '<div class="f" id="mnItens"></div>' +   // v4 agendamento: um ou vários serviços, combos e sessões
       '<label>WhatsApp da cliente<input class="inp" id="mnWhats" type="tel" inputmode="numeric" placeholder="(21) 98888-7777" value="' + esc(MN.whats) + '"></label>' +
@@ -4379,6 +4561,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       return '<div class="nt' + (visto && n.criado_em > visto ? ' nova' : '') + '"><span class="q ' + t.q + '">' + t.ic + '</span><div>' +
         '<b>' + esc(n.cliente_nome || 'Cliente') + ' · ' + esc(t.nome) + '</b><span>' + esc(det) + '</span>' +
         (n.tipo === 'remarcou' ? '<span>' + esc(n.servico_nome) + '</span>' : '') +
+        (n.sinal ? n.sinal.situacao === 'devolver' ? '<span class="vg" data-dev="' + esc(n.id_agendamento) + '">↩️ Devolver o sinal de ' + brl(n.sinal.valor) + '</span>' : '<span class="vg off">Sinal devolvido ✓</span>' : '') +   // v4.6
         vago + '<small>' + esc(quandoNotif(n.criado_em)) + '</small></div></div>';
     };
     abrirSheet('<h3>Notificações</h3><p class="hint">Agendamentos, cancelamentos e remarcações dos últimos 45 dias. Quando um horário vaga, crie a arte e poste na hora.</p>' +
@@ -4386,6 +4569,10 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       '<div class="nt-lista">' + (lista.length ? lista.map(item).join('') : '<div class="empty">Nada por aqui ainda.</div>') + '</div>' +
       '<div class="acts"><button class="lnk" data-fechar>Fechar</button></div>');
     sheetBotoes('[data-nf]', b => { NT.filtro = b.dataset.nf; desenharNotificacoes(visto); });
+    sheetBotoes('[data-dev]', b => {
+      const n = NT.lista.find(x => x.id_agendamento === b.dataset.dev && x.sinal);
+      if (n) abrirDevolver((ME.sinais_devolver || []).find(x => x.id_agendamento === b.dataset.dev) || { id_agendamento: n.id_agendamento, cliente_nome: n.cliente_nome, data: n.data, hora: n.hora, valor: n.sinal.valor, mp: n.tipo === 'devolver' });
+    });
     sheetBotoes('[data-vago]', b => {
       const n = NT.lista.find(x => x.id_notificacao === b.dataset.vago);
       if (n) abrirArte('vago', { dia: n.vago_data, hora: n.vago_hora, servico: n.servico_nome, fixo: true });
@@ -4514,7 +4701,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('fsCorpo').innerHTML = '<div class="panel" style="display:grid;gap:4px"><span class="hint" style="margin:0">Sinais que entraram em ' + textoPeriodo(ini, fim) + '</span>' +
       '<b style="font:700 28px Outfit,sans-serif">' + brl(r.sinais_total) + '</b>' +
       '<span class="hint" style="margin:0">' + r.sinais.length + ' sinal(is)' + (r.sinais_mp ? ' · Pix ' + brl(r.sinais_pix) + ' · Mercado Pago ' + brl(r.sinais_mp) : '') + '. Compare com o extrato da conta onde você recebe os sinais.</span></div>' +
-      (r.sinais.length ? '<div class="panel hist" style="margin-top:10px">' + r.sinais.map((s, i) => '<div><div><b>' + esc(fmtDM(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16)) + ' · ' + esc(s.cliente_nome) + '</b><br><span>' + esc(s.servico_nome) + ' · horário ' + esc(fmtDM(s.data)) + ' ' + esc(s.hora) + ' · ' + esc(s.forma) + (s.situacao !== 'Confirmado' && s.situacao !== 'Atendida' ? ' · ' + esc(s.situacao.toLowerCase()) : '') + '</span>' +
+      (r.sinais.length ? '<div class="panel hist" style="margin-top:10px">' + r.sinais.map((s, i) => '<div><div><b>' + esc(fmtDM(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16)) + ' · ' + esc(s.cliente_nome) + '</b><br><span>' + esc(s.servico_nome) + ' · horário ' + esc(fmtDM(s.data)) + ' ' + esc(s.hora) + ' · ' + esc(s.forma) + (s.situacao !== 'Confirmado' && s.situacao !== 'Atendida' ? ' · ' + esc(s.situacao.toLowerCase()) : '') + (s.nota ? ' · <b>' + esc(s.nota.toLowerCase()) + '</b>' : '') + '</span>' +
         (s.comprovante_id ? '<br><button type="button" class="lnk" data-cp="' + i + '" style="min-height:auto;padding:4px 0 0">ver comprovante</button>' : '') + '</div><b>' + brl(s.valor) + '</b></div>').join('') + '</div>'
         : '<div class="empty" style="margin-top:10px">Nenhum sinal recebido nesse período.</div>');
     $('fsCorpo').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { const s = r.sinais[+b.dataset.cp]; verFotoPrivada(s.comprovante_id, 'Comprovante · ' + s.cliente_nome); });
@@ -4558,7 +4745,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     linha([]);
     linha(['SINAIS RECEBIDOS']);
     linha(['Recebido em', 'Cliente', 'Serviço', 'Dia do horário', 'Forma', 'Situação', 'Valor']);
-    r.sinais.forEach(s => linha([fmtDMA(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16), s.cliente_nome, s.servico_nome, fmtDMA(s.data) + ' ' + s.hora, s.forma, s.situacao, dinheiro(s.valor)]));
+    r.sinais.forEach(s => linha([fmtDMA(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16), s.cliente_nome, s.servico_nome, fmtDMA(s.data) + ' ' + s.hora, s.forma, s.situacao + (s.nota ? ' (' + s.nota.toLowerCase() + ')' : ''), dinheiro(s.valor)]));
     linha(['Total', r.sinais.length + ' sinal(is)', '', '', '', '', dinheiro(r.sinais_total)]);
     linha([]);
     linha(['RESUMO']);
@@ -4596,7 +4783,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       t(['Data', 'Cliente', 'Serviço', 'Sinal', 'No dia', 'Total'], r.atendimentos.map(a => [fmtDMA(a.data) + ' ' + a.hora, a.cliente_nome, a.servico_nome, brl(a.sinal), brl(a.no_dia), brl(a.valor)]),
         ['Total', '', '', brl(r.recebido_total - r.recebido_no_dia), brl(r.recebido_no_dia), brl(r.recebido_total)]) +
       '<h2>Sinais recebidos (' + r.sinais.length + ')</h2>' +
-      t(['Recebido em', 'Cliente', 'Serviço', 'Horário', 'Forma', 'Valor'], r.sinais.map(s => [fmtDMA(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16), s.cliente_nome, s.servico_nome, fmtDMA(s.data) + ' ' + s.hora, s.forma + (s.situacao === 'Cancelado' ? ' (cancelado)' : ''), brl(s.valor)]),
+      t(['Recebido em', 'Cliente', 'Serviço', 'Horário', 'Forma', 'Valor'], r.sinais.map(s => [fmtDMA(s.recebido_em.slice(0, 10)) + ' ' + s.recebido_em.slice(11, 16), s.cliente_nome, s.servico_nome, fmtDMA(s.data) + ' ' + s.hora, s.forma + (s.nota ? ' (' + s.nota.toLowerCase() + ')' : s.situacao === 'Cancelado' ? ' (cancelado)' : ''), brl(s.valor)]),
         ['Total', '', '', '', '', brl(r.sinais_total)]) +
       '<p style="margin-top:16px;color:#555">Gerado pelo Lumi Agenda em ' + esc(fmtDMA(hoje())) + '.</p>';
     fecharSheet();
@@ -6167,7 +6354,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     navigator.serviceWorker.register('../sw.js').catch(() => { /* sem problema */ });
   }
 
-  // v4: ponte para os arquivos do painel que ficam separados (midias-studio.js e ofertas.js)
+  // v4: ponte para os arquivos do painel que ficam separados (midias-studio.js, ofertas.js e videochamada.js)
   Object.assign(window.LumiPainel = window.LumiPainel || {}, {
     $: $, esc: esc, api: api, toast: toast, carregando: carregando, mostrar: mostrar, iniciar: iniciar,
     abrirSheet: abrirSheet, fecharSheet: fecharSheet, sheetBotoes: sheetBotoes, icone: icone,
@@ -6177,6 +6364,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     montagemAntesDepois: montagemAntesDepois, arquivoAntesDepois: arquivoAntesDepois, verFotoPrivada: verFotoPrivada, fotosNaMemoria: AT.fotos,
     // v4 agendamento (ofertas.js)
     dur: dur, fone: fone, wa: wa, temWhats: temWhats, NOME_FORMA: NOME_FORMA, limparCache: limparCache, trocarAba: trocarAba, abrirManual: abrirManual, abrirImportar: abrirImportar,
+    copiarTexto: copiarTexto, guardarCartao: c => { CARTAO = c; },   // v4.6 (videochamada.js)
+    responderNovidade: responderNovidade,   // v4.6 (novidades.js)
     nomeSv: nomeSv, clientes: listaClientes, esquecerFichas: () => { AT.fichas = {}; CL.lista = null; MN.clientes = null; }
   });
 

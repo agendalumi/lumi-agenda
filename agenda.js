@@ -101,12 +101,19 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         body: JSON.stringify(Object.assign({ acao: acao, s: SLUG }, dados || {}))
       });
     } catch (e) {
-      throw new Error('Sem conexão. Confira a internet e tente de novo.');
+      throw semResposta('Sem conexão. Confira a internet e tente de novo.');
     }
     let j;
-    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
+    try { j = await r.json(); } catch (e) { throw semResposta('O sistema não respondeu direito. Tente de novo.'); }
     if (!j.ok) { const er = new Error(j.erro || 'Algo deu errado. Tente de novo.'); er.tipo = j.tipo || ''; er.dados = j.dados || {}; throw er; }
     return j;
+  }
+
+  function semResposta(texto) { const e = new Error(texto); e.semResposta = true; return e; }
+  /** v4.6: remarcar e cancelar. A resposta se perdeu no caminho? Pergunta mais uma vez: o servidor não conta duas vezes. */
+  async function apiFirme(acao, dados) {
+    try { return await api(acao, dados); }
+    catch (e) { if (!e.semResposta) throw e; await new Promise(ok => setTimeout(ok, 2000)); return api(acao, dados); }
   }
 
   async function apiGet(acao) {
@@ -509,7 +516,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   }
 
   // ---------- Visual das partes novas (usa as cores e fontes de cada modelo) ----------
-  const CSS_V4 = '.lumi-jn,.lumi-cb{overflow-wrap:anywhere}#lumiAbas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--rs,16px)}'
+  const CSS_V4 = '.tk-row.off{opacity:.45}.lumi-aviso.lumi-lem{display:grid;gap:4px;background:rgba(128,128,128,.12)}.lumi-lem p{margin:0;font:inherit;color:inherit}.lumi-aviso.forte{background:#fdf0cf;color:#3b2d07;font-weight:500}.lumi-aviso[hidden]{display:none!important}'
+    + '.lumi-jn,.lumi-cb{overflow-wrap:anywhere}#lumiAbas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--rs,16px)}'
     + '#lumiAbas button{border:0;background:none;color:var(--mute);border-radius:calc(var(--rs,16px) - 3px);min-height:46px;padding:6px 8px;font-size:14px;line-height:1.2;font-weight:600;cursor:pointer}#lumiAbas.parado{opacity:.5}#lumiAbas button.on{background:var(--brand);color:var(--onbrand)}'
     + '.lumi-ofbar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1.5px dashed var(--brand);background:none;color:var(--ink);border-radius:var(--rs,16px);min-height:48px;padding:8px 14px;margin:0 0 4px;font-weight:600;font-size:15px;text-align:left;cursor:pointer}.lumi-ofbar span{color:var(--mute);font-weight:500;font-size:14px;white-space:nowrap}'
     + '.lumi-nota{margin:0 0 12px;padding:11px 14px;border-radius:var(--rs,14px);background:var(--gbg,#e2f4ea);color:var(--ink);font-size:14px;line-height:1.45}.lumi-nota.n{background:var(--off,#efece7)}.lumi-nota button{background:none;border:0;padding:4px 0;color:inherit;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;margin-right:14px}.lumi-nota a{color:inherit}'
@@ -685,6 +693,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       tot = st.ag ? brl(st.ag.valor_final) : '—';
     } else if (st.modo === 'remarcar') {
       rows = [['Dia', st.date ? fmtCurto(st.date) : '—'], ['Horário', st.t != null ? hm(st.t) : '—'], ['Serviço', st.ag.servico], ['Duração', dur(st.ag.duracao_min)]];
+      if (mudar(st.ag).remarcar_perde) rows.push(['Sinal de ' + brl(mudar(st.ag).sinal), 'não desconta mais']);   // v4.6
       tot = brl(st.ag.valor_final);
     } else {
       rows = [['Dia', st.date ? fmtCurto(st.date) : '—'], ['Horário', st.t != null ? hm(st.t) : '—']];
@@ -757,6 +766,23 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   // ---------------------------------------------------------------
   const linkCancelar = () => ENDERECO_PAGINA + '?s=' + encodeURIComponent(SLUG) + '&aba=cancelar';
 
+  // v4.6: o que a cliente pode fazer com o horário e o que acontece com o sinal (vem do servidor em ticket.mudar)
+  const mudar = tk => (tk && tk.mudar) || {};
+  const nVezes = n => n + (n === 1 ? ' vez' : ' vezes');
+  /** Lembretes acima dos botões Remarcar e Cancelar. */
+  function lembretesDeMudar(tk) {
+    const m = mudar(tk), l = [];
+    if (m.pode_remarcar === false) l.push('Você já remarcou ' + nVezes(m.feitas) + ', que é o limite deste studio. Para mudar de novo, fale com o studio pelo WhatsApp.');
+    else if (m.remarcar_perde) l.push('Se você remarcar' + (m.feitas ? ' de novo' : '') + ', perde o sinal de ' + brl(m.sinal) + '.');
+    else {
+      const noSinal = m.sinal && m.sinal_limite != null ? m.sinal_limite - m.feitas : null, noTotal = m.max != null ? m.max - m.feitas : null;
+      if (noSinal != null && (noTotal == null || noSinal < noTotal)) l.push('Você ainda pode remarcar ' + nVezes(noSinal) + ' sem perder o sinal.');
+      else if (noTotal != null) l.push('Você ainda pode remarcar ' + nVezes(noTotal) + '.');
+    }
+    if (m.cancelar_perde) l.push('O sinal pago não será ressarcido em caso de cancelamento.');
+    return l;
+  }
+
   function htmlTicket(tk, titulo, extra, semBotoes) {
     const B = TEMA.botao, H = TEMA.tituloTicket;
     const ini = dataObj(tk.data); ini.setHours(0, paraMin(tk.hora));
@@ -769,6 +795,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     let msg = `Olá! ${/remarcado/i.test(titulo) ? 'Acabei de remarcar' : 'Acabei de agendar'} pelo link:\n${simples ? tk.servico : ls.map(x => '• ' + x.nome + (x.sub ? ' (' + x.sub + ')' : '')).join('\n')}\n${quando}\nNome: ${tk.cliente_nome}`;
     if (!simples && tk.valor_final > 0) msg += `\nTotal: ${brl(tk.valor_final)}`;
     if (tk.sinal) msg += tk.sinal_mp ? `\nSinal pago no Mercado Pago: ${brl(tk.sinal)}` : `\nSinal pago no Pix: ${brl(tk.sinal)} (comprovante enviado)`;
+    if (mudar(tk).sinal_perdido) msg += '\nJá passei do limite de remarcações: o sinal não desconta mais.';
     if (podeGerenciar) msg += `\nCancelar ou remarcar: ${linkCancelar()}`;
     const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(tk.servico + ' · ' + studio.nome)
       + '&dates=' + cal(ini) + '/' + cal(fim) + '&ctz=America/Sao_Paulo&location=' + encodeURIComponent(studio.endereco || '')
@@ -784,7 +811,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const linha = (a, b, sub, cl) => `<div class="tk-row${cl ? ' ' + cl : ''}"><span>${esc(a)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><b>${esc(b)}</b></div>`;
     const sessoesDepois = !semBotoes && (tk.itens || []).some(i => i.tipo === 'combo' && i.sessoes > 1);
     return `<div class="tk-top">${TEMA.brilho ? '<span class="glow"></span>' : ''}<small>${esc(titulo)}</small><${H}>${esc(dataObj(tk.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }))} · ${esc(tk.hora)}</${H}><p>${esc(simples ? tk.servico : listar(ls.map(x => x.nome)))}</p></div><div class="tear"></div><div class="tk-body">
-      ${linha('Cliente', tk.cliente_nome)}${linha('Quando', quando)}${simples ? '' : ls.map(x => linha(x.nome, x.tipo === 'sessao' ? 'incluso' : brl(x.valor), x.sub)).join('')}${linha('Duração', dur(tk.duracao_min))}${tk.desconto_valor > 0 ? linha('Você economizou', brl(tk.desconto_valor), '', 'desc') : ''}${linha('Valor', brl(tk.valor_final))}${tk.sinal ? linha(tk.sinal_mp ? 'Sinal pago' : 'Sinal pago no Pix', brl(tk.sinal)) + linha('Pagar no dia', brl(tk.restante)) : ''}
+      ${linha('Cliente', tk.cliente_nome)}${linha('Quando', quando)}${simples ? '' : ls.map(x => linha(x.nome, x.tipo === 'sessao' ? 'incluso' : brl(x.valor), x.sub)).join('')}${linha('Duração', dur(tk.duracao_min))}${tk.desconto_valor > 0 ? linha('Você economizou', brl(tk.desconto_valor), '', 'desc') : ''}${linha('Valor', brl(tk.valor_final))}${tk.sinal ? linha(tk.sinal_mp ? 'Sinal pago' : 'Sinal pago no Pix', brl(tk.sinal), '', mudar(tk).sinal_perdido ? 'off' : '') + linha('Pagar no dia', brl(tk.restante)) : ''}
+      ${mudar(tk).sinal_perdido ? `<p class="lumi-aviso forte">Você remarcou ${mudar(tk).feitas ? nVezes(mudar(tk).feitas) + ', ' : ''}mais do que o studio permite, então o sinal não será descontado do valor final.</p>` : ''}
       ${sessoesDepois ? '<p class="lumi-aviso">Esta é a 1ª sessão do seu combo. As outras ficam liberadas depois que o studio registrar o pagamento. Aí é só voltar aqui, abrir a aba <b>Já tenho um combo</b> e marcar a próxima.</p>' : ''}
       ${tk.aviso_falta && !semBotoes ? `<p class="lumi-aviso">${esc(tk.aviso_falta)}</p>` : ''}${extra || ''}${acts}
       ${regras ? `<div class="rules"><b>Regras e cuidados</b><ul>${regras}</ul></div>` : ''}</div>`;
@@ -842,7 +870,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const linhas = [['Cliente', tk.cliente_nome], ['Horário', tk.hora + ' · ' + dur(tk.duracao_min)]]
       .concat(ls.length ? ls.map(x => [x.nome, x.tipo === 'sessao' ? 'incluso' : brl(x.valor), x.sub]) : [['Serviço', tk.servico]]);
     if (tk.desconto_valor > 0) linhas.push(['Você economizou', brl(tk.desconto_valor), '', C.verde]);
-    if (tk.sinal) linhas.push(['Sinal pago', brl(tk.sinal)], ['Pagar no dia', brl(tk.restante)]);
+    if (tk.sinal) linhas.push(['Sinal pago', brl(tk.sinal), mudar(tk).sinal_perdido ? 'não desconta: passou do limite de remarcações' : ''], ['Pagar no dia', brl(tk.restante)]);
     const desenhar = g => {
       let y = 0;
       const quebrar = (t, max) => {
@@ -868,7 +896,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       linhas.forEach(l => par(l[0], l[1], l[2], l[3]));
       par('Valor', brl(tk.valor_final), '', C.tinta, true);
       if (studio.endereco) { y += 10; y += escreve(studio.endereco, '400 32px ' + texto, C.tinta, M, U, 44); }
-      const rg = (tk.regras || []).slice(0, 6);
+      const rg = (tk.regras || []).slice(0, 10);
       if (rg.length) { y += 34; y += escreve('Regras e cuidados', '600 32px ' + texto, C.tinta, M, U, 46); rg.forEach(x => { y += escreve('• ' + x, '400 28px ' + texto, C.cinza, M, U, 38); }); }
       return y + 50;
     };
@@ -1106,7 +1134,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function confirmarRemarcacao() {
     st.enviando = true; $('go').textContent = 'Remarcando...'; drawSum();
     try {
-      const r = await api('remarcar', Object.assign(chaveAg(), { data: st.date, hora: hm(st.t) }));
+      const r = await apiFirme('remarcar', Object.assign(chaveAg(), { data: st.date, hora: hm(st.t) }));
       st.enviando = false;
       textoDica(false);
       mostrarTicket(r.ticket, 'Agendamento remarcado');
@@ -1259,7 +1287,9 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const confirmar = status === 'confirmado' && st.ag && st.ag.l && !presenca;
     if (confirmar) extra += `<div class="acts"><button type="button" class="${B}" id="bConf">Confirmar presença</button></div>`;
     if (status === 'confirmado' && pode) {
-      extra += `<div class="acts"><button type="button" class="${B}" id="bRem">Remarcar</button><button type="button" class="${B}" id="bCan">Cancelar agendamento</button></div><p class="err" id="gerr" role="alert"></p>`;
+      const semRem = mudar(tk).pode_remarcar === false, lem = lembretesDeMudar(tk);   // v4.6
+      if (lem.length) extra += `<div class="lumi-aviso lumi-lem">${lem.map(x => '<p>' + esc(x) + '</p>').join('')}</div>`;
+      extra += `<p class="lumi-aviso forte" id="gAviso" role="alert" hidden></p><div class="acts">${semRem ? `<a class="${B} wa" href="https://wa.me/${esc(whatsStudio())}" target="_blank" rel="noopener">Falar com o studio no WhatsApp</a>` : `<button type="button" class="${B}" id="bRem">Remarcar</button>`}<button type="button" class="${B}" id="bCan">Cancelar agendamento</button></div><p class="err" id="gerr" role="alert"></p>`;
     } else if (status === 'confirmado') {
       const motivo = motivoServidor || (D.config.cancelamento_ligado
         ? 'O prazo para cancelar ou remarcar pelo link é de ' + D.config.prazo_cancelar_horas + ' h antes. Fale direto com o studio.'
@@ -1271,25 +1301,41 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     $('bRes').innerHTML = `<div class="ticket">${htmlTicket(tk, 'Seu agendamento', extra, true)}</div>` + (D.area && D.area.agendamentos.length > 1 ? '<button type="button" class="again" id="bLista">Ver meus outros horários</button>' : '<button type="button" class="again" id="bNovo">Reservar outro horário</button>');
   }
 
+  /** Aviso antes de perder (ou receber de volta) o sinal. Fica logo acima dos botões. */
+  function avisarSinal(texto) { const a = $('gAviso'); if (!a) return; a.hidden = !texto; a.textContent = texto || ''; const l = document.querySelector('#bRes .lumi-lem'); if (l) l.hidden = !!texto; }
+  const RESSARCIDO = v => 'O sinal pago (' + brl(v) + ') não será ressarcido em caso de cancelamento.';
+
   async function cancelar(bt) {
+    const m = mudar(st.ag);
     if (!bt.dataset.confirmar) {
+      const r = $('bRem'); if (r && r.dataset.confirmar) { delete r.dataset.confirmar; r.textContent = 'Remarcar'; }
       bt.dataset.confirmar = '1'; bt.dataset.em = Date.now();
-      bt.textContent = 'Toque de novo para confirmar o cancelamento';
+      bt.textContent = m.cancelar_perde ? 'Toque de novo para cancelar e perder o sinal' : 'Toque de novo para confirmar o cancelamento';
+      avisarSinal(m.cancelar_perde ? RESSARCIDO(m.sinal) : m.cancelar_devolve ? 'Se você cancelar, o studio devolve o seu sinal de ' + brl(m.sinal) + '.' : '');
       return;
     }
     if (Date.now() - bt.dataset.em < 700) return;   // toque duplo sem querer não cancela
     bt.disabled = true; bt.textContent = 'Cancelando...';
     try {
-      await api('cancelar', chaveAg());
-      $('bRes').innerHTML = `<div class="ticket"><div class="tk-top"><small>Pronto</small><${TEMA.tituloTicket}>Agendamento cancelado</${TEMA.tituloTicket}><p>${esc(st.ag.servico)} · ${esc(fmtDia(st.ag.data))} às ${esc(st.ag.hora)}</p></div><div class="tk-body"><p class="hint">O horário foi liberado. Se quiser, é só escolher outro.</p></div></div><button type="button" class="again" id="bNovo">Fazer um novo agendamento</button>`;
+      const r = await apiFirme('cancelar', chaveAg()), sn = r.sinal || {};
+      const doSinal = sn.situacao === 'devolver' ? `<p class="lumi-aviso">O studio vai devolver o seu sinal de ${brl(sn.valor)}. Para agilizar, mande a sua chave Pix.</p><div class="acts"><a class="${TEMA.botao} wa" href="https://wa.me/${esc(whatsStudio())}?text=${encodeURIComponent('Oi! Cancelei o meu horário de ' + fmtDia(st.ag.data) + ' às ' + st.ag.hora + ' pelo link. Minha chave Pix para a devolução do sinal é: ')}" target="_blank" rel="noopener">Mandar minha chave Pix</a></div>`
+        : sn.situacao === 'retido' || sn.situacao === 'perdido' ? `<p class="hint">O sinal pago (${brl(sn.valor)}) não será ressarcido, conforme as regras do studio.</p>` : '';
+      $('bRes').innerHTML = `<div class="ticket"><div class="tk-top"><small>Pronto</small><${TEMA.tituloTicket}>Agendamento cancelado</${TEMA.tituloTicket}><p>${esc(st.ag.servico)} · ${esc(fmtDia(st.ag.data))} às ${esc(st.ag.hora)}</p></div><div class="tk-body"><p class="hint">O horário foi liberado. Se quiser, é só escolher outro.</p>${doSinal}</div></div><button type="button" class="again" id="bNovo">Fazer um novo agendamento</button>`;
       st.ag = null; atualizarDisp(); if (D.area) atualizarArea();
     } catch (e) {
       if (e.tipo === 'area') { D.area = null; return abrirArea('cancelar', e.message); }
-      $('gerr').textContent = e.message; bt.disabled = false; bt.textContent = 'Cancelar agendamento'; delete bt.dataset.confirmar;
+      $('gerr').textContent = e.message; bt.disabled = false; bt.textContent = 'Cancelar agendamento'; delete bt.dataset.confirmar; avisarSinal('');
     }
   }
 
-  function iniciarRemarcacao() {
+  function iniciarRemarcacao(bt) {
+    const m = mudar(st.ag);
+    if (m.remarcar_perde && bt && !bt.dataset.confirmar) {   // v4.6: avisa antes de perder o sinal
+      const c = $('bCan'); if (c && c.dataset.confirmar) { delete c.dataset.confirmar; c.textContent = 'Cancelar agendamento'; }
+      bt.dataset.confirmar = '1'; bt.dataset.em = Date.now(); bt.textContent = 'Remarcar mesmo assim';
+      return avisarSinal((m.feitas ? 'Você já remarcou ' + nVezes(m.feitas) + ', que é o limite para não perder o sinal. ' : '') + 'Se remarcar' + (m.feitas ? ' de novo' : '') + ', o sinal de ' + brl(m.sinal) + ' não será descontado do valor final.');
+    }
+    if (bt && bt.dataset.em && Date.now() - bt.dataset.em < 700) return;   // toque duplo sem querer
     st.modo = 'remarcar'; st.t = null; st.aviso0 = '';
     montarOcupados();
     st.date = primeiroDiaLivre();
@@ -1310,6 +1356,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     box.style.display = '';
     $('sinalValor').textContent = brl(v);
     $('sinalResto').textContent = st.esc.length ? 'O restante (' + brl(Math.max(0, total() - v)) + ') você paga no dia do atendimento.' : '';
+    const av = $('sinalRegras');   // v4.6: "O sinal pago não será ressarcido em caso de cancelamento"
+    if (av) { av.hidden = !(x.avisos || []).length; av.innerHTML = (x.avisos || []).map(a => '<span>' + esc(a) + '</span>').join(''); }
     if (sinalMp()) return;
     $('sinalChave').textContent = x.pix;
     $('sinalTitular').textContent = 'Recebedor: ' + (x.titular || D.estudio.nome_studio);
@@ -1328,6 +1376,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
 
   const CSS_SINAL = '.lumi-sinal{border:1.5px dashed var(--brand,#1d1b22);border-radius:14px;padding:14px;margin:4px 0 2px;display:grid;gap:10px;background:var(--card,#fff)}'
     + '.lumi-sinal>b{font-size:15px}.lumi-sinal p{margin:0;color:var(--mute,#6c6874);font-size:13px;line-height:1.45}'
+    + '.lumi-sinal .sn-regra{display:grid;gap:6px;padding:10px 12px;border-radius:10px;border-left:3px solid var(--brand,#1d1b22);background:rgba(128,128,128,.12);color:var(--ink,#1d1b22);font-size:14px;font-weight:500}.lumi-sinal .sn-regra[hidden]{display:none!important}'
     + '.lumi-sinal .chave{display:flex;gap:8px;align-items:center}.lumi-sinal .chave code{flex:1;min-width:0;overflow-wrap:anywhere;font:600 14px/1.3 ui-monospace,monospace;color:var(--ink,#1d1b22);background:var(--gbg,#e2f4ea);border-radius:10px;padding:10px 12px}'
     + '.lumi-sinal .chave button{border:0;border-radius:10px;background:var(--brand,#1d1b22);color:var(--onbrand,#fff);font-family:inherit;font-weight:600;font-size:14px;padding:10px 14px;cursor:pointer;flex:none}'
     + '.lumi-sinal .anexo{position:relative;overflow:hidden;display:flex!important;align-items:center;justify-content:center;min-height:54px;border-radius:12px;border:0;background:var(--brand,#1d1b22);color:var(--onbrand,#fff);font-family:inherit;font-weight:600!important;font-size:15px;padding:12px 14px;text-align:center;cursor:pointer;visibility:visible!important;opacity:1!important}'
@@ -1384,7 +1433,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (sinalMp()) {
       // Mercado Pago: nada para anexar. Ao confirmar, ela paga no Pix (v3.4: o sinal é só no Pix).
       // v3.3e: o Pix aparece aqui mesmo (QR Code e copia e cola) e o ticket abre sozinho quando o Pix cai.
-      div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b>'
+      div.innerHTML = '<b>Sinal para garantir o horário: <span id="sinalValor"></span></b><p class="sn-regra" id="sinalRegras" hidden></p>'
         + '<p>Ao tocar em "Pagar sinal e confirmar", o Pix aparece aqui mesmo. Assim que você pagar, seu ticket abre sozinho. '
         + 'Seu horário fica guardado por ' + (D.config.sinal.reserva_min || 30) + ' minutos.</p>'
         + '<label class="lumi-email">Seu e-mail<input type="text" id="sinalEmail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="voce@email.com"></label>'
@@ -1412,7 +1461,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     const T = tit ? tit.tagName.toLowerCase() : 'h3';
     sec.innerHTML = '<' + T + '>Sinal para garantir o horário</' + T + '>'
       + '<p class="' + (dica ? dica.className : 'hint') + '">Pode abrir o app do banco à vontade: seus dados ficam guardados aqui até você voltar.</p>';
-    div.innerHTML = '<b>Valor do sinal: <span id="sinalValor"></span></b>'
+    div.innerHTML = '<b>Valor do sinal: <span id="sinalValor"></span></b><p class="sn-regra" id="sinalRegras" hidden></p>'
       + '<ol class="passos"><li>Toque em "Copiar código Pix" (o valor já vai junto).</li><li>No app do banco, escolha <b>Pix copia e cola</b>, cole e pague.</li><li>Volte aqui e anexe o comprovante (print, foto ou PDF).</li></ol>'
       + '<button type="button" class="copiacola" id="sinalCopiaCola">Copiar código Pix</button>'
       + '<div class="qr" id="sinalQr" hidden><div id="sinalQrImg"></div><p>Pagando por outro celular? Aponte a câmera do app do banco para o QR Code.</p></div>'
@@ -1733,7 +1782,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'bConf') confirmarPresenca(b);
       if (b.id === 'bCan') cancelar(b);
-      if (b.id === 'bRem') iniciarRemarcacao();
+      if (b.id === 'bRem') iniciarRemarcacao(b);
       if (b.id === 'bLista') { st.ag = null; desenharArea(); drawSum(); }
       if (b.id === 'bSair') { D.area = null; BASE = null; st.ag = null; st.esc = st.esc.filter(x => !x.p); abrirArea(st.aba); }
       if (b.id === 'bNovo') { st.ag = null; irParaAba('agendar'); }
