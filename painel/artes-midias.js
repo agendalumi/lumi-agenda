@@ -520,7 +520,7 @@
     if (nicho === nichoAtual) return; nichoAtual = nicho;
     const md = nicho === 'cilios' ? {} : N.de(nicho).midias; CAPAS_NICHO = md.capas || null;
     M.forEach(m => {
-      const o = ORIGINAL[m.id], n = (md.nomes || {})[m.id] || []; Object.assign(m, o, { ex: Object.assign({}, o.ex, (md.ex || {})[m.id]) });
+      const o = ORIGINAL[m.id]; if (!o) return; const n = (md.nomes || {})[m.id] || []; Object.assign(m, o, { ex: Object.assign({}, o.ex, (md.ex || {})[m.id]) });
       if (n[0]) m.nome = n[0]; if (n[1]) m.dica = n[1]; if (n[2]) m.cta = n[2]; if (m.id === 'capas') m.nomes = CAPAS().map(c => c[1]);
     });
   }
