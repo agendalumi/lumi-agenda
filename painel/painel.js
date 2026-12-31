@@ -1435,7 +1435,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     try { r = JSON.parse(localStorage.getItem(RASCUNHO) || 'null'); } catch (e) { /* tudo bem */ }
     apagarRascunho();
     if (!r || r.tk !== TOKEN.slice(-16) || Date.now() - r.em > 3 * 3600e3 || !r.d || !r.ia) return false;
-    W.d = r.d; W.hist = r.hist || []; W.ia = r.ia;
+    W.d = Object.assign({}, W.d, r.d); W.hist = r.hist || []; W.ia = r.ia;   // v4.6: rascunho de uma versão antiga não tem as perguntas novas
     return true;
   }
 

@@ -84,6 +84,7 @@ window.LumiVideo = (function () {
     L().carregando(true, 'Buscando os horários...');
     try {
       const r = await L().api('videoHorarios', id ? { id: id } : {}), antes = E && E.modo === modo ? E : {};
+      if (r.valor && (dados() || {}).venda) { dados().venda.valor = r.valor; ajustes(); }   // o preço mudou no Master com o painel aberto
       E = { modo: modo, id: id || '', dias: r.dias, duracao: r.duracao, tolerancia: r.tolerancia, data: antes.data || '', hora: antes.hora || '', assunto: antes.assunto || '', todos: !!antes.todos, recado: recado || '' };
       const d = E.dias.find(z => z.data === E.data);
       if (!d) { E.data = E.dias.length ? E.dias[0].data : ''; E.hora = ''; } else if (d.horas.indexOf(E.hora) < 0) E.hora = '';
@@ -148,7 +149,7 @@ window.LumiVideo = (function () {
   }
   const preco = () => ((dados() || {}).venda || {}).valor;
   const temCartao = () => !!(L().me().cartao_chave && window.LumiCartao);
-  const pedido = (forma, email, cartao) => Object.assign({ data: E.data, hora: E.hora, assunto: E.assunto, email: email || '' }, cartao ? { cartao: cartao } : { forma: forma });
+  const pedido = (forma, email, cartao) => Object.assign({ data: E.data, hora: E.hora, assunto: E.assunto, valor: preco(), email: email || '' }, cartao ? { cartao: cartao } : { forma: forma });
   function pagar() {
     folha('<h3>Como você quer pagar?</h3><p class="hint">Videochamada ' + e(naData(E.data, E.hora)) + '</p><div class="vz-nota" style="font-size:16px">Total: <b>' + brl(preco()) + '</b>, uma vez só</div>' +
       '<div class="acts"><button class="go" type="button" data-pix>Pagar no Pix</button>' + (temCartao() ? '<button class="btn" type="button" data-cartao>Cartão de crédito</button>' : '') + '<button class="lnk" type="button" data-voltar>Trocar o horário</button></div>');
@@ -209,7 +210,7 @@ window.LumiVideo = (function () {
     } catch (x) { if (x.tipo === 'sessao') return pararPix(); recado = x.message; }
     if (PIX !== meu) return;
     if (tocou === true && b.isConnected) { $('vzErro').textContent = recado; b.disabled = false; b.textContent = 'Já paguei'; }
-    meu.timer = setTimeout(perguntarPix, document.hidden ? 20000 : meu.voltas < 40 ? 5000 : 15000);
+    meu.timer = setTimeout(perguntarPix, document.hidden || meu.voltas > 160 ? 60000 : meu.voltas < 40 ? 5000 : 15000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && PIX) perguntarPix(); });
   function pagarCartao(email) {

@@ -101,12 +101,19 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
         body: JSON.stringify(Object.assign({ acao: acao, s: SLUG }, dados || {}))
       });
     } catch (e) {
-      throw new Error('Sem conexão. Confira a internet e tente de novo.');
+      throw semResposta('Sem conexão. Confira a internet e tente de novo.');
     }
     let j;
-    try { j = await r.json(); } catch (e) { throw new Error('O sistema não respondeu direito. Tente de novo.'); }
+    try { j = await r.json(); } catch (e) { throw semResposta('O sistema não respondeu direito. Tente de novo.'); }
     if (!j.ok) { const er = new Error(j.erro || 'Algo deu errado. Tente de novo.'); er.tipo = j.tipo || ''; er.dados = j.dados || {}; throw er; }
     return j;
+  }
+
+  function semResposta(texto) { const e = new Error(texto); e.semResposta = true; return e; }
+  /** v4.6: remarcar e cancelar. A resposta se perdeu no caminho? Pergunta mais uma vez: o servidor não conta duas vezes. */
+  async function apiFirme(acao, dados) {
+    try { return await api(acao, dados); }
+    catch (e) { if (!e.semResposta) throw e; await new Promise(ok => setTimeout(ok, 2000)); return api(acao, dados); }
   }
 
   async function apiGet(acao) {
@@ -1127,7 +1134,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   async function confirmarRemarcacao() {
     st.enviando = true; $('go').textContent = 'Remarcando...'; drawSum();
     try {
-      const r = await api('remarcar', Object.assign(chaveAg(), { data: st.date, hora: hm(st.t) }));
+      const r = await apiFirme('remarcar', Object.assign(chaveAg(), { data: st.date, hora: hm(st.t) }));
       st.enviando = false;
       textoDica(false);
       mostrarTicket(r.ticket, 'Agendamento remarcado');
@@ -1310,7 +1317,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (Date.now() - bt.dataset.em < 700) return;   // toque duplo sem querer não cancela
     bt.disabled = true; bt.textContent = 'Cancelando...';
     try {
-      const r = await api('cancelar', chaveAg()), sn = r.sinal || {};
+      const r = await apiFirme('cancelar', chaveAg()), sn = r.sinal || {};
       const doSinal = sn.situacao === 'devolver' ? `<p class="lumi-aviso">O studio vai devolver o seu sinal de ${brl(sn.valor)}. Para agilizar, mande a sua chave Pix.</p><div class="acts"><a class="${TEMA.botao} wa" href="https://wa.me/${esc(whatsStudio())}?text=${encodeURIComponent('Oi! Cancelei o meu horário de ' + fmtDia(st.ag.data) + ' às ' + st.ag.hora + ' pelo link. Minha chave Pix para a devolução do sinal é: ')}" target="_blank" rel="noopener">Mandar minha chave Pix</a></div>`
         : sn.situacao === 'retido' || sn.situacao === 'perdido' ? `<p class="hint">O sinal pago (${brl(sn.valor)}) não será ressarcido, conforme as regras do studio.</p>` : '';
       $('bRes').innerHTML = `<div class="ticket"><div class="tk-top"><small>Pronto</small><${TEMA.tituloTicket}>Agendamento cancelado</${TEMA.tituloTicket}><p>${esc(st.ag.servico)} · ${esc(fmtDia(st.ag.data))} às ${esc(st.ag.hora)}</p></div><div class="tk-body"><p class="hint">O horário foi liberado. Se quiser, é só escolher outro.</p>${doSinal}</div></div><button type="button" class="again" id="bNovo">Fazer um novo agendamento</button>`;
