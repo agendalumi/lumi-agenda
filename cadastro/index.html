@@ -199,6 +199,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
   const soDig = v => String(v || '').replace(/\D/g, '');
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C0 = (new URLSearchParams(location.search).get('c') || '').trim().toUpperCase();
+  const limpaCupom = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const D = { precos: { free: 0, basico: 39.9, completo: 59.9 }, nomes: { free: 'Free', basico: 'Standard', completo: 'Ultimate' }, periodos: null, freeAberto: false, dias: 7, cupom: null, plano: 'completo', periodo: 'mensal', perUlt: 'mensal' };
   // Nome curto de cada período no seletor do Ultimate (ele só aparece se houver mais de um período no servidor)
   const PER_CURTO = { anual: '1 ano', semestral: '6 meses', trimestral: '3 meses', mensal: 'Mensal' };
@@ -283,7 +284,8 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       const meses = pl === 'completo' && D.periodos && D.periodos[D.periodo] ? D.periodos[D.periodo].meses || 1 : 1;
       t += ' Depois, <b>' + esc(D.nomes[pl]) + '</b> ' + (meses > 1 ? brl(mes) + '/mês (' + brl(mes * meses) + ' a cada ' + meses + ' meses)' : brl(mes) + ' por mês') + '.';
       if (c && c.tipo === 'master') t += c.desconto && pl === 'completo' && D.periodo === 'mensal' ? ' Com o cupom <b>' + esc(c.codigo) + '</b>, a primeira mensalidade sai por <b>' + brl(mes * (1 - c.desconto / 100)) + '</b>.' : '';
-      else if (c && c.desconto) t += ' Com o cupom <b>' + esc(c.codigo) + '</b>: ' + esc(c.texto) + '.';
+      if (c && c.video_gratis) t += ' A sua <b>videochamada grátis</b> você marca dentro do painel.';
+      else if (c && c.tipo !== 'master' && c.desconto) t += ' Com o cupom <b>' + esc(c.codigo) + '</b>: ' + esc(c.texto) + '.';
     }
     $('resumo').innerHTML = t;
   }
@@ -301,7 +303,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
     if (c.so_ultimate_mensal) { D.plano = 'completo'; D.perUlt = 'mensal'; $('dicaPlano').textContent = 'Seu cupom vale no Ultimate mensal. Você testa grátis e a primeira mensalidade só vence no fim do teste.'; }
   }
   async function aplicarCupom(silencioso) {
-    const t = $('cupom').value.trim().toUpperCase();
+    const t = limpaCupom($('cupom').value);
     $('cupomMsg').className = 'msg'; $('cupomMsg').textContent = '';
     if (!t) { D.cupom = null; mostrarCupom(); desenharPlanos(); return; }
     $('aplicar').disabled = true; $('aplicar').textContent = '...';
@@ -330,7 +332,7 @@ const LUMI_API = 'https://script.google.com/macros/s/AKfycbyPGXuS5AKQG5_d9nW4Buf
       : w.length < 10 ? ['whats', 'Confira o WhatsApp com DDD.'] : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? ['email', 'Confira o e-mail.']
       : senha.length < 6 ? ['senha', 'A senha precisa ter pelo menos 6 letras ou números.'] : !$('aceite').checked ? ['aceite', 'Marque que você leu e aceita os termos.'] : null;
     if (falta) { er.textContent = falta[1]; $(falta[0]).focus(); return; }
-    const cup = $('cupom').value.trim().toUpperCase();
+    const cup = limpaCupom($('cupom').value);
     if (cup !== (D.cupom ? D.cupom.codigo : '')) {
       // Digitou o cupom e não tocou em Aplicar (ou apagou): confere antes de criar a conta
       const antes = D.plano + '|' + D.periodo;

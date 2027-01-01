@@ -255,6 +255,17 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;line-height:1.5;resiz
 .vd-teste p{margin:4px 0 12px;font-size:14.5px;line-height:1.5;color:var(--mute)}
 .vd-teste .btn{min-height:48px;padding:0 18px}
 
+/* v4.8: cupom para divulgação */
+.dv-atual{border:1.5px dashed color-mix(in srgb,var(--gold) 60%,transparent);background:var(--gbr);border-radius:18px;padding:16px;margin:12px 0}
+.dv-topo{display:flex;align-items:center;gap:12px}
+.dv-cod{flex:1;font:700 clamp(24px,7.4vw,32px)/1.15 Outfit,sans-serif;letter-spacing:.04em;color:var(--ink);overflow-wrap:anywhere}
+.dv-atual small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.dv-atual.off .dv-cod{opacity:.45;text-decoration:line-through}
+.dv-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.dv-acts .btn{min-height:46px;padding:0 8px}
+.dv-lista{display:grid;gap:8px;margin-top:8px}
+.dv-lista .promo b{overflow-wrap:anywhere}
+
 /* v3.3: aba Cupons */
 .cup-fixo{position:relative}
 .cup-meu.off{opacity:.6}
@@ -482,7 +493,8 @@ html.com-janela .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px))
 
     <!-- 8. Cupons: os seus no alto, os studios embaixo -->
     <section id="telaCupons" hidden>
-      <div class="ptit"><div><h2>Cupons</h2><p>Seus cupons master no alto · studios em ordem alfabética embaixo</p></div></div>
+      <div class="ptit"><div><h2>Cupons</h2><p>Cupom para divulgação e seus cupons master no alto · studios em ordem alfabética embaixo</p></div></div>
+      <div class="panel" id="cupDivulga" style="margin-bottom:16px" hidden></div>
       <div class="panel cup-fixo" id="cupMeus"></div>
       <div class="bar" style="margin-top:16px"><input class="inp busca" id="cupBusca" type="search" placeholder="Buscar studio, pessoa ou cupom"></div>
       <div class="cup-lista" id="cupStudios"></div>
@@ -524,6 +536,6 @@ html.com-janela .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px))
 <div class="carregando" id="carregando" hidden><span id="carregandoTxt">Carregando…</span></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="master.js?v=69"></script>
+<script src="master.js?v=71"></script>
 </body>
 </html>

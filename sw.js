@@ -15,7 +15,7 @@
  * v8 (beta): recebe os avisos de novo agendamento (Firebase) e mostra
  * a notificação no celular da dona. Tocar no aviso abre o painel.
  */
-const CACHE = 'lumi-v69';
+const CACHE = 'lumi-v71';
 const ESPERA_HTML_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -66,9 +66,12 @@ function guardadoPrimeiro(req, ev) {
 
 /** Página: internet primeiro, mas sem esperar mais de 3 s se já houver cópia. */
 function paginaRapida(req, ev) {
-  const daRede = fetch(req).then(resp => guardar(req, resp));
+  // v4.7: uma cópia só por página, sem o final do endereço (?s=..., ?t=...). Antes ficava uma para cada link
+  // aberto, os códigos dos links iam junto, e com internet lenta podia abrir a mais velha delas.
+  const u = new URL(req.url), chave = u.origin + u.pathname;
+  const daRede = fetch(req).then(resp => resp.redirected ? resp : guardar(chave, resp));
   ev.waitUntil(daRede.catch(() => {}));
-  return caches.match(req, { ignoreSearch: true }).then(guardado => {
+  return caches.match(chave).then(guardado => {
     if (!guardado) return daRede.catch(() => semInternet(req));
     const espera = new Promise(ok => setTimeout(() => ok(guardado), ESPERA_HTML_MS));
     return Promise.race([daRede.catch(() => guardado), espera]);

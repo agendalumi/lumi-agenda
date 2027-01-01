@@ -366,6 +366,9 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .seguro{text-align:center;font-size:14px;color:var(--mudo);margin-top:16px;line-height:1.5}
 
 /* ---------- Implementação e videochamada ---------- */
+.ex .cb s{font-weight:500;font-size:15px;color:var(--mudo);margin-right:8px}
+.ex .marcar{padding:2px 16px 16px}
+.aj .ex+h3{margin-top:26px}
 .aj{border-top:1px solid var(--linha);border-bottom:1px solid var(--linha);padding:22px 0;margin:4px 0}
 .aj h3{font-size:22px;line-height:1.15}.aj>p{color:var(--mudo);font-size:15.5px;margin:5px 0 2px}
 .ex{border:1.5px solid #cfc6b8;border-radius:20px;background:#fdfcfa;margin-top:12px;overflow:hidden}
@@ -703,12 +706,18 @@ const VENDEDOR = {
   }
   const diasBonus = (pl, per) => cupomServe(pl, per) && D.cupom.dias_teste ? D.cupom.dias_teste : D.dias;
   // ---------- Implementação e videochamada (só no Ultimate; valores do servidor) ----------
-  const X = { impl: false, video: null };   // video = { data, hora, assunto }
+  const X = { impl: false, video: null, depois: false };   // video = { data, hora, assunto } · depois = vai escolher o horário no painel (só com o cupom)
   const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const ofertas = () => D.adicionais && D.plano === D.adicionais.plano ? D.adicionais : null;
   const comImpl = () => !!ofertas() && X.impl;
   const comVideo = () => !!ofertas() && !!X.video;
-  const itens = () => { const o = ofertas(), l = []; if (comImpl()) l.push({ nome: 'Implementação', valor: o.implementacao.valor }); if (comVideo()) l.push({ nome: 'Videochamada', quando: diaCurto(X.video.data) + ' às ' + X.video.hora, valor: X.video.valor || o.video.valor }); return l; };
+  /** v4.8: o cupom para divulgação dá a videochamada de presente e deixa a 1ª mensalidade para depois do mês grátis. */
+  const brinde = () => !!ofertas() && !!ofertas().video && !!D.cupom && !!D.cupom.video_gratis && cupomServe(D.plano, periodo(D.plano));
+  const mesLivre = () => comImpl() || brinde();
+  const nadaHoje = () => brinde() && !comImpl();
+  const precoTxt = v => v > 0 ? brl(v) : 'Grátis';
+  const limpaCupom = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const itens = () => { const o = ofertas(), l = []; if (comImpl()) l.push({ nome: 'Implementação', valor: o.implementacao.valor }); if (brinde()) l.push({ nome: 'Videochamada', quando: X.video ? diaCurto(X.video.data) + ' às ' + X.video.hora : '', valor: 0 }); else if (comVideo()) l.push({ nome: 'Videochamada', quando: diaCurto(X.video.data) + ' às ' + X.video.hora, valor: X.video.valor || o.video.valor }); return l; };
   const somaItens = () => Math.round(itens().reduce((s, x) => s + x.valor, 0) * 100) / 100;
   const semana = d => new Date(d + 'T12:00:00').getDay();
   const diaCurto = d => dataBr(d).slice(0, 5);
@@ -771,21 +780,30 @@ const VENDEDOR = {
   }
   function textosDasFormas() {
     const n = diasPedido(D.plano, periodo(D.plano));
-    $('opCartao').textContent = auto() ? (comImpl() ? textoGratis(n) : n + ' dias grátis') + ', depois cobra sozinho todo mês' : 'À vista, ' + (comImpl() ? 'e a mensalidade só depois do mês grátis' : 'só este mês');
-    $('opPix').textContent = comImpl() ? textoGratis(n) + ', depois você paga todo mês pelo painel' : 'Você paga agora e depois todo mês, pelo painel';
+    $('opCartao').textContent = auto() ? (mesLivre() ? textoGratis(n) : n + ' dias grátis') + ', depois cobra sozinho todo mês' : nadaHoje() ? textoGratis(n) + ', sem pagar nada hoje' : 'À vista, ' + (comImpl() ? 'e a mensalidade só depois do mês grátis' : 'só este mês');
+    $('opPix').textContent = mesLivre() ? textoGratis(n) + ', depois você paga todo mês pelo painel' : 'Você paga agora e depois todo mês, pelo painel';
+    textoEnviar();
   }
+  /** No Pix com o cupom para divulgação não há o que pagar hoje: a conta já nasce neste botão. */
+  function textoEnviar() { if (!$('enviar').disabled) $('enviar').textContent = nadaHoje() && formaAgora() === 'pix' ? 'Criar minha conta' : 'Continuar'; }
   function desenharAdicionais() {
     const o = ofertas(), cx = $('adicionais');
     if (!o) { cx.hidden = true; cx.innerHTML = ''; return; }
     const v = X.video, temVideo = o.video && (o.video.tem_horario || v), foco = document.activeElement && cx.contains(document.activeElement) ? document.activeElement.id : '';
     cx.hidden = false;
-    cx.innerHTML = '<h3>Quer uma ajuda para começar?</h3><p>Adicione se quiser. Você paga uma vez só.</p>' +
-      '<div class="ex' + (X.impl ? ' on' : '') + '"><div class="m"><div class="cb"><b>Implementação</b><span>' + brl(o.implementacao.valor) + '</span></div><span class="bn">1 mês grátis</span>' +
+    const pres = brinde(), marcado = v ? maiusc(DIAS[semana(v.data)]) + ', ' + diaCurto(v.data) + ', às ' + v.hora : '';
+    cx.innerHTML = (pres ? '<h3>Seu presente</h3><div class="ex on"><div class="m"><div class="cb"><b>Videochamada</b><span><s>' + brl(o.video.valor) + '</s>Grátis</span></div>' +
+      '<p>' + maiusc(duracao(o.video.duracao)) + ' para tirar dúvidas e aprender a usar tudo, falando direto com o criador e desenvolvedor do Lumi.</p></div>' +
+      (v ? '<div class="dia"><span>' + marcado + '</span><button type="button" class="li" id="trocaVideo">Trocar</button></div>'
+        : X.depois || !o.video.tem_horario ? '<div class="dia"><span>Você escolhe o horário depois, no seu painel</span>' + (o.video.tem_horario ? '<button type="button" class="li" id="trocaVideo">Escolher</button>' : '') + '</div>'
+        : '<div class="marcar"><button type="button" class="bt tinta" id="trocaVideo">Escolher dia e horário</button></div>') + '</div>' : '') +
+      '<h3>Quer uma ajuda para começar?</h3><p>Adicione se quiser. Você paga uma vez só.</p>' +
+      '<div class="ex' + (X.impl ? ' on' : '') + '"><div class="m"><div class="cb"><b>Implementação</b><span>' + brl(o.implementacao.valor) + '</span></div>' + (pres ? '' : '<span class="bn">1 mês grátis</span>') +
       '<p>Você manda as fotos e os serviços pelo WhatsApp e recebe o seu Lumi pronto para usar.</p><button type="button" class="li" id="verImpl">Ver tudo o que está incluído</button></div>' +
       '<label class="sim"><input type="checkbox" id="querImpl"' + (X.impl ? ' checked' : '') + ' aria-label="Adicionar a implementação">Sim, quero adicionar</label></div>' +
-      (temVideo ? '<div class="ex' + (v ? ' on' : '') + '"><div class="m"><div class="cb"><b>Videochamada</b><span>' + brl(o.video.valor) + '</span></div>' +
+      (temVideo && !pres ? '<div class="ex' + (v ? ' on' : '') + '"><div class="m"><div class="cb"><b>Videochamada</b><span>' + brl(o.video.valor) + '</span></div>' +
       '<p>' + maiusc(duracao(o.video.duracao)) + ' para tirar dúvidas e aprender a usar tudo, falando direto com o criador e desenvolvedor do Lumi.</p></div>' +
-      (v ? '<div class="dia"><span>' + maiusc(DIAS[semana(v.data)]) + ', ' + diaCurto(v.data) + ', às ' + v.hora + '</span><button type="button" class="li" id="trocaVideo">Trocar</button></div>' : '') +
+      (v ? '<div class="dia"><span>' + marcado + '</span><button type="button" class="li" id="trocaVideo">Trocar</button></div>' : '') +
       '<label class="sim"><input type="checkbox" id="querVideo"' + (v ? ' checked' : '') + ' aria-label="Adicionar a videochamada">Sim, quero adicionar</label></div>' : '');
     const muda = () => { desenharAdicionais(); textosDasFormas(); desenharResumo(); };
     $('querImpl').onchange = e => { X.impl = e.target.checked; muda(); };
@@ -798,7 +816,7 @@ const VENDEDOR = {
   const topoFolha = (tit, sub) => '<div class="jt"><div><h2 id="tFolha" tabindex="-1" autofocus style="outline:none">' + tit + '</h2><p class="d">' + sub + '</p></div><button type="button" class="x" data-fechar aria-label="Fechar">×</button></div>';
   function folhaImplementacao(muda) {
     const v = brl(ofertas().implementacao.valor), li = (a, b) => '<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>' + a + '</b> ' + b + '</span></li>';
-    abrirFolha(topoFolha('Seu Lumi pronto, sem trabalho', 'Você manda tudo pelo WhatsApp e a gente monta. São ' + v + ' uma vez só, e você ganha <b>1 mês grátis</b>.') + '<ul class="inc">' +
+    abrirFolha(topoFolha('Seu Lumi pronto, sem trabalho', 'Você manda tudo pelo WhatsApp e a gente monta. São ' + v + ' uma vez só' + (brinde() ? '.' : ', e você ganha <b>1 mês grátis</b>.')) + '<ul class="inc">' +
       li('Seu studio:', 'nome, endereço, WhatsApp e Instagram.') + li('Seus serviços:', 'nome, duração, preço e foto de cada um.') + li('Sua agenda:', 'dias, horários, almoço e intervalo entre clientes.') +
       li('Seu site:', 'modelo e cor que você escolher, com a sua foto e os seus trabalhos.') + li('Suas regras:', 'prazo para cancelar, cuidados e ficha de anamnese.') +
       li('Teste final:', 'fazemos um agendamento de teste e entregamos o link pronto para a sua bio.') + '</ul>' +
@@ -816,7 +834,7 @@ const VENDEDOR = {
     catch (e) { if ($('folha').open) { abrirFolha(topoFolha('Escolha o seu horário', sub()) + '<div class="recado" role="alert" style="margin:16px 0">' + esc(e.api ? e.message : 'Não consegui buscar os horários. Confira a internet.') + '</div><button type="button" class="bt tinta" id="deNovoH">Tentar de novo</button>'); $('deNovoH').onclick = () => folhaHorarios(muda, aviso); } return; }
     if (!$('folha').open) return;
     Object.assign(o, { valor: r.valor, duracao: r.duracao, tolerancia: r.tolerancia, tem_horario: r.dias.length > 0 });
-    if (!r.dias.length) { X.video = null; muda(); return abrirFolha(topoFolha('Sem horários agora', 'Todos os horários foram reservados. Você pode assinar sem a videochamada e marcar depois, pelo seu painel.') + '<button type="button" class="bt tinta" data-fechar style="margin-top:18px">Entendi</button>'); }
+    if (!r.dias.length) { X.video = null; muda(); return abrirFolha(topoFolha('Sem horários agora', brinde() ? 'Todos os horários foram reservados. A sua videochamada continua grátis: você escolhe o dia depois, no seu painel.' : 'Todos os horários foram reservados. Você pode assinar sem a videochamada e marcar depois, pelo seu painel.') + '<button type="button" class="bt tinta" data-fechar style="margin-top:18px">Entendi</button>'); }
     const e = { dia: X.video && r.dias.some(d => d.data === X.video.data) ? X.video.data : r.dias[0].data, hora: X.video ? X.video.hora : '', assunto: X.video ? X.video.assunto : '', todos: false };
     const pinta = () => {
       const d = r.dias.find(x => x.data === e.dia), lista = e.todos ? r.dias : r.dias.slice(0, Math.max(8, r.dias.indexOf(d) + 1));
@@ -826,7 +844,9 @@ const VENDEDOR = {
         '<span class="qd">' + maiusc(DIAS[semana(e.dia)]) + ', ' + Number(e.dia.slice(8)) + ' de ' + MESES[+e.dia.slice(5, 7) - 1] + '</span><div class="hs">' + d.horas.map(h => '<button type="button" data-hora="' + h + '" aria-pressed="' + (h === e.hora) + '">' + h + '</button>').join('') + '</div>' +
         '<div class="nota2">Chamamos você por <b>vídeo no WhatsApp</b>, pelo perfil do Lumi Agenda. Dá para compartilhar a tela e aprender fazendo.<br><b>Tem uma ideia para o aplicativo?</b> Traga. Se for possível e fizer sentido para o Lumi, ela vira atualização.</div>' +
         '<label>Sobre o que você quer falar?<textarea class="inp" id="assuntoV" maxlength="300" placeholder="Pode deixar em branco"></textarea></label>' +
-        '<button type="button" class="bt ouro" id="poeVideo"' + (e.hora ? '' : ' disabled') + '>' + (e.hora ? 'Reservar ' + DIAS[semana(e.dia)] + ' às ' + e.hora : 'Escolha um horário') + '</button>');
+        '<button type="button" class="bt ouro" id="poeVideo"' + (e.hora ? '' : ' disabled') + '>' + (e.hora ? 'Reservar ' + DIAS[semana(e.dia)] + ' às ' + e.hora : 'Escolha um horário') + '</button>' +
+        (brinde() ? '<p class="seguro"><button type="button" class="li" id="videoDepois">Escolher depois, no meu painel</button></p>' : ''));
+      if ($('videoDepois')) $('videoDepois').onclick = () => { X.video = null; X.depois = true; $('folha').close(); muda(); };
       $('assuntoV').value = e.assunto; $('assuntoV').oninput = () => { e.assunto = $('assuntoV').value; };
       const sobe = $('folha').scrollTop; const re = () => { const y = $('folha').scrollTop; pinta(); $('folha').scrollTop = y || sobe; };
       todos('[data-dia]', $('folhaIn')).forEach(b => { b.onclick = () => { e.dia = b.dataset.dia; e.hora = ''; re(); $('folhaIn').querySelector('[data-dia="' + e.dia + '"]').focus({ preventScroll: true }); }; });
@@ -841,29 +861,39 @@ const VENDEDOR = {
     X.video = null; P.pix = null; etapa(1); desenharAdicionais(); textosDasFormas(); desenharResumo(); scrollTo(0, 0);
     folhaHorarios(() => { desenharAdicionais(); textosDasFormas(); desenharResumo(); $('adicionais').scrollIntoView({ block: 'center' }); }, msg);
   }
+  /** O cupom para divulgação deixou de valer enquanto ela preenchia: volta para os dados, sem o presente. */
+  function perdeuCupom(msg) {
+    tirarCupom(null); P.pix = null; etapa(1); tela('pagar'); desenharPlanos(); scrollTo(0, 0);
+    $('cupomTxt').value = ''; $('cupomMsg').className = 'cupmsg ruim'; $('cupomMsg').textContent = msg;
+  }
+  /** Troca o cupom. A videochamada escolhida de graça não vira uma compra se o cupom sair. */
+  function tirarCupom(novo) {
+    if (D.cupom && D.cupom.video_gratis && !(novo && novo.video_gratis)) { X.video = null; X.depois = false; }
+    D.cupom = novo;
+  }
   /** O que o servidor guardou neste pedido (voltou para a página depois). */
   function usarItens(l) {
     if (!l) return;
     X.impl = l.some(x => x.tipo === 'implementacao');
-    const v = l.find(x => x.tipo === 'video'); X.video = v ? { data: v.data, hora: v.hora, assunto: v.assunto, valor: v.valor } : null;
+    const v = l.find(x => x.tipo === 'video'); X.depois = !!v && !v.data; X.video = v && v.data ? { data: v.data, hora: v.hora, assunto: v.assunto, valor: v.valor } : null;
   }
 
   const linkTeste = () => '../cadastro/' + (D.cupom ? '?c=' + encodeURIComponent(D.cupom.codigo) : '');
 
   function desenharResumo() {
     const pl = D.plano, per = periodo(pl), c = conta(pl, per), fechado = P.etapa === 2, v = fechado && P.valor != null ? P.valor : c.valor, noAuto = formaAgora() === 'cartao' && auto() && !P.link;
-    const ex = itens(), depois = noAuto || comImpl(), soma = somaItens();   // depois = a mensalidade não entra no pagamento de hoje
-    const linhas = noAuto ? { total: 0, rotulo: 'Você paga hoje' } : { total: comImpl() ? 0 : v, rotulo: 'Total de hoje' }, quando = primeiraCobranca(pl, per);
+    const ex = itens(), depois = noAuto || mesLivre(), soma = somaItens();   // depois = a mensalidade não entra no pagamento de hoje
+    const linhas = noAuto ? { total: 0, rotulo: 'Você paga hoje' } : { total: mesLivre() ? 0 : v, rotulo: 'Total de hoje' }, quando = primeiraCobranca(pl, per);
     if (noAuto && quando <= hojeIso()) linhas.total = v;
     const mesHoje = linhas.total > 0; linhas.total = Math.round((linhas.total + soma) * 100) / 100;
     const antes = $('cupomTxt') ? $('cupomTxt').value : (D.cupom ? D.cupom.codigo : C0), msg = $('cupomMsg') ? [$('cupomMsg').className, $('cupomMsg').textContent] : null, abre = !!antes || ($('cupomLin') && !$('cupomLin').hidden);
     $('resumo').innerHTML = '<div class="lin"><span class="nm">' + esc(D.nomes[pl]) + ', ' + (c.meses > 1 ? tempo(c.meses) : 'mensal') + '</span><button type="button" class="li" data-voltar>Trocar</button></div>' +
       '<dl>' + (v < c.cheio - .004 ? '<div><dt>Mensalidade</dt><dd>' + brl(c.cheio) + '</dd></div><div><dt>Cupom ' + esc(D.cupom ? D.cupom.codigo : '') + '</dt><dd>- ' + brl(c.cheio - v) + '</dd></div>' : '') +
-      ex.map(x => '<div><dt>' + x.nome + (x.quando ? ', ' + x.quando : '') + '</dt><dd>' + brl(x.valor) + '</dd></div>').join('') +
+      ex.map(x => '<div><dt>' + x.nome + (x.quando ? ', ' + x.quando : '') + '</dt><dd>' + precoTxt(x.valor) + '</dd></div>').join('') +
       (ex.length && mesHoje && !noAuto && v >= c.cheio - .004 ? '<div><dt>1ª mensalidade</dt><dd>' + brl(v) + '</dd></div>' : '') +
       (depois ? '<div><dt>' + (mesHoje ? 'Primeira cobrança hoje' : ex.length ? '1ª mensalidade, só em ' + dataBr(quando).slice(0, 5) : 'Primeira cobrança em ' + dataBr(quando).slice(0, 5)) + '</dt><dd>' + brl(v) + '</dd></div>' + (v < c.cheio - .004 ? '<div><dt>Depois, por mês</dt><dd>' + brl(vezesCupom() === 0 ? v : c.cheio) + '</dd></div>' : '') : '') +
       '<div class="total"><dt>' + linhas.rotulo + '</dt><dd>' + brl(linhas.total) + '</dd></div></dl>' +
-      '<p class="vale">' + (depois ? (mesHoje ? '' : comImpl() ? '<b>1 mês grátis</b> com a implementação. ' : diasBonus(pl, per) + ' dias grátis para começar. ') + (noAuto ? '' : 'Depois você paga pelo painel, mês a mês.') : '') + (noAuto ? 'Depois a mensalidade é cobrada sozinha no cartão. Você cancela quando quiser, no painel.'
+      '<p class="vale">' + (depois ? (mesHoje ? '' : brinde() ? '<b>1 mês grátis</b> com o seu cupom. ' : comImpl() ? '<b>1 mês grátis</b> com a implementação. ' : diasBonus(pl, per) + ' dias grátis para começar. ') + (noAuto ? '' : 'Depois você paga pelo painel, mês a mês.') : '') + (noAuto ? 'Depois a mensalidade é cobrada sozinha no cartão. Você cancela quando quiser, no painel.'
         : depois ? '' : (ex.length ? 'O plano vale por ' : 'Vale por ') + tempo(c.meses) + ' e mais ' + diasBonus(pl, per) + ' dias de presente. Depois você paga pelo painel' + (c.meses > 1 ? '.' : ', mês a mês.')) + '</p>' +
       (fechado ? '' : '<button type="button" class="li temcup" id="temCupom"' + (abre ? ' hidden' : '') + '>Tenho um cupom</button><div class="cup" id="cupomLin"' + (abre ? '' : ' hidden') + '><input class="inp" id="cupomTxt" aria-label="Cupom de desconto" placeholder="Cupom de desconto" maxlength="20" autocomplete="off" autocapitalize="characters"><button type="button" id="cupomBt">Aplicar</button></div><p class="cupmsg" id="cupomMsg" role="status"></p>');
     if (!fechado) {
@@ -873,19 +903,21 @@ const VENDEDOR = {
     }
   }
   const textoCupom = c => c.texto;
-  async function aplicarCupom() {
-    const t = $('cupomTxt').value.trim().toUpperCase(), diz = (x, ruim) => { $('cupomMsg').className = 'cupmsg' + (ruim ? ' ruim' : ''); $('cupomMsg').textContent = x; };
-    if (!t) { D.cupom = null; diz(''); desenharPlanos(); return true; }
+  async function aplicarCupom(noEnvio) {
+    const t = limpaCupom($('cupomTxt').value), diz = (x, ruim) => { $('cupomMsg').className = 'cupmsg' + (ruim ? ' ruim' : ''); $('cupomMsg').textContent = x; };
+    if (!t) { tirarCupom(null); diz(''); desenharPlanos(); return true; }
     if (D.cupom && D.cupom.codigo === t) return true;
     $('cupomBt').disabled = true; $('cupomBt').textContent = '...';
     let ok = false;
     try {
-      D.cupom = (await apiGet({ acao: 'cupomCadastro', codigo: t })).cupom; ok = true;
+      tirarCupom((await apiGet({ acao: 'cupomCadastro', codigo: t })).cupom); ok = true;
       const pl = D.plano, per = periodo(pl);
       if (D.cupom && !cupomServe(pl, per)) diz('Este cupom vale só no ' + D.nomes.completo + ' mensal. Troque o plano para usar.', true); else diz(D.cupom ? textoCupom(D.cupom) : '');
-    } catch (e) { D.cupom = null; diz(e.api ? e.message : 'Não consegui conferir o cupom. Tente de novo.', true); }
+    } catch (e) { tirarCupom(null); diz(e.api ? e.message : 'Não consegui conferir o cupom. Tente de novo.', true); }
     const m = [$('cupomMsg').className, $('cupomMsg').textContent];
     desenharPlanos(); $('cupomMsg').className = m[0]; $('cupomMsg').textContent = m[1];
+    // Cupom com videochamada: já abre a agenda para ela escolher o horário
+    if (ok && !noEnvio && brinde() && !X.video && ofertas().video.tem_horario) folhaHorarios(() => { desenharAdicionais(); textosDasFormas(); desenharResumo(); $('adicionais').scrollIntoView({ block: 'center' }); });
     return ok;
   }
 
@@ -951,18 +983,20 @@ const VENDEDOR = {
     const bt = $('enviar'); if (bt.disabled) return;
     bt.disabled = true; bt.textContent = 'Só um instante...';
     try {
-      const txt = $('cupomTxt').value.trim().toUpperCase();
-      if (txt !== (D.cupom ? D.cupom.codigo : '') && !(await aplicarCupom())) { $('resumo').scrollIntoView({ block: 'center' }); return; }
+      const txt = limpaCupom($('cupomTxt').value);
+      if (txt !== (D.cupom ? D.cupom.codigo : '') && !(await aplicarCupom(true))) { $('resumo').scrollIntoView({ block: 'center' }); return; }
       const pl = D.plano, per = periodo(pl), forma = new FormData($('form')).get('forma') || 'cartao';
       const usaCupom = cupomServe(pl, per);
+      if (brinde() && !X.video && !X.depois && ofertas().video.tem_horario) return folhaHorarios(() => { desenharAdicionais(); textosDasFormas(); desenharResumo(); $('enviar').scrollIntoView({ block: 'center' }); });
       const r = await api({ acao: 'assinar', nome_pessoa: $('nome').value.trim(), nome_studio: $('studio').value.trim(), whatsapp: soDig($('whats').value), email: $('email').value.trim(), cidade: $('cidade').value.trim(),
-        plano: pl, periodo: per, cupom: usaCupom ? D.cupom.codigo : '', aceite: true, forma: forma, adicionais: { implementacao: comImpl(), video: comVideo() ? X.video : null }, t: P.t || undefined, site: $('site').value });
+        plano: pl, periodo: per, cupom: usaCupom ? D.cupom.codigo : '', aceite: true, forma: forma, adicionais: { implementacao: comImpl(), video: comVideo() ? X.video : brinde() ? {} : null }, t: P.t || undefined, site: $('site').value });
       P.t = r.t || P.t; P.forma = forma; guardar();
       if (r.situacao === 'paga') return pronto(r);
       P.valor = r.valor; P.hojePix = r.hoje_pix != null ? r.hoje_pix : r.valor; P.hojeCartao = r.hoje_cartao || 0; P.inicio = r.auto_inicio || ''; P.pix = r.pix || null; P.pixErro = r.pix_erro || ''; P.forma = forma;
       etapa(2); abrirForma(forma); scrollTo(0, 0); $('tit2').focus({ preventScroll: true });
     } catch (e) {
       if (e.tipo === 'horario') return perdeuHorario(e.message);
+      if (e.tipo === 'cupom' && brinde()) return perdeuCupom(e.message);
       const m = { nome: 'nome', studio: 'studio', whats: 'whats', email: 'email', aceite: 'aceite' }[e.tipo];
       if (m) { erroNo(m, e.message); $(m).focus(); }
       else {
@@ -970,10 +1004,10 @@ const VENDEDOR = {
           : e.tipo === 'sem_pagamento' ? ' <a href="' + zap('Oi! Quero assinar o Lumi Agenda.') + '" target="_blank" rel="noopener">Abrir o WhatsApp</a>' : '');
         $('recado1').scrollIntoView({ block: 'center' });
       }
-    } finally { bt.disabled = false; bt.textContent = 'Continuar'; }
+    } finally { bt.disabled = false; textoEnviar(); }
   });
 
-  todos('[name=forma]').forEach(i => i.addEventListener('change', () => { P.escolheu = true; desenharResumo(); }));
+  todos('[name=forma]').forEach(i => i.addEventListener('change', () => { P.escolheu = true; textoEnviar(); desenharResumo(); }));
 
   // ---------- Pagamento ----------
   let volta = 0, relogio = 0, cartao = null;
@@ -987,10 +1021,21 @@ const VENDEDOR = {
     $('tit2').textContent = forma === 'pix' ? 'Pague no Pix' : auto() ? 'Coloque o seu cartão' : 'Pague no cartão de crédito';
     desenharResumo();
     $('segTxt').hidden = forma === 'cartao' && !!D.pag.cartao;
-    if (forma === 'pix') { P.pix ? mostrarPix() : P.pixErro ? falhouPix(P.pixErro) : gerarPix(); } else mostrarCartao();
+    if (forma === 'pix') { P.hojePix === 0 ? semPagar(P.pixErro) : P.pix ? mostrarPix() : P.pixErro ? falhouPix(P.pixErro) : gerarPix(); } else mostrarCartao();
   }
   const carregando = t => '<div class="espera" style="background:none;color:var(--mudo);min-height:160px"><span class="roda"></span>' + t + '</div>';
 
+  /** v4.8: com o cupom para divulgação não há nada para pagar hoje. */
+  function semPagar(msg) {
+    const v = volta; P.pixErro = ''; $('tit2').textContent = 'Nada para pagar hoje'; $('segTxt').hidden = true; $('recado2').textContent = msg || '';
+    $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">O seu primeiro mês é grátis. A 1ª mensalidade, de <b>' + brl(P.valor) + '</b>, é só em <b>' + dataBr(primeiraCobranca(D.plano, periodo(D.plano))) + '</b>. Você escolhe no painel se paga no Pix ou no cartão.</p><button type="button" class="bt ouro">Criar minha conta</button>';
+    const b = $('area').querySelector('button');
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Criando...'; $('recado2').textContent = '';
+      try { const r = await api({ acao: 'assinarPix', t: P.t }); if (r.situacao === 'paga') return pronto(r); throw new Error('Não consegui criar a conta agora. Tente de novo.'); }
+      catch (e) { if (v !== volta) return; if (e.tipo === 'pedido_invalido') return pedidoPerdido(e.message); if (e.tipo === 'horario') return perdeuHorario(e.message); if (e.tipo === 'cupom') return perdeuCupom(e.message); $('recado2').textContent = e.message; b.disabled = false; b.textContent = 'Criar minha conta'; }
+    };
+  }
   async function gerarPix() {
     const v = volta; $('area').innerHTML = carregando('Gerando o seu Pix...');
     try { const r = await api({ acao: 'assinarPix', t: P.t }); if (v !== volta) return; if (r.situacao === 'paga') return pronto(r); P.pix = r.pix; P.pixErro = ''; mostrarPix(); }
@@ -999,6 +1044,7 @@ const VENDEDOR = {
   function falhouPix(msg, tipo) {
     if (tipo === 'pedido_invalido') return pedidoPerdido(msg);
     if (tipo === 'horario') return perdeuHorario(msg);
+    if (tipo === 'cupom') return perdeuCupom(msg);
     $('recado2').textContent = msg; P.pixErro = '';
     $('area').innerHTML = '<button type="button" class="bt tinta">Tentar o Pix de novo</button>'; $('area').firstChild.onclick = () => { $('recado2').textContent = ''; gerarPix(); };
   }
@@ -1045,7 +1091,7 @@ const VENDEDOR = {
   function textoAutoriza() {
     const pl = D.plano, per = periodo(pl), c = conta(pl, per), dia = primeiraCobranca(pl, per), jaHoje = dia <= hojeIso(), v = P.valor != null ? P.valor : c.valor;
     if (P.hojeCartao) {
-      return 'Hoje você paga <b>' + brl(P.hojeCartao) + '</b> (' + itens().map(x => x.nome.toLowerCase()).join(' e ') + '). A primeira mensalidade, de <b>' + brl(v) + '</b>, ' + (jaHoje ? 'também sai hoje.' : 'é <b>só em ' + dataBr(dia) + '</b>.') +
+      return 'Hoje você paga <b>' + brl(P.hojeCartao) + '</b> (' + itens().filter(x => x.valor > 0).map(x => x.nome.toLowerCase()).join(' e ') + '). A primeira mensalidade, de <b>' + brl(v) + '</b>, ' + (jaHoje ? 'também sai hoje.' : 'é <b>só em ' + dataBr(dia) + '</b>.') +
         ' Depois, <b>' + brl(vezesCupom() === 0 ? v : c.cheio) + ' por mês</b> neste cartão, até você cancelar no painel. Ao tocar no botão, você autoriza essas cobranças.';
     }
     return (jaHoje ? 'A primeira cobrança, de <b>' + brl(v) + '</b>, sai hoje.' : '<b>Nada é cobrado hoje.</b> A primeira cobrança é de <b>' + brl(v) + ' em ' + dataBr(dia) + '</b>.') +
@@ -1058,7 +1104,7 @@ const VENDEDOR = {
     $('area').innerHTML = '<p class="autoriza">' + textoAutoriza() + '</p><div></div>';
     cartao = LumiCartao.montar({
       el: $('area').lastChild, chave: D.pag.cartao, valor: P.hojeCartao || P.valor, email: $('email').value.trim(), escuro: false, automatico: true, dois: P.hojeCartao > 0, botao: P.hojeCartao ? 'Pagar ' + brl(P.hojeCartao) + ' e começar' : 'Começar agora',
-      enviar: (dados, segundo) => api({ acao: 'assinarAuto', t: P.t, aceite: true, cartao: dados, cartao2: segundo || undefined }).catch(e => { if (e.tipo === 'horario' && v === volta) setTimeout(() => perdeuHorario(e.message), 0); throw e; }),
+      enviar: (dados, segundo) => api({ acao: 'assinarAuto', t: P.t, aceite: true, cartao: dados, cartao2: segundo || undefined }).catch(e => { if ((e.tipo === 'horario' || e.tipo === 'cupom') && v === volta) setTimeout(() => (e.tipo === 'cupom' ? perdeuCupom : perdeuHorario)(e.message), 0); throw e; }),
       conferir: () => api({ acao: 'conferirAssinatura', t: P.t, cartao: true }),
       ocupado: sim => { if (v === volta) prender(sim); },
       aoPagar: r => { cartao = null; pronto(r); },
@@ -1067,6 +1113,7 @@ const VENDEDOR = {
   }
   /** Sem o formulário aqui dentro: abre o cartão na página do Mercado Pago e volta para cá sozinho. */
   function cartaoLa(msg) {
+    if (P.hojePix === 0) return semPagar(msg ? 'O formulário do cartão não abriu. Você pode criar a conta agora e ligar o cartão depois, no painel.' : '');
     P.link = true; $('tit2').textContent = 'Pague no cartão de crédito'; desenharResumo();
     $('recado2').textContent = msg || '';
     $('area').innerHTML = '<p style="margin-bottom:18px;color:var(--mudo)">O cartão abre na página segura do Mercado Pago. Por lá você paga ' + (comImpl() ? 'só o total de hoje, à vista, e as mensalidades depois, pelo painel' : itens().length ? 'o total de hoje, à vista, e os próximos meses pelo painel' : 'só este mês, à vista, e os próximos pelo painel') + '. Depois de aprovado, você volta para cá e recebe o seu acesso.</p><button type="button" class="bt ouro">Pagar ' + brl(P.hojePix) + ' no cartão de crédito</button>';
@@ -1075,7 +1122,7 @@ const VENDEDOR = {
     b.onclick = async () => {
       b.disabled = true; b.textContent = 'Abrindo...'; $('recado2').textContent = '';
       try { const r = await api({ acao: 'assinarCartao', t: P.t, link: true }); if (r.situacao === 'paga') return pronto(r); guardar(); location.href = r.url; }
-      catch (e) { if (e.tipo === 'pedido_invalido') return pedidoPerdido(e.message); if (e.tipo === 'horario') return perdeuHorario(e.message); $('recado2').textContent = e.message; b.disabled = false; b.textContent = 'Pagar ' + brl(P.hojePix) + ' no cartão de crédito'; }
+      catch (e) { if (e.tipo === 'pedido_invalido') return pedidoPerdido(e.message); if (e.tipo === 'horario') return perdeuHorario(e.message); if (e.tipo === 'cupom') return perdeuCupom(e.message); $('recado2').textContent = e.message; b.disabled = false; b.textContent = 'Pagar ' + brl(P.hojePix) + ' no cartão de crédito'; }
     };
   }
 
@@ -1094,7 +1141,7 @@ const VENDEDOR = {
         '<a class="bt ouro" data-entrar href="../painel/">Entrar no meu painel</a><p class="nota">' + (r.email_ok ? 'Também mandamos para <b>' + esc(r.email) + '</b>. Se não achar, olhe a caixa de spam.' : '<b>Guarde esta senha</b> (tire um print): o e-mail ainda não saiu.') + ' Para trocar a senha, abra Ajustes no painel.</p>'
         : '<p class="sub">' + (r.automatico ? 'A cobrança automática do ' : 'O pagamento do ') + esc(r.studio || 'seu studio') + (r.automatico ? ' está ligada.' : ' está confirmado.') + ' Entre com o seu WhatsApp e a sua senha.</p><a class="bt ouro" data-entrar href="../painel/">Entrar no painel</a>') +
       (r.link ? '<div class="acesso" style="margin-top:22px">' + cp('Seu link de agendamento, para a bio', r.link.replace(/^https?:\/\//, ''), 'link', r.link) + '</div>' : '') +
-      '<p class="nota">' + (r.adicionais ? 'Você pagou <b>' + brl(r.pago_hoje) + '</b> hoje.' + (r.proximo_vencimento ? ' ' + (r.mes_gratis || r.automatico ? 'A 1ª mensalidade' : 'A próxima mensalidade') + ', de <b>' + brl(r.proximo_valor) + '</b>, é só em <b>' + dataBr(r.proximo_vencimento) + '</b>' + (r.automatico && !r.falta_mensalidade ? ', no cartão, sozinha.' : ', e avisamos antes.') : '')
+      '<p class="nota">' + (r.adicionais ? (r.pago_hoje > 0 ? 'Você pagou <b>' + brl(r.pago_hoje) + '</b> hoje.' : 'Nada foi cobrado hoje.') + (r.proximo_vencimento ? ' ' + (r.mes_gratis || r.automatico ? 'A 1ª mensalidade' : 'A próxima mensalidade') + ', de <b>' + brl(r.proximo_valor) + '</b>, é só em <b>' + dataBr(r.proximo_vencimento) + '</b>' + (r.automatico && !r.falta_mensalidade ? ', no cartão, sozinha.' : ', e avisamos antes.') : '')
         : r.automatico ? esc(D.nomes[r.plano] || '') + ' com cobrança automática no cartão.' + (r.proximo_vencimento ? ' ' + (r.proximo_vencimento <= hojeIso() ? 'A primeira cobrança, de <b>' + brl(r.proximo_valor) + '</b>, sai hoje.' : 'Próxima cobrança: <b>' + brl(r.proximo_valor) + ' em ' + dataBr(r.proximo_vencimento) + '</b>.') + ' Para desligar, abra Ajustes no painel.' : '')
         : esc(D.nomes[r.plano] || '') + ', ' + brl(r.valor) + ' em ' + esc(r.forma || 'Pix') + '.' + (r.proximo_vencimento ? ' Próximo pagamento só em <b>' + dataBr(r.proximo_vencimento) + '</b>, e avisamos antes.' : '')) + ' <a data-zap href="' + zap('Oi! Acabei de assinar o Lumi Agenda.') + '" target="_blank" rel="noopener">Falar com a gente</a></p>';
     todos('[data-copiar]', $('prontoIn')).forEach(b => { b.onclick = () => copiar(b.dataset.copiar, b, 'Copiado'); });
@@ -1104,9 +1151,9 @@ const VENDEDOR = {
   /** Comprou a implementação ou a videochamada: primeiro o WhatsApp, com a mensagem pronta, e logo abaixo o acesso. */
   function prontoComAdicionais(r, cp, fone, u) {
     const semHora = r.adicionais.some(x => x.tipo === 'video' && !x.data), msg = esc(r.mensagem_lumi).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
-    return '<p class="sub">Pagamento aprovado. Falta só avisar a gente no WhatsApp, a mensagem já vai pronta:</p><div class="msgz">' + msg + '</div>' +
+    return '<p class="sub">' + (r.pago_hoje > 0 ? 'Pagamento aprovado.' : 'O seu mês grátis já começou.') + ' Falta só avisar a gente no WhatsApp, a mensagem já vai pronta:</p><div class="msgz">' + msg + '</div>' +
       '<a class="bt zap" href="' + esc(r.link_lumi) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a><a class="bt fio" data-entrar href="../painel/">Entrar no meu painel</a>' +
-      (semHora ? '<div class="falta"><b>Escolha outro horário.</b> O pagamento caiu depois do prazo e o horário da videochamada já era de outra pessoa. Abra o seu painel para escolher outro, sem pagar de novo.</div>' : '') +
+      (semHora && r.adicionais.some(x => x.tipo === 'video' && !x.data && !(x.valor > 0)) ? '<div class="falta"><b>Falta escolher o horário da videochamada.</b> Abra o seu painel e escolha o dia e a hora. Ela continua grátis.</div>' : semHora ? '<div class="falta"><b>Escolha outro horário.</b> O pagamento caiu depois do prazo e o horário da videochamada já era de outra pessoa. Abra o seu painel para escolher outro, sem pagar de novo.</div>' : '') +
       (r.falta_mensalidade ? '<div class="falta"><b>Falta ligar a mensalidade.</b> O cartão pagou os adicionais, mas a cobrança mensal ainda não ficou ligada. Nada se perde: você já pode usar tudo. ' + (r.proximo_vencimento ? 'Até ' + dataBr(r.proximo_vencimento) + ', ' : '') + 'abra o painel e ligue o cartão ou pague no Pix.</div>' : '') +
       (r.senha ? '<p class="ta">O seu acesso ao painel</p><div class="acesso">' + cp('Login (o seu WhatsApp)', fone, '', u) + cp('Senha provisória', r.senha, 'senha') + '</div><p class="nota" style="margin-top:0">' + (r.email_ok ? 'Também mandamos para <b>' + esc(r.email) + '</b>. Se não achar, olhe a caixa de spam.' : '<b>Guarde esta senha</b> (tire um print): o e-mail ainda não saiu.') + '</p>'
         : '<p class="nota">Entre com o seu WhatsApp e a senha que você já usa.</p>');
@@ -1247,7 +1294,7 @@ const VENDEDOR = {
       if (r.situacao === 'paga') return pronto(r);
       P.valor = r.valor; P.hojePix = r.hoje_pix != null ? r.hoje_pix : r.valor; P.hojeCartao = r.hoje_cartao || 0; usarItens(r.adicionais); P.inicio = r.auto_inicio || ''; P.pix = r.pix || null; D.plano = r.plano || D.plano; if (r.plano === 'completo' && r.periodo) D.perUlt = r.periodo;
       if (!abrir || (!veio && document.body.dataset.tela === 'pagar')) return;
-      await prontos; etapa(2); tela('pagar'); abrirForma(P.forma);
+      await prontos; if (r.cupom) D.cupom = r.cupom; etapa(2); tela('pagar'); abrirForma(P.forma);
       if (veio) $('recado2').textContent = r.situacao === 'processando' ? 'O pagamento está em análise no Mercado Pago. Assim que aprovar, o acesso chega no seu e-mail.' : 'O pagamento no cartão não foi concluído. Você pode tentar de novo ou pagar no Pix.';
     } catch (e) { if (e.tipo === 'pedido_invalido') { esquecer(); P.t = ''; if (veio) { etapa(1); tela('venda'); } } else if (veio) { $('area').innerHTML = '<button type="button" class="bt tinta">Conferir de novo</button>'; $('recado2').textContent = e.message; $('area').firstChild.onclick = () => location.replace(location.pathname + '?pedido=' + encodeURIComponent(t)); } }
   }
